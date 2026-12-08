@@ -87,8 +87,8 @@ public class GameBootstrap : MonoBehaviour
         var events = new GameObject("RandomEventManager").AddComponent<RandomEventManager>();
         events.Init(RoomManager.Entrance, new[]
         {
-            new Vector2(-5f, -3.8f), new Vector2(-2f, -3.6f), new Vector2(2.5f, -3.8f),
-            new Vector2(5f, -1.6f), new Vector2(3.5f, 0.4f), new Vector2(-6.5f, 0.4f),
+            new Vector2(-5.5f, -3.4f), new Vector2(-0.2f, 0.9f), new Vector2(5.5f, -1.2f),
+            new Vector2(3.6f, 0.6f), new Vector2(-3.6f, 0.9f), new Vector2(7.5f, 0.6f),
         }, Stations);
 
         new GameObject("ShopManager").AddComponent<ShopManager>().Init(this);
@@ -181,7 +181,7 @@ public class GameBootstrap : MonoBehaviour
         {
             var back = Deco("Chair", "chair_back", c, 3);
             Deco("ChairFront", "chair_front", c, 4).transform.SetParent(back.transform, true);
-            Fx.AddShadow(back.transform, new Vector2(0.06f, -0.58f), 1.05f, 1);
+            Fx.AddShadow(back.transform, new Vector2(0.04f, -0.5f), 1.05f, 1);
         }
         foreach (var pos in new[] { new Vector2(r.xMin + 0.8f, -4.6f), new Vector2(r.xMax - 0.8f, -4.6f), new Vector2(r.xMin + 0.8f, 2.9f) })
         {
@@ -232,40 +232,46 @@ public class GameBootstrap : MonoBehaviour
     private TableStation NewTable(Vector2 pos)
     {
         var t = NewStation<TableStation>("Table", pos);
-        t.Setup("Table", "table", new Vector2(1.55f, 1.4f));
+        t.Setup("Table", "table", new Vector2(1.2f, 1.2f));
         t.Init();
         Tables.Add(t);
         return t;
     }
 
+    /// <summary>
+    /// Workshop laid out along the work flow (prof. feedback: don't make the player run across the room for nothing).
+    /// The doorway is in the middle of the bottom wall: the FIRST step for stained clothes (Stain Remover) is just left
+    /// of it and the LAST step (Fold &amp; Pack) just right of it, with the Iron next to the fold table.
+    /// Washing / drying machines line the top wall, tables form an island in the middle.
+    /// </summary>
     private void BuildBackStations()
     {
-        // ---- top row (against the wall) ----
+        // ---- top row (against the wall): wash -> dry, left to right ----
         WasherA = NewMachine("Washer", "washer", MachineKind.Washer, B.washerTime, new Vector2(-7.4f, 2.5f));
         WasherB = NewMachine("Washer", "washer", MachineKind.Washer, B.washerTime, new Vector2(-5.4f, 2.5f));
         Dryer = NewMachine("Dryer", "dryer", MachineKind.Dryer, B.dryerTime, new Vector2(-3.4f, 2.5f));
-        DryCleaner = NewMachine("Dry Cleaner", "drycleaner", MachineKind.DryCleaner, B.dryCleanTime, new Vector2(-1.4f, 2.5f));
+        DryCleaner = NewMachine("Dry Cleaner", "drycleaner", MachineKind.DryCleaner, B.dryCleanTime, new Vector2(-1.2f, 2.5f));
 
-        HandWash = NewStation<HandWashStation>("HandWash", new Vector2(0.9f, 2.5f));
+        HandWash = NewStation<HandWashStation>("HandWash", new Vector2(1.1f, 2.5f));
         HandWash.Setup("Hand Wash", "handwash", new Vector2(1.5f, 1.4f));
         HandWash.Init(B.scrubPerPress);
 
-        Rack = NewStation<DryingRackStation>("DryingRack", new Vector2(3.8f, 2.6f));
+        Rack = NewStation<DryingRackStation>("DryingRack", new Vector2(4.1f, 2.6f));
         Rack.Setup("Drying Rack", "rack", new Vector2(2.6f, 1.2f));
         Rack.Init(B.airDryTime);
 
-        // ---- right column ----
-        StainStation = NewStation<HoldWorkStation>("StainRemover", new Vector2(8.9f, 2.1f));
+        // ---- next to the doorway: first step (stain) on the left, last steps (iron -> fold) on the right ----
+        StainStation = NewStation<HoldWorkStation>("StainRemover", new Vector2(-2.3f, -3.9f));
         StainStation.Setup("Stain Remover", "stainstation", new Vector2(1.4f, 1.4f));
         StainStation.Init(ProcessStep.StainRemoval, B.stainRemoveTime);
 
-        IronBoard = NewStation<IronStation>("IronBoard", new Vector2(8.7f, -0.55f));
-        IronBoard.Setup("Ironing Board", "iron", new Vector2(1.8f, 1.2f));
-        IronBoard.Init(B.ironFillTime, B.ironZoneMin, B.ironZoneMax);
-
-        FoldTable = NewStation<HoldWorkStation>("FoldTable", new Vector2(8.9f, -3.4f));
+        FoldTable = NewStation<HoldWorkStation>("FoldTable", new Vector2(2.3f, -3.9f));
         FoldTable.Setup("Fold & Pack", "fold", new Vector2(1.4f, 1.4f));
         FoldTable.Init(ProcessStep.Fold, B.foldTime);
+
+        IronBoard = NewStation<IronStation>("IronBoard", new Vector2(5.2f, -3.7f));
+        IronBoard.Setup("Ironing Board", "iron", new Vector2(1.8f, 1.2f));
+        IronBoard.Init(B.ironFillTime, B.ironZoneMin, B.ironZoneMax);
 
         // ---- left: repair bench (mistakes are fixed here instead of throwing the cloth away) ----
         RepairBench = NewStation<HoldWorkStation>("RepairBench", new Vector2(-8.4f, -3.7f));
@@ -273,24 +279,24 @@ public class GameBootstrap : MonoBehaviour
         RepairBench.InitRepair(B.repairTime);
 
         // ---- middle: tables ----
-        NewTable(new Vector2(-5.6f, -1.2f));
-        NewTable(new Vector2(-2.0f, -1.2f));
-        NewTable(new Vector2(1.6f, -1.2f));
+        NewTable(new Vector2(-5.2f, -0.6f));
+        NewTable(new Vector2(-2.0f, -0.6f));
+        NewTable(new Vector2(1.6f, -0.6f));
 
-        // ---- trash ----
-        Trash = NewStation<TrashStation>("Trash", new Vector2(5.8f, -3.9f));
+        // ---- trash in the far corner ----
+        Trash = NewStation<TrashStation>("Trash", new Vector2(8.6f, -3.9f));
         Trash.Setup("Trash", "trash", new Vector2(1f, 1.1f));
     }
 
     private void BuildFrontStations()
     {
         Counter = NewStation<CounterStation>("Counter", new Vector2(-40f, -0.5f));
-        Counter.Setup("Counter", "counter_h", new Vector2(5f, 1.3f));
-        Counter.InitRow(4, 1.15f);
+        Counter.Setup("Counter", "counter_h", new Vector2(7f, 1.3f));
+        Counter.InitRow(5, 1.3f);
 
         // rails from each wall to the counter (same length on both sides): customers stay in front, staff behind
         var r = RoomManager.FrontBounds;
-        float counterHalf = 2.5f, cx = Counter.transform.position.x;
+        float counterHalf = 3.5f, cx = Counter.transform.position.x;
         float leftStart = r.xMin + 0.05f, leftEnd = cx - counterHalf;
         float rightStart = cx + counterHalf, rightEnd = r.xMax - 0.05f;
         RailRow(leftStart, leftEnd);

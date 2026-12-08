@@ -304,24 +304,20 @@ public static class PixelArt
 
     private static Sprite HandWash()
     {
-        return Make(26, 24, 16, p =>
+        return Make(20, 22, 16, p =>
         {
-            // wooden tub
-            p.Circle(13, 11, 11.5f, Outline);
-            p.Circle(13, 11, 10.6f, C(170, 115, 70));
-            p.Circle(13, 11, 8.6f, Outline);
-            p.Circle(13, 11, 7.9f, C(110, 175, 225));
-            // bands
-            p.HLine(3, 23, 4, C(120, 80, 50));
-            p.HLine(3, 23, 18, C(120, 80, 50));
-            // bubbles
-            p.Circle(10, 13, 1.6f, C(240, 248, 255));
-            p.Circle(15, 9, 1.3f, C(240, 248, 255));
-            p.Circle(16, 14, 1f, C(240, 248, 255));
-            p.Circle(9, 8, 0.9f, C(240, 248, 255));
-            // washboard
-            p.Rect(20, 13, 4, 10, C(200, 160, 110));
-            for (int y = 15; y < 22; y += 2) p.HLine(20, 23, y, C(150, 110, 70));
+            // legs + thick front face + lit top edge give the table depth
+            p.Rect(1, 0, 3, 5, Outline);
+            p.Rect(16, 0, 3, 5, Outline);
+            p.Rect(2, 1, 1, 3, C(95, 65, 45));
+            p.Rect(17, 1, 1, 3, C(95, 65, 45));
+            p.Box(0, 4, 20, 18, C(185, 140, 95), Outline);
+            p.Rect(1, 5, 18, 4, C(135, 95, 62));          // front face
+            p.HLine(1, 18, 5, C(110, 76, 50));            // bottom of the face is darker
+            p.HLine(1, 18, 9, Outline);
+            for (int y = 13; y < 21; y += 3) p.HLine(1, 18, y, C(168, 124, 84));
+            p.VLine(18, 10, 20, C(160, 118, 80));          // right side in shade
+            p.HLine(1, 18, 20, C(225, 188, 140));         // back edge catches the light
         });
     }
 
@@ -685,18 +681,18 @@ public static class PixelArt
 
     private static Sprite CounterH()
     {
-        return Make(80, 22, 16, p =>
+        return Make(112, 22, 16, p =>
         {
-            p.Box(0, 0, 80, 22, C(150, 95, 60), Outline);
-            p.Rect(1, 1, 78, 8, C(115, 70, 45));        // front face
-            p.HLine(1, 78, 1, C(92, 56, 36));           // darker bottom of the face
-            p.HLine(1, 78, 9, Outline);
-            p.Rect(1, 10, 78, 10, C(185, 130, 85));     // top surface
-            p.HLine(1, 78, 19, C(215, 165, 115));       // highlight
-            for (int x = 20; x < 79; x += 20) p.VLine(x, 1, 8, C(95, 60, 40));
+            p.Box(0, 0, 112, 22, C(150, 95, 60), Outline);
+            p.Rect(1, 1, 110, 8, C(115, 70, 45));       // front face
+            p.HLine(1, 110, 1, C(92, 56, 36));          // darker bottom of the face
+            p.HLine(1, 110, 9, Outline);
+            p.Rect(1, 10, 110, 10, C(185, 130, 85));    // top surface
+            p.HLine(1, 110, 19, C(215, 165, 115));      // highlight
+            for (int x = 22; x < 111; x += 22) p.VLine(x, 1, 8, C(95, 60, 40));
             // bell
-            p.Circle(76.5f, 15, 2.2f, C(240, 200, 60));
-            p.Rect(74, 12, 6, 1, Outline);
+            p.Circle(107.5f, 15, 2.2f, C(240, 200, 60));
+            p.Rect(105, 12, 6, 1, Outline);
         });
     }
 
@@ -722,29 +718,33 @@ public static class PixelArt
         });
     }
 
-    /// <summary>Chair part drawn BEHIND a seated customer: back rest and the top of the seat.</summary>
+    // Chairs are drawn at 24 px per unit, the same pixel size as the characters, so a seated customer's lap
+    // (6 px above the floor) lands on the seat and their shoes stand on the floor between the chair legs.
+
+    /// <summary>Back rest + seat, drawn behind a seated customer.</summary>
     private static Sprite ChairBack()
     {
-        return Make(16, 20, 16, p =>
+        return Make(24, 26, 24, p =>
         {
-            p.Box(2, 8, 12, 12, C(85, 132, 185), Outline);   // back rest
-            p.Rect(3, 9, 8, 9, C(100, 150, 200));
-            p.HLine(3, 12, 18, C(150, 195, 235));            // lit top edge
-            p.VLine(12, 9, 17, C(70, 110, 160));             // shaded right side
-            p.Box(0, 5, 16, 5, C(125, 175, 220), Outline);   // seat top
-            p.HLine(1, 14, 8, C(165, 205, 240));
+            p.Box(4, 8, 16, 18, C(85, 132, 185), Outline);   // back rest (rises behind the head)
+            p.Rect(5, 9, 11, 15, C(102, 152, 202));
+            p.HLine(5, 18, 24, C(150, 195, 235));            // lit top edge
+            p.Rect(16, 9, 3, 15, C(72, 112, 162));           // shaded right side
+            p.Box(0, 5, 24, 4, C(125, 175, 220), Outline);   // seat (visible on both sides of the lap)
+            p.HLine(1, 22, 7, C(165, 205, 240));
         });
     }
 
-    /// <summary>Chair part drawn IN FRONT of a seated customer: the seat's front edge and the legs (hides their legs).</summary>
+    /// <summary>Seat edge + legs, drawn behind the customer's shins.</summary>
     private static Sprite ChairFront()
     {
-        return Make(16, 20, 16, p =>
+        return Make(24, 26, 24, p =>
         {
-            p.Rect(1, 0, 2, 4, Outline);
-            p.Rect(13, 0, 2, 4, Outline);
-            p.Box(0, 3, 16, 4, C(70, 112, 165), Outline);
-            p.HLine(1, 14, 5, C(95, 140, 190));
+            p.Rect(1, 0, 3, 4, Outline);
+            p.Rect(20, 0, 3, 4, Outline);
+            p.Rect(2, 1, 1, 2, C(60, 95, 140));
+            p.Rect(21, 1, 1, 2, C(60, 95, 140));
+            p.Box(0, 3, 24, 3, C(70, 112, 165), Outline);
         });
     }
 

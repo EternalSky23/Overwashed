@@ -51,7 +51,7 @@ public class PlayerController : MonoBehaviour
         col.radius = 0.32f;
         col.offset = new Vector2(0f, -0.15f);
 
-        hands = HandCarry.Attach(gameObject, anim != null ? anim.SkinColor() : new Color(0.96f, 0.78f, 0.62f));
+        hands = HandCarry.Attach(gameObject, anim != null ? anim.SkinColor() : new Color(0.96f, 0.78f, 0.62f), anim);
         Fx.AddShadow(transform, new Vector2(0f, -0.55f), 0.85f, 9);
         moveSpeed = GameData.Balance.playerSpeed;
     }
@@ -154,9 +154,8 @@ public class PlayerController : MonoBehaviour
         item.CurrentStation = null;
         item.AttachTo(transform, 12);
         var r = item.gameObject.GetComponent<SpriteRenderer>();
-        hands.Carry(item.transform, item is ClothBase c ? (System.Action<int>)c.SetSorting : o => { if (r != null) r.sortingOrder = o; });
+        hands.Carry(item.transform, item is ClothBase c ? (System.Action<int>)c.SetSorting : o => { if (r != null) r.sortingOrder = o; }, 0.8f);
         AudioManager.Play(item is UpgradeKit ? AudioManager.Sfx.Kit : AudioManager.Sfx.Pickup, 0.8f, 1.2f, 0.08f);
-        item.transform.localScale = Vector3.one * 0.75f;
     }
 
     public IHoldable Release()

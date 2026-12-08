@@ -45,8 +45,7 @@ public class Customer : MonoBehaviour
 
         if (carry)
         {
-            order.Cloth.transform.localScale = Vector3.one * 0.6f;
-            c.hands.Carry(order.Cloth.transform, order.Cloth.SetSorting);
+            c.hands.Carry(order.Cloth.transform, order.Cloth.SetSorting, 0.65f);
             c.ChooseCounterSpot();
         }
         else
@@ -68,7 +67,7 @@ public class Customer : MonoBehaviour
         string ch = Characters[Random.Range(0, Characters.Length)];
         anim = CharacterAnimator.TryAttach(sr, ch, 24f);
         if (anim != null) sr.color = Color.white;
-        hands = HandCarry.Attach(gameObject, anim != null ? anim.SkinColor() : new Color(0.96f, 0.78f, 0.62f));
+        hands = HandCarry.Attach(gameObject, anim != null ? anim.SkinColor() : new Color(0.96f, 0.78f, 0.62f), anim);
         Fx.AddShadow(transform, new Vector2(0f, -0.55f), 0.8f, 9);
 
         patienceBar = WorldBar.Create(transform, new Vector2(0f, 0.85f), 0.8f);
@@ -169,7 +168,7 @@ public class Customer : MonoBehaviour
 
     /// <summary>Where the customer's sprite goes to sit: lap on the seat edge, shins hanging in front of the chair.</summary>
     private Vector2 ChairPos() => chair >= 0 ? Chairs[chair] + new Vector2(0f, SeatOffset) : new Vector2(-41f, -4.3f);
-    public const float SeatOffset = 0.31f; // lap row of the seated pose lines up with the seat's front edge
+    public const float SeatOffset = 0.12f; // feet of the seated pose on the same floor line as the chair legs
 
     private int FreeChair()
     {
@@ -205,15 +204,13 @@ public class Customer : MonoBehaviour
         if (pickup != null && counter.NpcTake(pickup) != null)
         {
             pickup.AwaitingPickup = false;
-            pickup.transform.localScale = Vector3.one * 0.7f;
-            hands.Carry(pickup.transform, pickup.SetSorting);
+            hands.Carry(pickup.transform, pickup.SetSorting, 0.7f);
             return;
         }
         if (string.IsNullOrEmpty(packageKey)) return;
         var pkg = new GameObject("Package").AddComponent<SpriteRenderer>();
         pkg.sprite = PixelArt.Get(packageKey);
-        pkg.transform.localScale = Vector3.one * 0.7f;
-        hands.Carry(pkg.transform, o => pkg.sortingOrder = o);
+        hands.Carry(pkg.transform, o => pkg.sortingOrder = o, 0.7f);
     }
 
     /// <summary>Leave the shop (angry when not served).</summary>

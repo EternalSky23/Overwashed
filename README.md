@@ -25,7 +25,8 @@ Resources/ -> 其他可能無法分類到上述資料夾的檔案
 整個關卡由 `GameBootstrap` 在執行時用程式組出來。**所有數值**（機器時間、客人耐心、時段、商店價格…）都在 `Assets/Resources/Data/Balance.asset`，每種衣服的流程／價錢在 `Assets/Resources/Data/Cloth_*.asset`，直接在 Inspector 改。（檔案不在的話執行 `Overwashed > Create Data Assets`。）
 
 - 操作：WASD/方向鍵移動、Space 拿起／放下／交換、E 或滑鼠左鍵工作（長按或連點）、**Tab 展開／收合訂單列表**、**B 商店**、Esc 暫停、M 靜音
-- 地圖分 **外場 FRONT DESK**（客人進門、櫃台接單交件、等候椅）和 **內場 WORKSHOP**（所有機器），門在外場後牆正中間、內場下牆正中間，走過門會淡出切換畫面；客人會用雙手拿衣服、真的坐在椅子上
+- 地圖分 **外場 FRONT DESK**（客人進門、櫃台接單交件、等候椅）和 **內場 WORKSHOP**（所有機器），門在外場後牆正中間、內場下牆正中間，走過門會淡出切換畫面；櫃台 7 格寬、5 個衣服位置；內場照工作流程排列（見 Balancing.md）
+- 角色動作：素材包只有站立／走路，坐姿（腿放在椅面、手放膝上）和店長四個方向的拿衣服動作由 `CharacterAnimator` 在執行時從原圖改出來；客人也會用雙手拿衣服進門、取件後拿著離開
 - 做錯不會直接丟掉：-1★ + 瑕疵 → **修補台 Repair Bench** 修好後從同一步繼續（三顆星扣光才壞）
 - **衣物流程圖**：[`docs/ClothFlow.md`](docs/ClothFlow.md)；**數值／節奏設計**：[`docs/Balancing.md`](docs/Balancing.md)（每張單耗時怎麼算、什麼時候來客人）
 - 美術：目前是 `PixelArt.cs` 程式產生的像素圖（加了陰影與立體面）；第三方角色素材見下方
