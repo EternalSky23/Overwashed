@@ -77,13 +77,13 @@ public class HandCarry : MonoBehaviour
                 setSorting?.Invoke(front);
                 break;
             case 1: // facing left: arms reach forward to the left
-                item.localPosition = new Vector3(-0.26f, -0.2f + dy, 0f);
-                Hands(true, false, new Vector2(-0.12f, -0.24f + dy), Vector2.zero, front + 4);
+                item.localPosition = new Vector3(-0.42f, -0.27f + dy, 0f);
+                Hands(true, false, new Vector2(-0.2f, -0.24f + dy), Vector2.zero, front + 4);
                 setSorting?.Invoke(front);
                 break;
             case 2:
-                item.localPosition = new Vector3(0.26f, -0.2f + dy, 0f);
-                Hands(false, true, Vector2.zero, new Vector2(0.12f, -0.24f + dy), front + 4);
+                item.localPosition = new Vector3(0.42f, -0.27f + dy, 0f);
+                Hands(false, true, Vector2.zero, new Vector2(0.2f, -0.24f + dy), front + 4);
                 setSorting?.Invoke(front);
                 break;
             default: // walking away from the camera: carried at the right side so it stays visible

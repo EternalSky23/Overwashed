@@ -176,11 +176,11 @@ public class GameBootstrap : MonoBehaviour
         lbl.transform.position = RoomManager.Entrance + new Vector2(0f, 0.85f);
 
         // chairs + plants
-        // each chair is two sprites: the back behind a seated customer, the seat edge + legs in front of them
+        // chair = back rest + seat + front edge, all drawn behind a seated customer (their shins hang in front)
         foreach (var c in Customer.ChairPositions())
         {
             var back = Deco("Chair", "chair_back", c, 3);
-            Deco("ChairFront", "chair_front", c, 11).transform.SetParent(back.transform, true);
+            Deco("ChairFront", "chair_front", c, 4).transform.SetParent(back.transform, true);
             Fx.AddShadow(back.transform, new Vector2(0.06f, -0.58f), 1.05f, 1);
         }
         foreach (var pos in new[] { new Vector2(r.xMin + 0.8f, -4.6f), new Vector2(r.xMax - 0.8f, -4.6f), new Vector2(r.xMin + 0.8f, 2.9f) })
@@ -232,7 +232,7 @@ public class GameBootstrap : MonoBehaviour
     private TableStation NewTable(Vector2 pos)
     {
         var t = NewStation<TableStation>("Table", pos);
-        t.Setup("Table", "table", new Vector2(1.2f, 1.2f));
+        t.Setup("Table", "table", new Vector2(1.55f, 1.4f));
         t.Init();
         Tables.Add(t);
         return t;
@@ -285,23 +285,34 @@ public class GameBootstrap : MonoBehaviour
     private void BuildFrontStations()
     {
         Counter = NewStation<CounterStation>("Counter", new Vector2(-40f, -0.5f));
-        Counter.Setup("Counter", "counter_h", new Vector2(6f, 1.3f));
-        Counter.InitRow(4, 1.45f);
+        Counter.Setup("Counter", "counter_h", new Vector2(5f, 1.3f));
+        Counter.InitRow(4, 1.15f);
 
-        // rails between counter and walls: customers stay in front, staff behind
-        for (float x = -49.6f; x < -43.2f; x += 1f) RailPiece(new Vector2(x + 0.5f, -0.6f));
-        for (float x = -36.8f; x < -30.3f; x += 1f) RailPiece(new Vector2(x + 0.5f, -0.6f));
-        MakeWall(new Vector2(-46.6f, -0.6f), new Vector2(6.6f, 0.35f));
-        MakeWall(new Vector2(-33.5f, -0.6f), new Vector2(6.6f, 0.35f));
+        // rails from each wall to the counter (same length on both sides): customers stay in front, staff behind
+        var r = RoomManager.FrontBounds;
+        float counterHalf = 2.5f, cx = Counter.transform.position.x;
+        float leftStart = r.xMin + 0.05f, leftEnd = cx - counterHalf;
+        float rightStart = cx + counterHalf, rightEnd = r.xMax - 0.05f;
+        RailRow(leftStart, leftEnd);
+        RailRow(rightStart, rightEnd);
+        MakeWall(new Vector2((leftStart + leftEnd) / 2f, -0.6f), new Vector2(leftEnd - leftStart, 0.35f));
+        MakeWall(new Vector2((rightStart + rightEnd) / 2f, -0.6f), new Vector2(rightEnd - rightStart, 0.35f));
 
         // a shelf behind the counter to park finished clothes
         FrontTable = NewTable(new Vector2(-44.6f, 2.3f));
     }
 
-    private static void RailPiece(Vector2 p)
+    /// <summary>Rail pieces exactly filling [x0, x1] (stretched a little so both sides look the same).</summary>
+    private static void RailRow(float x0, float x1)
     {
-        var sr = Deco("Rail", "rail", p, 2);
-        Fx.AddShadow(sr.transform, new Vector2(0f, -0.18f), 1f, 1);
+        int n = Mathf.Max(1, Mathf.RoundToInt(x1 - x0));
+        float w = (x1 - x0) / n;
+        for (int i = 0; i < n; i++)
+        {
+            var sr = Deco("Rail", "rail", new Vector2(x0 + (i + 0.5f) * w, -0.6f), 2);
+            sr.transform.localScale = new Vector3(w, 1f, 1f);
+            Fx.AddShadow(sr.transform, new Vector2(0f, -0.18f), 1f, 1);
+        }
     }
 
     /// <summary>Tell the pacing model where every step happens.</summary>

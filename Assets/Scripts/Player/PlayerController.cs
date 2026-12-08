@@ -20,7 +20,7 @@ public class PlayerController : MonoBehaviour
 
     private Rigidbody2D rb;
     private SpriteRenderer sr;
-    private Transform hand;
+    private HandCarry hands;
     private Vector2 moveInput;
     private Vector2 facing = Vector2.down;
 
@@ -51,8 +51,7 @@ public class PlayerController : MonoBehaviour
         col.radius = 0.32f;
         col.offset = new Vector2(0f, -0.15f);
 
-        hand = new GameObject("Hand").transform;
-        hand.SetParent(transform, false);
+        hands = HandCarry.Attach(gameObject, anim != null ? anim.SkinColor() : new Color(0.96f, 0.78f, 0.62f));
         Fx.AddShadow(transform, new Vector2(0f, -0.55f), 0.85f, 9);
         moveSpeed = GameData.Balance.playerSpeed;
     }
@@ -153,7 +152,9 @@ public class PlayerController : MonoBehaviour
         if (item == null) return;
         Held = item;
         item.CurrentStation = null;
-        item.AttachTo(hand, 12);
+        item.AttachTo(transform, 12);
+        var r = item.gameObject.GetComponent<SpriteRenderer>();
+        hands.Carry(item.transform, item is ClothBase c ? (System.Action<int>)c.SetSorting : o => { if (r != null) r.sortingOrder = o; });
         AudioManager.Play(item is UpgradeKit ? AudioManager.Sfx.Kit : AudioManager.Sfx.Pickup, 0.8f, 1.2f, 0.08f);
         item.transform.localScale = Vector3.one * 0.75f;
     }
@@ -163,25 +164,15 @@ public class PlayerController : MonoBehaviour
         var item = Held;
         if (item != null) AudioManager.Play(AudioManager.Sfx.PutDown, 0.8f, 1.2f, 0.08f);
         Held = null;
+        hands.Drop();
         if (item != null) item.transform.localScale = Vector3.one * 0.85f;
         return item;
     }
 
+    /// <summary>Held item sits in both hands in front of the body (same carry pose as the customers).</summary>
     private void UpdateHand()
     {
-        Vector2 offset = facing * 0.42f + new Vector2(0f, -0.05f);
-        hand.localPosition = offset;
-        if (IsHolding)
-        {
-            // draw held item behind the player when facing up
-            int order = facing.y > 0.5f ? 9 : 12;
-            if (Held is ClothBase c) c.SetSorting(order);
-            else
-            {
-                var r = Held.gameObject.GetComponent<SpriteRenderer>();
-                if (r != null) r.sortingOrder = order;
-            }
-        }
+        hands.Tick(facing, moveInput.sqrMagnitude > 0.01f);
     }
 
     // ---------------- Targeting ----------------

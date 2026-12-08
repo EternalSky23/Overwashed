@@ -262,11 +262,17 @@ public class OrderManager : MonoBehaviour
             AudioManager.Play(AudioManager.Sfx.Deliver, 0.9f, 2f);
             order.Closed = true;
             ActiveOrders.Remove(order);
-            if (order.Customer != null) order.Customer.Served();
             HUD.Toast($"{cloth.DisplayName} delivered! +${cash}{detail}", HUD.Good);
             FloatingText.Spawn(at + Vector3.up * 0.5f, $"+${cash}", HUD.Good);
             Fx.Burst(at + Vector3.up * 0.3f, new Color(1f, 0.85f, 0.3f), 14, 3f);
             RecordPace(order);
+            // the packed cloth stays on the counter until its customer comes over and picks it up
+            if (order.Customer != null && counter != null && counter.PlaceForPickup(cloth))
+            {
+                order.Customer.Served(cloth);
+                return;
+            }
+            if (order.Customer != null) order.Customer.Served(null);
         }
         else
         {

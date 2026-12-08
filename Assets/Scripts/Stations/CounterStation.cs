@@ -70,10 +70,21 @@ public class CounterStation : Station
         foreach (var s in slots)
         {
             if (s.IsEmpty == filled) continue;
+            if (filled && s.Cloth != null && s.Cloth.AwaitingPickup) continue; // paid for, the customer is coming for it
             float d = pp.HasValue ? Mathf.Abs(s.Anchor.position.x - pp.Value.x) : 0f;
             if (d < bestD) { bestD = d; best = s; }
         }
         return best;
+    }
+
+    /// <summary>A delivered cloth stays on the counter until its customer walks over and takes it.</summary>
+    public bool PlaceForPickup(ClothBase cloth)
+    {
+        var s = Nearest(false);
+        if (s == null) return false;
+        Place(cloth, s);
+        cloth.AwaitingPickup = true;
+        return true;
     }
 
     /// <summary>Space takes the cloth nearest to the player (not just the first one).</summary>

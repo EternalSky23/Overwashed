@@ -198,9 +198,21 @@ public class DebugTools : MonoBehaviour
         p.Face(Vector2.down);
         yield return new WaitForSeconds(0.3f);
         yield return ShotNow("05a_counter_pick.png");
-        // one customer collects (screenshot only): walks out with the packed cloth in both hands
-        var leaving = FindObjectOfType<Customer>();
-        if (leaving != null) leaving.Served();
+        // the player picks the marked cloth up (both hands)
+        p.Face(Vector2.down);
+        var picked = g.Counter.NpcTake(new List<ClothBase>(g.Counter.ClothesHere())[0]);
+        if (picked != null) p.Hold(picked);
+        p.Face(Vector2.right);
+        yield return new WaitForSeconds(0.2f);
+        yield return ShotNow("05b_player_holding.png");
+        if (p.IsHolding) g.Counter.ForcePlace(p.Release());
+        // a finished suit is delivered: it waits on the counter until its customer comes for it
+        var done = om.SpawnOrder(ClothType.Suit, false, g.Counter);
+        done.Cloth.TryProcess(ProcessStep.DryClean); done.Cloth.TryProcess(ProcessStep.Iron); done.Cloth.TryProcess(ProcessStep.Fold);
+        g.Counter.NpcTake(done.Cloth);
+        om.Deliver(done.Cloth, g.Counter.transform.position);
+        yield return new WaitForSeconds(0.6f);
+        yield return ShotNow("05c_waiting_pickup.png");
         ev.SpawnKid();
         yield return new WaitForSeconds(3f);
         yield return ShotNow("06_front_later.png");

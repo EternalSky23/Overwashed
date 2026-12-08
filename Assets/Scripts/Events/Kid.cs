@@ -148,7 +148,7 @@ public class Kid : MonoBehaviour
 
     private bool IsValidTarget(ClothBase c)
     {
-        return c != null && !c.IsBroken && !c.IsStained && c.CurrentStation != null && c.CurrentStation.KidCanReach;
+        return c != null && !c.IsBroken && !c.IsStained && !c.AwaitingPickup && c.CurrentStation != null && c.CurrentStation.KidCanReach;
     }
 
     private ClothBase PickTarget()

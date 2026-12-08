@@ -312,7 +312,7 @@ public class HUD : MonoBehaviour
                 if (o.Late) late++;
             }
         }
-        foreach (var c in game.Counter.ClothesHere()) ready++;
+        foreach (var c in game.Counter.ClothesHere()) if (!c.AwaitingPickup) ready++;
         if (ready > 0) parts.Add($"{ready} cloth{(ready > 1 ? "es" : "")} on the counter");
         if (waitingDrop > 0) parts.Add($"{waitingDrop} customer{(waitingDrop > 1 ? "s" : "")} waiting to drop off");
         if (late > 0) parts.Add($"<color=#FF7A70>{late} angry customer{(late > 1 ? "s" : "")}</color>");

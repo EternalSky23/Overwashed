@@ -282,6 +282,9 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     }
 
     /// <summary>Called when a finished cloth is handed back to the customer. Amount is computed by OrderManager.</summary>
+    /// <summary>Paid for and waiting on the counter for its customer (nobody else may take it).</summary>
+    public bool AwaitingPickup { get; set; }
+
     public void Deliver(int cash, int score)
     {
         if (GameManager.Instance == null) return;

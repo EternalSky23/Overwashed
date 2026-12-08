@@ -419,20 +419,20 @@ public static class PixelArt
 
     private static Sprite Table()
     {
-        return Make(20, 22, 16, p =>
+        return Make(26, 24, 16, p =>
         {
             // legs + thick front face + lit top edge give the table depth
             p.Rect(1, 0, 3, 5, Outline);
-            p.Rect(16, 0, 3, 5, Outline);
+            p.Rect(22, 0, 3, 5, Outline);
             p.Rect(2, 1, 1, 3, C(95, 65, 45));
-            p.Rect(17, 1, 1, 3, C(95, 65, 45));
-            p.Box(0, 4, 20, 18, C(185, 140, 95), Outline);
-            p.Rect(1, 5, 18, 4, C(135, 95, 62));          // front face
-            p.HLine(1, 18, 5, C(110, 76, 50));            // bottom of the face is darker
-            p.HLine(1, 18, 9, Outline);
-            for (int y = 13; y < 21; y += 3) p.HLine(1, 18, y, C(168, 124, 84));
-            p.VLine(18, 10, 20, C(160, 118, 80));          // right side in shade
-            p.HLine(1, 18, 20, C(225, 188, 140));         // back edge catches the light
+            p.Rect(23, 1, 1, 3, C(95, 65, 45));
+            p.Box(0, 4, 26, 20, C(185, 140, 95), Outline);
+            p.Rect(1, 5, 24, 4, C(135, 95, 62));          // front face
+            p.HLine(1, 24, 5, C(110, 76, 50));            // bottom of the face is darker
+            p.HLine(1, 24, 9, Outline);
+            for (int y = 13; y < 23; y += 3) p.HLine(1, 24, y, C(168, 124, 84));
+            p.VLine(24, 10, 22, C(160, 118, 80));          // right side in shade
+            p.HLine(1, 24, 22, C(225, 188, 140));         // back edge catches the light
         });
     }
 
@@ -685,17 +685,18 @@ public static class PixelArt
 
     private static Sprite CounterH()
     {
-        return Make(96, 22, 16, p =>
+        return Make(80, 22, 16, p =>
         {
-            p.Box(0, 0, 96, 22, C(150, 95, 60), Outline);
-            p.Rect(1, 1, 94, 8, C(115, 70, 45));        // front face
-            p.HLine(1, 94, 9, Outline);
-            p.Rect(1, 10, 94, 10, C(185, 130, 85));     // top surface
-            p.HLine(1, 94, 19, C(215, 165, 115));       // highlight
-            for (int x = 24; x < 95; x += 24) p.VLine(x, 1, 8, C(95, 60, 40));
+            p.Box(0, 0, 80, 22, C(150, 95, 60), Outline);
+            p.Rect(1, 1, 78, 8, C(115, 70, 45));        // front face
+            p.HLine(1, 78, 1, C(92, 56, 36));           // darker bottom of the face
+            p.HLine(1, 78, 9, Outline);
+            p.Rect(1, 10, 78, 10, C(185, 130, 85));     // top surface
+            p.HLine(1, 78, 19, C(215, 165, 115));       // highlight
+            for (int x = 20; x < 79; x += 20) p.VLine(x, 1, 8, C(95, 60, 40));
             // bell
-            p.Circle(88, 15, 2.6f, C(240, 200, 60));
-            p.Rect(85, 12, 7, 1, Outline);
+            p.Circle(76.5f, 15, 2.2f, C(240, 200, 60));
+            p.Rect(74, 12, 6, 1, Outline);
         });
     }
 

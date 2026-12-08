@@ -121,7 +121,8 @@ public class Customer : MonoBehaviour
             case Mode.Waiting:
                 break;
             case Mode.Collect:
-                moving = MoveTo(new Vector2(counter.transform.position.x, counter.transform.position.y - 1.2f));
+                float px = pickup != null ? pickup.transform.position.x : counter.transform.position.x;
+                moving = MoveTo(new Vector2(px, counter.transform.position.y - 1.2f));
                 if (!moving)
                 {
                     TakePackage();
@@ -134,7 +135,11 @@ public class Customer : MonoBehaviour
                 break;
         }
 
-        if (anim != null) anim.Set(lastMove, moving);
+        if (anim != null)
+        {
+            anim.Sitting = mode == Mode.Waiting;
+            anim.Set(lastMove, moving);
+        }
         hands.Tick(lastMove, moving);
         UpdatePatience();
     }
@@ -162,9 +167,9 @@ public class Customer : MonoBehaviour
         return true;
     }
 
-    /// <summary>Where the customer's sprite goes to sit: hips on the seat, legs behind the seat's front edge.</summary>
+    /// <summary>Where the customer's sprite goes to sit: lap on the seat edge, shins hanging in front of the chair.</summary>
     private Vector2 ChairPos() => chair >= 0 ? Chairs[chair] + new Vector2(0f, SeatOffset) : new Vector2(-41f, -4.3f);
-    public const float SeatOffset = 0.16f;
+    public const float SeatOffset = 0.31f; // lap row of the seated pose lines up with the seat's front edge
 
     private int FreeChair()
     {
@@ -180,20 +185,31 @@ public class Customer : MonoBehaviour
     public static IEnumerable<Vector2> ChairPositions() => Chairs;
 
     /// <summary>The order was delivered: come to the counter, pay, leave.</summary>
-    public void Served()
+    /// <param name="waiting">the packed cloth on the counter (null = no room, they get it handed over)</param>
+    public void Served(ClothBase waiting)
     {
         happy = true;
         chair = -1;
         mode = Mode.Collect;
+        pickup = waiting;
         if (Order != null) packageKey = PixelArt.ClothKey(Order.Type) + "_folded";
     }
 
     private string packageKey;
+    private ClothBase pickup;
 
     /// <summary>Pick up the packed cloth at the counter and carry it out with both hands.</summary>
     private void TakePackage()
     {
-        if (string.IsNullOrEmpty(packageKey) || hands.IsCarrying) return;
+        if (hands.IsCarrying) return;
+        if (pickup != null && counter.NpcTake(pickup) != null)
+        {
+            pickup.AwaitingPickup = false;
+            pickup.transform.localScale = Vector3.one * 0.7f;
+            hands.Carry(pickup.transform, pickup.SetSorting);
+            return;
+        }
+        if (string.IsNullOrEmpty(packageKey)) return;
         var pkg = new GameObject("Package").AddComponent<SpriteRenderer>();
         pkg.sprite = PixelArt.Get(packageKey);
         pkg.transform.localScale = Vector3.one * 0.7f;
@@ -208,7 +224,7 @@ public class Customer : MonoBehaviour
         chair = -1;
         mode = Mode.Leave;
         // still carrying the cloth (never dropped it) -> it leaves with them
-        if (Order != null && Order.Cloth != null && Order.Cloth.transform.parent == transform)
+        if (!wasServed && Order != null && Order.Cloth != null && Order.Cloth.transform.parent == transform)
         {
             hands.Drop();
             Destroy(Order.Cloth.gameObject);
