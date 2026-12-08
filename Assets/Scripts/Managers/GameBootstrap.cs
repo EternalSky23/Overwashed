@@ -3,19 +3,18 @@ using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
 /// <summary>
-/// Builds the whole MainGame level in code: floor, walls, stations, player, managers and HUD.
-/// Positions / timings are serialized so they can be tweaked in the Inspector.
+/// Builds the whole MainGame level in code: two rooms, stations, player, managers and HUD.
+///
+///   FRONT DESK (外場, x ≈ -50 … -30)             WORKSHOP (內場, x ≈ -10 … 10)
+///   customers come in from the street,           washers, dryer, dry cleaner, hand wash, rack,
+///   drop clothes on the counter, wait on         stain remover, iron, fold, Repair Bench,
+///   chairs, pick up the finished clothes.        tables, trash.
+///   Door on the right wall  ⇄  door on the left wall (screen fades, camera switches room).
+///
+/// All timings come from Assets/Resources/Data/Balance.asset (BalanceConfig).
 /// </summary>
 public class GameBootstrap : MonoBehaviour
 {
-    [Header("Timings (seconds)")]
-    [SerializeField] private float washerTime = 8f;
-    [SerializeField] private float dryerTime = 8f;
-    [SerializeField] private float dryCleanTime = 10f;
-    [SerializeField] private float airDryTime = 10f;
-    [SerializeField] private float stainRemoveTime = 2f;
-    [SerializeField] private float foldTime = 0.7f;
-
     [Header("Third-party art (optional, see README)")]
     [Tooltip("Use downloaded pixel art from Assets/ThirdParty/Resources/Art when it exists.")]
     [SerializeField] private bool useThirdPartyArt = true;
@@ -27,14 +26,18 @@ public class GameBootstrap : MonoBehaviour
     [SerializeField] private bool alwaysShowTutorial = false;
 
     [Header("Layout")]
-    [SerializeField] private Vector2 playerStart = new Vector2(0f, -3.5f);
-    [SerializeField] private Vector2 doorPosition = new Vector2(-7.2f, -5.3f);
+    private static readonly Vector2 PlayerStart = new Vector2(-37f, 1.6f); // front desk (not serialized: old scenes kept a workshop spot)
 
-    // References (handy for debugging / AutoShot)
+    public static readonly Vector2 ExtraWasherSpot = new Vector2(-9.1f, 2.5f);
+    public static readonly Vector2 CoffeeSpot = new Vector2(-48.6f, -1.9f);
+
+    // References (handy for debugging / AutoShot / NPCs)
     public CounterStation Counter { get; private set; }
     public List<Station> Stations { get; } = new List<Station>();
+    public List<TableStation> Tables { get; } = new List<TableStation>();
     public MachineStation WasherA { get; private set; }
     public MachineStation WasherB { get; private set; }
+    public MachineStation WasherC { get; private set; }
     public MachineStation Dryer { get; private set; }
     public MachineStation DryCleaner { get; private set; }
     public HandWashStation HandWash { get; private set; }
@@ -42,6 +45,12 @@ public class GameBootstrap : MonoBehaviour
     public HoldWorkStation StainStation { get; private set; }
     public IronStation IronBoard { get; private set; }
     public HoldWorkStation FoldTable { get; private set; }
+    public HoldWorkStation RepairBench { get; private set; }
+    public TrashStation Trash { get; private set; }
+    public TableStation FrontTable { get; private set; }
+    public RoomManager Rooms { get; private set; }
+
+    private static BalanceConfig B => GameData.Balance;
 
     private void Awake()
     {
@@ -54,27 +63,35 @@ public class GameBootstrap : MonoBehaviour
 
         ThirdPartyArt.Enabled = useThirdPartyArt;
         PlayerController.CharacterName = playerCharacter;
-        SetupCamera();
+        var fit = SetupCamera();
         SetupLight();
-        BuildRoom();
-        BuildStations();
+        BuildFrontRoom();
+        BuildBackRoom();
+        BuildBackStations();
+        BuildFrontStations();
+        RegisterPacing();
 
         var player = new GameObject("Player");
-        player.transform.position = playerStart;
+        player.transform.position = PlayerStart;
         player.AddComponent<PlayerController>();
 
         var hud = new GameObject("HUD").AddComponent<HUD>();
         hud.Build();
 
+        Rooms = new GameObject("RoomManager").AddComponent<RoomManager>();
+        Rooms.Init(fit);
+
         var orders = new GameObject("OrderManager").AddComponent<OrderManager>();
         orders.Init(Counter);
 
         var events = new GameObject("RandomEventManager").AddComponent<RandomEventManager>();
-        events.Init(doorPosition, new[]
+        events.Init(RoomManager.Entrance, new[]
         {
             new Vector2(-5f, -3.8f), new Vector2(-2f, -3.6f), new Vector2(2.5f, -3.8f),
-            new Vector2(5f, -1.6f), new Vector2(3.5f, 0.4f), new Vector2(-6f, 0.2f),
+            new Vector2(5f, -1.6f), new Vector2(3.5f, 0.4f), new Vector2(-6.5f, 0.4f),
         }, Stations);
+
+        new GameObject("ShopManager").AddComponent<ShopManager>().Init(this);
 
         if (DebugTools.HasArg("-selftest")) DebugTools.RunSelfTest();
 
@@ -93,7 +110,7 @@ public class GameBootstrap : MonoBehaviour
         }
     }
 
-    private void SetupCamera()
+    private CameraFit SetupCamera()
     {
         var cam = Camera.main;
         if (cam == null)
@@ -102,10 +119,12 @@ public class GameBootstrap : MonoBehaviour
             cam.tag = "MainCamera";
         }
         cam.orthographic = true;
-        // size / position are computed so the shop fits between the HUD bands at any aspect ratio
-        if (cam.GetComponent<CameraFit>() == null) cam.gameObject.AddComponent<CameraFit>();
+        // size / position are computed so the room fits between the HUD bands at any aspect ratio
+        var fit = cam.GetComponent<CameraFit>();
+        if (fit == null) fit = cam.gameObject.AddComponent<CameraFit>();
         cam.backgroundColor = new Color(0.12f, 0.1f, 0.16f);
         cam.clearFlags = CameraClearFlags.SolidColor;
+        return fit;
     }
 
     private void SetupLight()
@@ -119,33 +138,59 @@ public class GameBootstrap : MonoBehaviour
         light.color = Color.white;
     }
 
-    private void BuildRoom()
+    // ---------------- rooms ----------------
+
+    private static SpriteRenderer Deco(string name, string sprite, Vector2 pos, int order, float scale = 1f)
     {
-        var floor = new GameObject("Floor").AddComponent<SpriteRenderer>();
-        floor.sprite = PixelArt.Get("floor");
-        floor.sortingOrder = -100;
-        floor.transform.position = new Vector3(0f, -1f, 0f);
+        var sr = new GameObject(name).AddComponent<SpriteRenderer>();
+        sr.sprite = PixelArt.Get(sprite);
+        sr.sortingOrder = order;
+        sr.transform.position = pos;
+        sr.transform.localScale = Vector3.one * scale;
+        return sr;
+    }
 
-        var wall = new GameObject("Wall").AddComponent<SpriteRenderer>();
-        wall.sprite = PixelArt.Get("wall");
-        wall.sortingOrder = -99;
-        wall.transform.position = new Vector3(0f, 4f, 0f);
+    private static void Walls(Rect r)
+    {
+        float cx = r.center.x;
+        MakeWall(new Vector2(cx, 4.0f), new Vector2(22f, 1f));
+        MakeWall(new Vector2(cx, -6.0f), new Vector2(22f, 1f));
+        MakeWall(new Vector2(r.xMin - 0.4f, -1f), new Vector2(1f, 12f));
+        MakeWall(new Vector2(r.xMax + 0.4f, -1f), new Vector2(1f, 12f));
+    }
 
-        // door mat
-        var door = new GameObject("Door").AddComponent<SpriteRenderer>();
-        door.sprite = PixelArt.Get("white");
-        door.color = new Color(0.45f, 0.3f, 0.25f);
-        door.sortingOrder = -98;
-        door.transform.position = doorPosition;
-        door.transform.localScale = new Vector3(1.8f, 0.5f, 1f);
-        var doorLabel = WorldText.Create(null, Vector2.zero, "ENTRANCE", 0.28f, new Color(1f, 0.95f, 0.8f), 30);
-        doorLabel.transform.position = doorPosition + new Vector2(0f, 0.45f);
+    private void BuildFrontRoom()
+    {
+        var r = RoomManager.FrontBounds;
+        float cx = r.center.x;
+        Deco("FrontFloor", "floor_front", new Vector2(cx, -1f), -100);
+        Deco("FrontWall", "wall", new Vector2(cx, 4f), -99);
+        Walls(r);
+        var sign = WorldText.Create(null, Vector2.zero, "OVERWASHED  ·  FRONT DESK", 0.42f, new Color(1f, 0.92f, 0.55f), 30);
+        sign.transform.position = new Vector2(cx, 4.05f);
 
-        // invisible walls
-        MakeWall(new Vector2(0f, 4.0f), new Vector2(22f, 1f));
-        MakeWall(new Vector2(0f, -6.0f), new Vector2(22f, 1f));
-        MakeWall(new Vector2(-10.5f, -1f), new Vector2(1f, 12f));
-        MakeWall(new Vector2(10.5f, -1f), new Vector2(1f, 12f));
+        // street entrance at the bottom
+        Deco("Doormat", "doormat", RoomManager.Entrance + new Vector2(0f, 0.25f), -98, 1.6f);
+        var lbl = WorldText.Create(null, Vector2.zero, "ENTRANCE", 0.26f, new Color(1f, 0.95f, 0.8f), 30);
+        lbl.transform.position = RoomManager.Entrance + new Vector2(0f, 0.85f);
+
+        // chairs + plants
+        foreach (var c in Customer.ChairPositions()) Deco("Chair", "chair", c, 3);
+        Deco("Plant", "plant", new Vector2(r.xMin + 0.8f, -4.6f), 4);
+        Deco("Plant", "plant", new Vector2(r.xMax - 0.8f, -4.6f), 4);
+        Deco("Plant", "plant", new Vector2(r.xMin + 0.8f, 2.9f), 4);
+
+        // door to the workshop (right wall)
+        DoorPortal.Create(RoomManager.FrontDoor, new Vector2(0.5f, 1.6f), "WORKSHOP →", new Vector2(-0.9f, 1.25f));
+    }
+
+    private void BuildBackRoom()
+    {
+        var r = RoomManager.BackBounds;
+        Deco("Floor", "floor", new Vector2(r.center.x, -1f), -100);
+        Deco("Wall", "wall", new Vector2(r.center.x, 4f), -99);
+        Walls(r);
+        DoorPortal.Create(RoomManager.BackDoor, new Vector2(0.5f, 1.6f), "← FRONT DESK", new Vector2(1.1f, 1.25f));
     }
 
     private static void MakeWall(Vector2 pos, Vector2 size)
@@ -154,6 +199,8 @@ public class GameBootstrap : MonoBehaviour
         go.transform.position = pos;
         go.AddComponent<BoxCollider2D>().size = size;
     }
+
+    // ---------------- stations ----------------
 
     private T NewStation<T>(string name, Vector2 pos) where T : Station
     {
@@ -168,54 +215,114 @@ public class GameBootstrap : MonoBehaviour
     {
         var m = NewStation<MachineStation>(title, pos);
         m.Setup(title, sprite, new Vector2(1.4f, 1.4f));
-        m.Init(kind, time);
+        m.Init(kind, time, B.machineOverdue);
         return m;
     }
 
-    private void BuildStations()
+    private TableStation NewTable(Vector2 pos)
+    {
+        var t = NewStation<TableStation>("Table", pos);
+        t.Setup("Table", "table", new Vector2(1.2f, 1.2f));
+        t.Init();
+        Tables.Add(t);
+        return t;
+    }
+
+    private void BuildBackStations()
     {
         // ---- top row (against the wall) ----
-        WasherA = NewMachine("Washer", "washer", MachineKind.Washer, washerTime, new Vector2(-7.4f, 2.5f));
-        WasherB = NewMachine("Washer", "washer", MachineKind.Washer, washerTime, new Vector2(-5.4f, 2.5f));
-        Dryer = NewMachine("Dryer", "dryer", MachineKind.Dryer, dryerTime, new Vector2(-3.4f, 2.5f));
-        DryCleaner = NewMachine("Dry Cleaner", "drycleaner", MachineKind.DryCleaner, dryCleanTime, new Vector2(-1.4f, 2.5f));
+        WasherA = NewMachine("Washer", "washer", MachineKind.Washer, B.washerTime, new Vector2(-7.4f, 2.5f));
+        WasherB = NewMachine("Washer", "washer", MachineKind.Washer, B.washerTime, new Vector2(-5.4f, 2.5f));
+        Dryer = NewMachine("Dryer", "dryer", MachineKind.Dryer, B.dryerTime, new Vector2(-3.4f, 2.5f));
+        DryCleaner = NewMachine("Dry Cleaner", "drycleaner", MachineKind.DryCleaner, B.dryCleanTime, new Vector2(-1.4f, 2.5f));
 
         HandWash = NewStation<HandWashStation>("HandWash", new Vector2(0.9f, 2.5f));
         HandWash.Setup("Hand Wash", "handwash", new Vector2(1.5f, 1.4f));
-        HandWash.Init();
+        HandWash.Init(B.scrubPerPress);
 
         Rack = NewStation<DryingRackStation>("DryingRack", new Vector2(3.8f, 2.6f));
         Rack.Setup("Drying Rack", "rack", new Vector2(2.6f, 1.2f));
-        Rack.Init(airDryTime);
+        Rack.Init(B.airDryTime);
 
         // ---- right column ----
         StainStation = NewStation<HoldWorkStation>("StainRemover", new Vector2(8.9f, 2.1f));
         StainStation.Setup("Stain Remover", "stainstation", new Vector2(1.4f, 1.4f));
-        StainStation.Init(ProcessStep.StainRemoval, stainRemoveTime);
+        StainStation.Init(ProcessStep.StainRemoval, B.stainRemoveTime);
 
         IronBoard = NewStation<IronStation>("IronBoard", new Vector2(8.7f, -0.55f));
         IronBoard.Setup("Ironing Board", "iron", new Vector2(1.8f, 1.2f));
-        IronBoard.Init();
+        IronBoard.Init(B.ironFillTime, B.ironZoneMin, B.ironZoneMax);
 
         FoldTable = NewStation<HoldWorkStation>("FoldTable", new Vector2(8.9f, -3.4f));
         FoldTable.Setup("Fold & Pack", "fold", new Vector2(1.4f, 1.4f));
-        FoldTable.Init(ProcessStep.Fold, foldTime);
+        FoldTable.Init(ProcessStep.Fold, B.foldTime);
 
-        // ---- left: counter ----
-        Counter = NewStation<CounterStation>("Counter", new Vector2(-9.2f, -0.9f));
-        Counter.Setup("Counter", "counter", new Vector2(1.3f, 4.3f));
-        Counter.Init(4, 1.0f);
+        // ---- left: repair bench (mistakes are fixed here instead of throwing the cloth away) ----
+        RepairBench = NewStation<HoldWorkStation>("RepairBench", new Vector2(-8.4f, -3.7f));
+        RepairBench.Setup("Repair Bench", "repair", new Vector2(1.4f, 1.4f));
+        RepairBench.InitRepair(B.repairTime);
 
         // ---- middle: tables ----
-        var t1 = NewStation<TableStation>("Table", new Vector2(-3.0f, -1.2f));
-        t1.Setup("Table", "table", new Vector2(1.2f, 1.2f));
-        t1.Init();
-        var t2 = NewStation<TableStation>("Table", new Vector2(1.0f, -1.2f));
-        t2.Setup("Table", "table", new Vector2(1.2f, 1.2f));
-        t2.Init();
+        NewTable(new Vector2(-5.6f, -1.2f));
+        NewTable(new Vector2(-2.0f, -1.2f));
+        NewTable(new Vector2(1.6f, -1.2f));
 
         // ---- trash ----
-        var trash = NewStation<TrashStation>("Trash", new Vector2(5.8f, -3.9f));
-        trash.Setup("Trash", "trash", new Vector2(1f, 1.1f));
+        Trash = NewStation<TrashStation>("Trash", new Vector2(5.8f, -3.9f));
+        Trash.Setup("Trash", "trash", new Vector2(1f, 1.1f));
+    }
+
+    private void BuildFrontStations()
+    {
+        Counter = NewStation<CounterStation>("Counter", new Vector2(-40f, -0.5f));
+        Counter.Setup("Counter", "counter_h", new Vector2(6f, 1.3f));
+        Counter.InitRow(4, 1.45f);
+
+        // rails between counter and walls: customers stay in front, staff behind
+        for (float x = -49.6f; x < -43.2f; x += 1f) RailPiece(new Vector2(x + 0.5f, -0.6f));
+        for (float x = -36.8f; x < -30.3f; x += 1f) RailPiece(new Vector2(x + 0.5f, -0.6f));
+        MakeWall(new Vector2(-46.6f, -0.6f), new Vector2(6.6f, 0.35f));
+        MakeWall(new Vector2(-33.5f, -0.6f), new Vector2(6.6f, 0.35f));
+
+        // a shelf behind the counter to park finished clothes
+        FrontTable = NewTable(new Vector2(-44.6f, 2.3f));
+    }
+
+    private static void RailPiece(Vector2 p)
+    {
+        var sr = Deco("Rail", "rail", p, 2);
+        Fx.AddShadow(sr.transform, new Vector2(0f, -0.18f), 1f, 1);
+    }
+
+    /// <summary>Tell the pacing model where every step happens.</summary>
+    private void RegisterPacing()
+    {
+        PacingModel.SetCounter(Counter.transform.position);
+        PacingModel.SetStation(ProcessStep.StainRemoval, StainStation.transform.position);
+        PacingModel.SetStation(ProcessStep.MachineWash, WasherB.transform.position);
+        PacingModel.SetStation(ProcessStep.HandWash, HandWash.transform.position);
+        PacingModel.SetStation(ProcessStep.DryClean, DryCleaner.transform.position);
+        PacingModel.SetStation(ProcessStep.MachineDry, Dryer.transform.position);
+        PacingModel.SetStation(ProcessStep.AirDry, Rack.transform.position);
+        PacingModel.SetStation(ProcessStep.Iron, IronBoard.transform.position);
+        PacingModel.SetStation(ProcessStep.Fold, FoldTable.transform.position);
+    }
+
+    // ---------------- shop purchases ----------------
+
+    public void AddExtraWasher()
+    {
+        if (WasherC != null) return;
+        WasherC = NewMachine("Washer", "washer", MachineKind.Washer, B.washerTime, ExtraWasherSpot);
+        Fx.Burst(ExtraWasherSpot, new Color(0.6f, 0.9f, 1f), 16, 3f);
+    }
+
+    public void AddCoffeeCorner()
+    {
+        var c = Deco("Coffee", "coffee", CoffeeSpot, 3, 1.3f);
+        Fx.AddShadow(c.transform, new Vector2(0f, -0.65f), 1.2f, 2);
+        var t = WorldText.Create(c.transform, new Vector2(0f, 1.0f), "Free coffee", 0.22f, new Color(1f, 0.9f, 0.7f), 30);
+        t.transform.localScale = Vector3.one / 1.3f;
+        Fx.Burst(CoffeeSpot, new Color(1f, 0.85f, 0.5f), 12, 2f);
     }
 }

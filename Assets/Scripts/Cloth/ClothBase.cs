@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -20,13 +19,32 @@ public enum ClothType
     Suit,
 }
 
+/// <summary>What went wrong with a cloth. A defective cloth must be fixed at the Repair Bench first.</summary>
+public enum Defect
+{
+    None,
+    Shrunk,     // wrong washer / dryer
+    Faded,      // wrong dry clean
+    Wrinkled,   // wrong rack / folded too early
+    Burnt,      // iron held too long / ironed when it should not
+    Moldy,      // left wet in a finished washer
+    Overheated, // left in a finished dryer / dry cleaner
+    SetStain,   // washed while still stained
+}
+
 /// <summary>
-/// Base class of every cloth. Each cloth type defines an ordered procedure (state machine).
-/// Doing any step out of order breaks the cloth (for now; repair mechanics may come later).
+/// Base class of every cloth. Each cloth type defines an ordered procedure (state machine) in its ClothData.
+///
+/// Quality: every cloth starts with 3 stars. A mistake (wrong step, machine not emptied, burnt by the iron,
+/// washed with a stain...) does NOT throw the cloth away any more: it costs one star and gives the cloth a
+/// <see cref="Defect"/>, which has to be fixed at the Repair Bench before it can continue. Losing the last
+/// star ruins it. Fewer stars = less money on delivery.
 /// A stained cloth must go through StainRemoval before anything else.
 /// </summary>
 public abstract class ClothBase : MonoBehaviour, IHoldable
 {
+    public const int MaxStars = 3;
+
     [SerializeField]
     private ClothState clothState = ClothState.NotHandled;
     [SerializeField]
@@ -40,6 +58,10 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     private bool isStained = false;
     [SerializeField]
     private int stepIndex = 0;
+    [SerializeField]
+    private int stars = MaxStars;
+    [SerializeField]
+    private Defect defect = Defect.None;
 
     public bool IsBroken => clothState < 0;
     public bool IsFinished => clothState == ClothState.Finished;
@@ -48,7 +70,11 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     public int Profit => profit;
     public int Compensate => compensate;
     public int ScoreGain => scoreGain;
+    public int Stars => stars;
+    public Defect CurrentDefect => defect;
+    public bool NeedsRepair => defect != Defect.None && !IsBroken;
     public string BrokenReason { get; private set; } = "";
+    public string DefectReason { get; private set; } = "";
 
     /// <summary>The order this cloth belongs to (set by OrderManager).</summary>
     public Order Order { get; set; }
@@ -57,31 +83,32 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     public Station CurrentStation { get; set; }
 
     public event Action<ClothBase> OnBroken;
+    public event Action<ClothBase> OnDefect;
     public event Action<ClothBase> OnChanged;
 
     // ---- defined by every cloth type ----
     public abstract ClothType Type { get; }
-    public abstract string DisplayName { get; }
+    public ClothData Data => GameData.Cloth(Type);
+    public virtual string DisplayName => Data.displayName;
+    private ProcessStep[] procedureCache;
     /// <summary>Correct procedure, without the optional stain removal step.</summary>
-    protected abstract ProcessStep[] Procedure { get; }
-    protected abstract int DefaultProfit { get; }
-    protected abstract int DefaultCompensate { get; }
-    protected abstract int DefaultScore { get; }
+    protected ProcessStep[] Procedure => procedureCache ??= Data.procedure.ToArray();
     public virtual bool CanBeStained => true;
 
     private SpriteRenderer bodyRenderer;
     private SpriteRenderer stainRenderer;
     private SpriteRenderer brokenRenderer;
+    private SpriteRenderer defectRenderer;
+    private SpriteRenderer[] starRenderers;
 
     protected virtual void Awake()
     {
-        if (profit == 0) profit = DefaultProfit;
-        if (compensate == 0) compensate = DefaultCompensate;
-        if (scoreGain == 0) scoreGain = DefaultScore;
+        if (profit == 0) profit = Data.profit;
+        if (compensate == 0) compensate = Data.compensation;
+        if (scoreGain == 0) scoreGain = Data.score;
         BuildVisual();
     }
 
-    // Start is called before the first frame update
     void Start()
     {
         RefreshVisual();
@@ -96,12 +123,12 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
 
     public int StepIndex => stepIndex;
 
-    /// <summary>The step this cloth expects next, or null when broken / finished.</summary>
+    /// <summary>The step this cloth expects next, or null when broken / finished / needs repair.</summary>
     public ProcessStep? NextStep
     {
         get
         {
-            if (IsBroken) return null;
+            if (IsBroken || NeedsRepair) return null;
             if (isStained) return ProcessStep.StainRemoval;
             if (stepIndex >= Procedure.Length) return null;
             return Procedure[stepIndex];
@@ -117,11 +144,11 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
 
     /// <summary>
     /// Try to apply a process step. Returns true when the step was correct.
-    /// A wrong step breaks the cloth. Stain removal on a clean cloth does nothing and returns false.
+    /// A wrong step gives the cloth a defect (-1 star). Stain removal on a clean cloth does nothing.
     /// </summary>
     public bool TryProcess(ProcessStep step)
     {
-        if (IsBroken) return false;
+        if (IsBroken || NeedsRepair) return false;
 
         if (step == ProcessStep.StainRemoval)
         {
@@ -134,13 +161,13 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
 
         if (isStained)
         {
-            Break($"{DisplayName}: the stain got set permanently! (remove stains first)");
+            AddDefect(Defect.SetStain, $"{DisplayName}: the stain got set! (remove stains first)");
             return false;
         }
 
         if (NextStep != step)
         {
-            Break(WrongStepReason(step));
+            AddDefect(DefectFor(step), WrongStepReason(step));
             return false;
         }
 
@@ -153,10 +180,63 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
         return true;
     }
 
-    /// <summary>Flavour text when a wrong step ruins this cloth. Cloth types can override it.</summary>
+    public static Defect DefectFor(ProcessStep wrongStep)
+    {
+        switch (wrongStep)
+        {
+            case ProcessStep.MachineWash:
+            case ProcessStep.HandWash:
+            case ProcessStep.MachineDry: return Defect.Shrunk;
+            case ProcessStep.DryClean: return Defect.Faded;
+            case ProcessStep.Iron: return Defect.Burnt;
+            default: return Defect.Wrinkled; // rack, fold
+        }
+    }
+
+    public static string DefectName(Defect d)
+    {
+        switch (d)
+        {
+            case Defect.SetStain: return "Set-in stain";
+            case Defect.None: return "";
+        }
+        return d.ToString();
+    }
+
+    /// <summary>Flavour text when a wrong step damages this cloth. Cloth types can override it.</summary>
     protected virtual string WrongStepReason(ProcessStep step)
     {
-        return $"{DisplayName} ruined by {ProcessStepUtil.ShortName(step)} (wrong step)!";
+        return $"{DisplayName} damaged by the {ProcessStepUtil.ShortName(step)} (wrong step)!";
+    }
+
+    /// <summary>Damage: -1 star and a defect to repair. The last star ruins the cloth.</summary>
+    public void AddDefect(Defect d, string reason)
+    {
+        if (IsBroken) return;
+        stars--;
+        if (stars <= 0)
+        {
+            stars = 0;
+            Break(reason + " It's ruined!");
+            return;
+        }
+        defect = d;
+        DefectReason = reason;
+        RefreshVisual();
+        OnChanged?.Invoke(this);
+        OnDefect?.Invoke(this);
+    }
+
+    /// <summary>Repair Bench: fix the defect, the cloth continues where it was.</summary>
+    public bool Repair()
+    {
+        if (!NeedsRepair) return false;
+        if (defect == Defect.SetStain) isStained = false;
+        defect = Defect.None;
+        DefectReason = "";
+        RefreshVisual();
+        OnChanged?.Invoke(this);
+        return true;
     }
 
     /// <summary>Random event: the cloth gets dirty again and must restart its procedure.</summary>
@@ -172,6 +252,7 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     {
         if (IsBroken) return;
         BrokenReason = reason;
+        defect = Defect.None;
         ChangeState(ClothState.Broken);
     }
 
@@ -179,10 +260,8 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     {
         if (this.clothState == ClothState.Broken)
         {
-            // If broken, it can not be reverted.
+            // A ruined cloth (no stars left / customer left) can not be reverted.
             return;
-
-            // TODO: we may add some repair mechanics later on
         }
 
         this.clothState = state;
@@ -197,18 +276,17 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
             OnBroken?.Invoke(this);
             return;
         }
-        // NOTE: profit / score are now granted on delivery (see Deliver), not when Finished,
-        // so a finished cloth that is never returned to the customer earns nothing.
+        // NOTE: profit / score are granted on delivery (see Deliver), not when Finished.
         RefreshVisual();
         OnChanged?.Invoke(this);
     }
 
-    /// <summary>Called when a finished cloth is handed back to the customer.</summary>
-    public void Deliver()
+    /// <summary>Called when a finished cloth is handed back to the customer. Amount is computed by OrderManager.</summary>
+    public void Deliver(int cash, int score)
     {
         if (GameManager.Instance == null) return;
-        GameManager.Instance.ModifyCash(profit);
-        GameManager.Instance.ModifyScore(scoreGain);
+        GameManager.Instance.ModifyCash(cash);
+        GameManager.Instance.ModifyScore(score);
         GameManager.Instance.ClothesDelivered++;
     }
 
@@ -237,16 +315,23 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
         bodyRenderer = gameObject.AddComponent<SpriteRenderer>();
         bodyRenderer.sprite = PixelArt.Get(PixelArt.ClothKey(Type));
 
-        stainRenderer = CreateLayer("Stain", PixelArt.Get("stain"));
-        brokenRenderer = CreateLayer("Broken", PixelArt.Get("broken"));
+        stainRenderer = CreateLayer("Stain", PixelArt.Get("stain"), Vector2.zero);
+        brokenRenderer = CreateLayer("Broken", PixelArt.Get("broken"), Vector2.zero);
+        defectRenderer = CreateLayer("Defect", PixelArt.Get("defect"), new Vector2(0.32f, 0.3f));
+        starRenderers = new SpriteRenderer[MaxStars];
+        for (int i = 0; i < MaxStars; i++)
+        {
+            starRenderers[i] = CreateLayer("Star" + i, PixelArt.Get("star"), new Vector2(-0.3f + i * 0.3f, 0.62f));
+        }
         transform.localScale = Vector3.one * 0.85f;
         SetSorting(5);
     }
 
-    private SpriteRenderer CreateLayer(string name, Sprite sprite)
+    private SpriteRenderer CreateLayer(string name, Sprite sprite, Vector2 offset)
     {
         var go = new GameObject(name);
         go.transform.SetParent(transform, false);
+        go.transform.localPosition = offset;
         var r = go.AddComponent<SpriteRenderer>();
         r.sprite = sprite;
         return r;
@@ -258,6 +343,8 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
         bodyRenderer.sortingOrder = order;
         stainRenderer.sortingOrder = order + 1;
         brokenRenderer.sortingOrder = order + 2;
+        defectRenderer.sortingOrder = order + 3;
+        foreach (var s in starRenderers) s.sortingOrder = order + 3;
     }
 
     private void RefreshVisual()
@@ -265,7 +352,14 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
         if (bodyRenderer == null) return;
         stainRenderer.enabled = isStained && !IsBroken;
         brokenRenderer.enabled = IsBroken;
-        bodyRenderer.color = IsBroken ? new Color(0.55f, 0.55f, 0.55f) : Color.white;
+        defectRenderer.enabled = NeedsRepair;
+        bool showStars = stars < MaxStars && !IsBroken;
+        for (int i = 0; i < starRenderers.Length; i++)
+        {
+            starRenderers[i].enabled = showStars;
+            starRenderers[i].color = i < stars ? Color.white : new Color(0.2f, 0.2f, 0.25f, 0.8f);
+        }
+        bodyRenderer.color = IsBroken ? new Color(0.55f, 0.55f, 0.55f) : NeedsRepair ? new Color(0.85f, 0.8f, 0.75f) : Color.white;
         if (IsFinished) bodyRenderer.sprite = PixelArt.Get(PixelArt.ClothKey(Type) + "_folded");
         else bodyRenderer.sprite = PixelArt.Get(PixelArt.ClothKey(Type));
     }

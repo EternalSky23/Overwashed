@@ -16,6 +16,8 @@ public static class PrototypeSetup
     [MenuItem("Overwashed/Setup Prototype Scenes")]
     public static void SetupScenes()
     {
+        CreateDataAssets();
+
         var menu = EditorSceneManager.OpenScene(MenuScene, OpenSceneMode.Single);
         Ensure<MenuBootstrap>("MenuBootstrap");
         EditorSceneManager.MarkSceneDirty(menu);
@@ -40,6 +42,30 @@ public static class PrototypeSetup
 
         AssetDatabase.SaveAssets();
         Debug.Log("[PrototypeSetup] Scenes ready: " + MenuScene + ", " + GameScene);
+    }
+
+    private const string DataDir = "Assets/Resources/Data";
+
+    /// <summary>Create the ScriptableObject data (balance + one asset per cloth) if it does not exist yet.
+    /// Existing assets are never overwritten, so designers can tune them in the Inspector.</summary>
+    [MenuItem("Overwashed/Create Data Assets")]
+    public static void CreateDataAssets()
+    {
+        Directory.CreateDirectory(DataDir);
+        string balancePath = DataDir + "/Balance.asset";
+        if (AssetDatabase.LoadAssetAtPath<BalanceConfig>(balancePath) == null)
+        {
+            AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<BalanceConfig>(), balancePath);
+        }
+        foreach (var t in GameData.AllTypes())
+        {
+            string path = $"{DataDir}/Cloth_{t}.asset";
+            if (AssetDatabase.LoadAssetAtPath<ClothData>(path) == null)
+            {
+                AssetDatabase.CreateAsset(GameData.DefaultCloth(t), path);
+            }
+        }
+        AssetDatabase.SaveAssets();
     }
 
     private static T Ensure<T>(string name) where T : Component

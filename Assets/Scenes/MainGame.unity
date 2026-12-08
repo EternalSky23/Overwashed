@@ -236,17 +236,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6d3073696620840ea86a45159c3d7ccf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  washerTime: 8
-  dryerTime: 8
-  dryCleanTime: 10
-  airDryTime: 10
-  stainRemoveTime: 2
-  foldTime: 0.7
   useThirdPartyArt: 1
   playerCharacter: Mailman
   alwaysShowTutorial: 0
-  playerStart: {x: 0, y: -3.5}
-  doorPosition: {x: -7.2, y: -5.3}
 --- !u!4 &909599031
 Transform:
   m_ObjectHideFlags: 0

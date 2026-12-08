@@ -19,6 +19,13 @@ public class GameManager : MonoBehaviour
     public int ClothesDelivered = 0;
     public int ClothesRuined = 0;
     public int OrdersExpired = 0;
+    public int LateDeliveries = 0;
+    public int Repairs = 0;
+    public int MoneySpent = 0;
+
+    /// <summary>Seconds since the round started.</summary>
+    public float Elapsed => roundLength - GameTime;
+    public float RoundLength => roundLength;
 
     /// <summary>True while a round is being played (timer counting down).</summary>
     public bool IsRunning { get; private set; }
@@ -52,12 +59,17 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public void ResetGame()
     {
+        roundLength = GameData.Balance.roundLength;
+        startingCash = GameData.Balance.startingCash;
         GameTime = roundLength;
         Cash = startingCash;
         Score = 0;
         ClothesDelivered = 0;
         ClothesRuined = 0;
         OrdersExpired = 0;
+        LateDeliveries = 0;
+        Repairs = 0;
+        MoneySpent = 0;
         IsRunning = true;
     }
 
@@ -107,6 +119,7 @@ public class GameManager : MonoBehaviour
         }
 
         Cash -= value;
+        MoneySpent += value;
         return true;
     }
 

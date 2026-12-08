@@ -9,25 +9,16 @@ public class HandWashStation : Station
     private Slot slot;
     private WorldText hint;
 
-    public void Init()
+    public void Init(float perScrub)
     {
+        progressPerScrub = perScrub;
         slot = AddSlot(new Vector2(0f, 0.05f), new Vector2(0f, 0.95f));
         hint = WorldText.Create(transform, new Vector2(0f, 1.3f), "", 0.24f, Color.white, 31);
     }
 
     public override bool WantsWork(PlayerController player)
     {
-        return !slot.IsEmpty && !slot.Done && slot.Cloth != null && !slot.Cloth.IsBroken;
-    }
-
-    public override void Interact(PlayerController player)
-    {
-        if (player.IsHolding && !slot.IsEmpty)
-        {
-            HUD.Toast("The basin is full.", HUD.Warn);
-            return;
-        }
-        DefaultPutOrTake(player);
+        return !slot.IsEmpty && !slot.Done && slot.Cloth != null && !slot.Cloth.IsBroken && !slot.Cloth.NeedsRepair;
     }
 
     public override void WorkPress(PlayerController player)
@@ -37,14 +28,21 @@ public class HandWashStation : Station
         AudioManager.Play(AudioManager.Sfx.Scrub, 0.7f, 0.45f, 0.12f);
         FloatingText.Spawn(slot.Anchor.position + (Vector3)Random.insideUnitCircle * 0.3f, "scrub!", new Color(0.6f, 0.85f, 1f), 0.5f);
         slot.Anchor.localPosition = new Vector3(Random.Range(-0.08f, 0.08f), 0.05f + Random.Range(-0.05f, 0.05f), 0f);
-        if (slot.Progress >= 1f)
+        if (slot.Progress >= 0.999f)
         {
+            slot.Progress = 1f;
             slot.Done = true;
             var cloth = slot.Cloth;
             cloth.Wash(WashMethod.HandWash, null);
-            if (!cloth.IsBroken) HUD.Toast($"{cloth.DisplayName} hand washed!", HUD.Info);
+            if (!cloth.IsBroken && !cloth.NeedsRepair)
+            {
+                Fx.Burst(slot.Anchor.position, new Color(0.6f, 0.85f, 1f), 12, 2.5f);
+                HUD.Toast($"{cloth.DisplayName} hand washed!", HUD.Info);
+            }
         }
     }
+
+    protected override bool CanSwapOut(Slot s) => !s.IsEmpty && (s.Progress <= 0f || s.Done);
 
     protected override void Update()
     {

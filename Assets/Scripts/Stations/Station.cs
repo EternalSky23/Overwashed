@@ -23,8 +23,9 @@ public class Slot
 }
 
 /// <summary>
-/// Base class of every interactable station in the shop.
-/// Controls: Space = Interact (pick up / put down / use), E or left mouse = Work (scrub, iron, fold...).
+/// Base class of every interactable station.
+/// Controls: Space = Interact (pick up / put down / swap / use), E or left mouse = Work (scrub, iron, fold, repair...).
+/// Holding something while the station is full swaps the two items (tables, counter, work stations, finished machines).
 /// </summary>
 public abstract class Station : MonoBehaviour
 {
@@ -37,6 +38,7 @@ public abstract class Station : MonoBehaviour
 
     public string Title => title;
     public BoxCollider2D Collider { get; private set; }
+    public Room Room => RoomManager.RoomOf(transform.position);
 
     /// <summary>Can the kid (random event) reach clothes placed here?</summary>
     public virtual bool KidCanReach => false;
@@ -51,6 +53,9 @@ public abstract class Station : MonoBehaviour
 
         Collider = gameObject.AddComponent<BoxCollider2D>();
         Collider.size = size;
+
+        // drop shadow = cheap depth
+        Fx.AddShadow(transform, new Vector2(0.08f, -size.y * 0.5f + 0.02f), size.x * 1.05f);
 
         WorldText.Create(transform, new Vector2(0f, -size.y * 0.5f - 0.22f), displayTitle, 0.28f, new Color(1f, 1f, 1f, 0.9f), 30);
     }
@@ -88,6 +93,13 @@ public abstract class Station : MonoBehaviour
         return false;
     }
 
+    public int FreeSlotCount()
+    {
+        int n = 0;
+        foreach (var s in slots) if (s.IsEmpty) n++;
+        return n;
+    }
+
     protected Slot FreeSlot()
     {
         foreach (var s in slots) if (s.IsEmpty) return s;
@@ -114,21 +126,47 @@ public abstract class Station : MonoBehaviour
     public virtual void WorkHold(PlayerController player, float dt) { }
     public virtual void WorkRelease(PlayerController player) { }
 
+    // ---------------- Rules ----------------
+
+    protected virtual bool AcceptsDefective => false;
+    protected virtual bool AcceptsBroken => false;
+    protected virtual bool AcceptsKit => false;
+
+    /// <summary>Why this item can not be put here, or null when it can.</summary>
+    protected virtual string Rejection(IHoldable item)
+    {
+        if (item is UpgradeKit) return AcceptsKit ? null : "Use the upgrade kit on a machine (Space).";
+        if (item is ClothBase c)
+        {
+            if (c.IsBroken && !AcceptsBroken) return $"This {c.DisplayName} is ruined - throw it in the Trash.";
+            if (c.NeedsRepair && !AcceptsDefective)
+                return $"The {c.DisplayName} is {DefectText(c)} - fix it at the Repair Bench first!";
+            return null;
+        }
+        return $"Can't put that on the {title}.";
+    }
+
+    protected static string DefectText(ClothBase c) => ClothBase.DefectName(c.CurrentDefect).ToLower();
+
+    /// <summary>Can the item in this slot be swapped with the one in the player's hands?</summary>
+    protected virtual bool CanSwapOut(Slot s) => !s.IsEmpty && s.Progress <= 0f;
+
     // ---------------- Helpers ----------------
 
     protected void DefaultPutOrTake(PlayerController player)
     {
         if (player.IsHolding)
         {
-            if (!CanAccept(player.Held))
+            var why = Rejection(player.Held);
+            if (why != null)
             {
-                HUD.Toast($"Can't put that on the {title}.", HUD.Warn);
+                HUD.Toast(why, HUD.Warn);
                 return;
             }
             var free = FreeSlot();
             if (free == null)
             {
-                HUD.Toast($"The {title} is full.", HUD.Warn);
+                if (!TrySwap(player)) HUD.Toast($"The {title} is full.", HUD.Warn);
                 return;
             }
             Place(player.Release(), free);
@@ -140,9 +178,19 @@ public abstract class Station : MonoBehaviour
         }
     }
 
-    protected virtual Slot PreferredTakeSlot() => FirstFilledSlot();
+    /// <summary>Swap the held item with one on this station (A-TA feedback: hands <-> table).</summary>
+    protected bool TrySwap(PlayerController player)
+    {
+        var s = PreferredTakeSlot();
+        if (s == null || !CanSwapOut(s)) return false;
+        var incoming = player.Release();
+        var outgoing = Take(s);
+        Place(incoming, s);
+        player.Hold(outgoing);
+        return true;
+    }
 
-    protected virtual bool CanAccept(IHoldable item) => item is ClothBase;
+    protected virtual Slot PreferredTakeSlot() => FirstFilledSlot();
 
     public void Place(IHoldable item, Slot slot)
     {
@@ -150,10 +198,11 @@ public abstract class Station : MonoBehaviour
         slot.ResetWork();
         item.CurrentStation = this;
         item.AttachTo(slot.Anchor, 5);
+        if (item is ClothBase c) c.transform.localScale = Vector3.one * 0.85f;
         OnPlaced(slot);
     }
 
-    /// <summary>Put an item on the first free slot (used by orders and debug tools).</summary>
+    /// <summary>Put an item on the first free slot (used by orders, NPCs and debug tools).</summary>
     public bool ForcePlace(IHoldable item)
     {
         var free = FreeSlot();
@@ -173,22 +222,18 @@ public abstract class Station : MonoBehaviour
         return item;
     }
 
-    protected virtual void OnPlaced(Slot slot) { }
-    protected virtual void OnTaken(Slot slot) { }
-
-    /// <summary>Called by the cloth / managers when an item is destroyed while sitting here.</summary>
-    public void RemoveDestroyed(IHoldable item)
+    /// <summary>NPC helper: take the item from the given slot index.</summary>
+    public IHoldable NpcTake(ClothBase cloth)
     {
         foreach (var s in slots)
         {
-            if (s.Item == item)
-            {
-                s.Item = null;
-                s.ResetWork();
-                s.Bar.Show(false);
-            }
+            if (!s.IsEmpty && s.Item == (IHoldable)cloth) return Take(s);
         }
+        return null;
     }
+
+    protected virtual void OnPlaced(Slot slot) { }
+    protected virtual void OnTaken(Slot slot) { }
 
     protected virtual void Update()
     {

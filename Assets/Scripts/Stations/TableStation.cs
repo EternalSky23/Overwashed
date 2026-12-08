@@ -1,14 +1,16 @@
 using UnityEngine;
 
-/// <summary>A plain table to temporarily put things on. Kids can reach it.</summary>
+/// <summary>A plain table to temporarily put things on (also damaged / ruined clothes and kits). Kids can reach it.
+/// Holding something at a full table swaps it with what is there.</summary>
 public class TableStation : Station
 {
     public override bool KidCanReach => true;
+    protected override bool AcceptsDefective => true;
+    protected override bool AcceptsBroken => true;
+    protected override bool AcceptsKit => true;
 
     public void Init()
     {
-        AddSlot(new Vector2(0f, 0.05f), new Vector2(0f, 0.8f));
+        AddSlot(new Vector2(0f, 0.12f), new Vector2(0f, 0.85f));
     }
-
-    protected override bool CanAccept(IHoldable item) => true;
 }

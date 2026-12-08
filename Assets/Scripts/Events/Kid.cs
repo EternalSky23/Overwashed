@@ -42,6 +42,9 @@ public class Kid : MonoBehaviour
         door = doorPos;
         stations = allStations;
         wanderPoint = doorPos + new Vector2(3f, 3f);
+        // the kid can be anywhere: tell the player which room
+        HUD.Toast(RoomManager.Instance != null && RoomManager.Instance.Current != Room.Front
+            ? "A kid ran into the FRONT DESK! Go shoo them away!" : "A kid ran into the shop! Shoo them away (Space / click)!", HUD.Warn);
     }
 
     private void Awake()
@@ -55,6 +58,7 @@ public class Kid : MonoBehaviour
         col.isTrigger = true;
         col.radius = 0.4f;
         WorldText.Create(transform, new Vector2(0f, 0.6f), "!", 0.4f, HUD.Bad, 32);
+        Fx.AddShadow(transform, new Vector2(0f, -0.45f), 0.6f, 9);
     }
 
     private void OnDestroy()
@@ -73,8 +77,8 @@ public class Kid : MonoBehaviour
 
         if (mode == Mode.Fleeing)
         {
-            MoveTowards(door + Vector2.down * 1.5f, fleeSpeed);
-            if (Vector2.Distance(transform.position, door + Vector2.down * 1.5f) < 0.2f) Destroy(gameObject);
+            Vector2 exit = door + Vector2.down * 1.0f;
+            if (WalkTo(exit, fleeSpeed) && Vector2.Distance(transform.position, exit) < 0.2f) Destroy(gameObject);
             return;
         }
 
@@ -94,16 +98,17 @@ public class Kid : MonoBehaviour
         if (targetCloth == null)
         {
             // nothing to mess with: wander around
-            MoveTowards(wanderPoint, speed);
+            WalkTo(wanderPoint, speed);
             if (Vector2.Distance(transform.position, wanderPoint) < 0.3f)
             {
-                wanderPoint = new Vector2(Random.Range(-7f, 6f), Random.Range(-4f, 0.5f));
+                var b = RoomManager.BoundsOf(RoomManager.RoomOf(transform.position));
+                wanderPoint = new Vector2(Random.Range(b.xMin + 2f, b.xMax - 2f), Random.Range(b.yMin + 1.5f, b.yMin + 5f));
             }
             return;
         }
 
         Vector2 tp = targetCloth.transform.position;
-        MoveTowards(tp, speed);
+        WalkTo(tp, speed);
         if (Vector2.Distance(transform.position, tp) < 0.7f)
         {
             targetCloth.MakeDirty();
@@ -111,6 +116,25 @@ public class Kid : MonoBehaviour
             FloatingText.Spawn(tp + Vector2.up * 0.5f, "SPLAT!", new Color(0.6f, 0.4f, 0.2f));
             mode = Mode.Fleeing;
         }
+    }
+
+    /// <summary>Walk to p; when p is in the other room, go through the door first. True when in p's room.</summary>
+    private bool WalkTo(Vector2 p, float s)
+    {
+        var here = RoomManager.RoomOf(transform.position);
+        if (RoomManager.RoomOf(p) == here)
+        {
+            MoveTowards(p, s);
+            return true;
+        }
+        Vector2 doorPos = RoomManager.DoorOf(here);
+        MoveTowards(doorPos, s);
+        if (Vector2.Distance(transform.position, doorPos) < 0.15f)
+        {
+            transform.position = RoomManager.ArriveOf(RoomManager.Other(here));
+            wanderPoint = transform.position;
+        }
+        return false;
     }
 
     private void MoveTowards(Vector2 p, float s)

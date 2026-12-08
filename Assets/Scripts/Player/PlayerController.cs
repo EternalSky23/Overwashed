@@ -53,14 +53,29 @@ public class PlayerController : MonoBehaviour
 
         hand = new GameObject("Hand").transform;
         hand.SetParent(transform, false);
+        Fx.AddShadow(transform, new Vector2(0f, -0.55f), 0.85f, 9);
+        moveSpeed = GameData.Balance.playerSpeed;
     }
+
+    /// <summary>Move instantly (door transitions).</summary>
+    public void Teleport(Vector2 p)
+    {
+        EndWork();
+        rb.position = p;
+        rb.velocity = Vector2.zero;
+        transform.position = p;
+    }
+
+    /// <summary>Speed multiplier from puddles etc.</summary>
+    public float SpeedMultiplier => PuddleStation.SpeedAt(transform.position);
 
     private void OnDestroy()
     {
         if (Instance == this) Instance = null;
     }
 
-    private bool CanAct => GameManager.Instance != null && GameManager.Instance.IsRunning && Time.timeScale > 0f;
+    private bool CanAct => GameManager.Instance != null && GameManager.Instance.IsRunning && Time.timeScale > 0f
+        && (RoomManager.Instance == null || !RoomManager.Instance.InTransit);
 
     private void Update()
     {
@@ -128,7 +143,7 @@ public class PlayerController : MonoBehaviour
 
     private void FixedUpdate()
     {
-        rb.velocity = moveInput * moveSpeed;
+        rb.velocity = moveInput * moveSpeed * SpeedMultiplier;
     }
 
     // ---------------- Holding ----------------

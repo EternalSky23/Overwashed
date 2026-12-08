@@ -22,16 +22,44 @@ Resources/ -> 其他可能無法分類到上述資料夾的檔案
 ## Prototype（`prototype` branch）
 
 開 `Assets/Scenes/Menu.unity` 按 Play 就能玩（Build Settings 已設好 Menu → MainGame）。
-整個關卡由 `GameBootstrap` 在執行時用程式組出來，數值（機器時間等）可以在 MainGame 場景的 `GameBootstrap` Inspector 調整。
+整個關卡由 `GameBootstrap` 在執行時用程式組出來。**所有數值**（機器時間、客人耐心、時段、商店價格…）都在 `Assets/Resources/Data/Balance.asset`，每種衣服的流程／價錢在 `Assets/Resources/Data/Cloth_*.asset`，直接在 Inspector 改。（檔案不在的話執行 `Overwashed > Create Data Assets`。）
 
-- 操作：WASD/方向鍵移動、Space 拿起/放下/使用、E 或滑鼠左鍵工作（長按或連點）、Esc 暫停
-- 衣物流程定義在 `Scripts/Cloth/*.cs`（`procedure` 陣列），做錯一步就壞
-- **衣物流程圖**：[`docs/ClothFlow.md`](docs/ClothFlow.md)（每件衣服的步驟、出事時會到哪一步、程式狀態圖）；遊戲內新手教學最後一頁也有同一張圖
-- 美術：目前是 `PixelArt.cs` 程式產生的像素圖；把圖拖進 MainGame 場景 `ArtLibrary` 物件的欄位即可直接替換
-- 選單 `Overwashed > Setup Prototype Scenes / Build Mac / Build Windows`
-- Development build 作弊鍵：F1 生訂單、F2 小孩、F3 升級套件、F4 直接結束回合
-- 測試：執行檔加 `-selftest`（衣物流程）或 `-playtest`（模擬完整遊玩流程），結果寫在 Player.log
-- 新手教學：`Scripts/UI/TutorialPanel.cs`，一頁一頁按 Next 翻（← → / A D / Enter 也可以），主選單 TUTORIAL 按鈕、暫停選單、第一次開局會自動跳出（期間遊戲暫停）。頁面內容在檔案上方的 `Pages` 清單，要改文字或加頁直接改那裡；想每局都顯示可以勾 `GameBootstrap` 的 `Always Show Tutorial`
+- 操作：WASD/方向鍵移動、Space 拿起／放下／交換、E 或滑鼠左鍵工作（長按或連點）、**Tab 訂單管理**、**B 商店**、Esc 暫停、M 靜音
+- 地圖分 **外場 FRONT DESK**（客人進門、櫃台接單交件、等候椅）和 **內場 WORKSHOP**（所有機器），走過門會淡出切換畫面
+- 做錯不會直接丟掉：-1★ + 瑕疵 → **修補台 Repair Bench** 修好後從同一步繼續（三顆星扣光才壞）
+- **衣物流程圖**：[`docs/ClothFlow.md`](docs/ClothFlow.md)；**數值／節奏設計**：[`docs/Balancing.md`](docs/Balancing.md)（每張單耗時怎麼算、什麼時候來客人）
+- 美術：目前是 `PixelArt.cs` 程式產生的像素圖（加了陰影與立體面）；第三方角色素材見下方
+- 選單 `Overwashed > Setup Prototype Scenes / Create Data Assets / Build Mac / Build Windows`
+- Development build 作弊鍵：F1 生訂單、F2 小孩、F3 升級套件、F4 結束回合、F5 機器卡住、F6 肥皂水、F7 VIP、F8 +$500
+- 測試：執行檔加 `-selftest`（衣物流程＋節奏模型）或 `-playtest`（模擬完整遊玩流程：交件、修補、交換、遲到、卡住、滑倒、商店、員工、換房間），結果寫在 Player.log 的 `[SELFTEST]`／`[PLAYTEST]` 行；`[PACING]` 行是每張單的估算耗時
+- 新手教學：`Scripts/UI/TutorialPanel.cs`，精簡成 5 頁（← → / A D / Enter 翻頁），主選單 TUTORIAL、暫停選單、第一次開局會自動跳出
+
+### 11/25 回饋 → 對應改動
+
+| 回饋 | 改了什麼 | 程式 |
+|---|---|---|
+| A 助教：Iron 成功的提示更明確 | 成功時 PERFECT! 大字、蒸氣、彈跳、音效、提示下一步；燙太久冒煙 BURNT!；集氣時即時提示 RELEASE NOW! / TOO HOT! | `IronStation` |
+| A 助教：手上的衣服跟 table 上的互換 | 拿著東西對滿的桌子／櫃台／完成的機器／還沒開始的工作台按 Space 會直接交換 | `Station.TrySwap`、`MachineStation` |
+| A 助教：流程更細緻，洗壞不要直接丟 | ★★★ 品質 + 瑕疵 + 修補台，修好從同一步繼續；遲到客人多等一下但付 50% | `ClothBase`、`HoldWorkStation`(Repair)、`OrderManager` |
+| 物件貼圖更有立體感 | 所有物件／角色加陰影，桌子、櫃台、機器有正面與側面明暗 | `PixelArt`、`Fx.AddShadow` |
+| 訂單用右上角 pop-up + 快捷鍵叫出訂單管理 | 訂單票卡在右側欄、新單從右邊滑入；Tab 開訂單管理（每張單在哪、下一步、耐心、星等、金額、目前 workload） | `HUD` |
+| 精簡教學 | 10 頁 → 5 頁，流程圖保留 | `TutorialPanel` |
+| 地圖分內外場，穿過門畫面轉換 | 外場有櫃台、客人 NPC、等候椅；內場只有機器；走進門淡出切換；上方一行顯示「另一個房間」發生的事 | `RoomManager`、`DoorPortal`、`Customer` |
+| 隨機事件補足 | 新增機器卡住、肥皂水滑倒、VIP 客人；事件照最短間隔排，rush 時延後 | `RandomEventManager`、`PuddleStation` |
+| UI 按鈕風格 | 圓角像素面板、按鈕有立體底邊、滑鼠移上去放大、按下去下沉 | `UIFactory`、`HoverGrow` |
+| 金錢使用方式（雇用員工…） | B 商店：雇用 Runner（搬機器、送件到櫃台）、Folder（幫忙摺衣／去漬），每 30 秒付薪水；機器升級、多一台洗衣機、咖啡角（客人耐心 +25%） | `ShopManager`、`Assistant` |
+| 教授：像 Overcooked 一樣計算耗時，而不是盲目丟衣服 | 依真實走路距離＋工作時間算出每張單的 Busy／Lead 時間；客人耐心由此推算；依一天的時段（含 rush）與玩家實際速度決定何時來客人；事件也照表排。詳見 [`docs/Balancing.md`](docs/Balancing.md) | `PacingModel`、`OrderManager`、`BalanceConfig` |
+
+### 從 `order-and-garment-system`（Cyuan）分支採用的部分
+
+| 那邊的設計 | 在 prototype 的做法 |
+|---|---|
+| `GarmentData` ScriptableObject（衣物名稱、圖示、`requiredProcessFlow`） | ✅ 採用成 `ClothData`（`Assets/Resources/Data/Cloth_*.asset`），流程與價錢從程式搬到資料檔，企劃可以直接改 |
+| `OrderData` ScriptableObject（每種訂單的時間、分數） | ✅ 概念採用，延伸成 `BalanceConfig`；但訂單時間不再手填，而是由 `PacingModel` 依流程算出來（回應教授回饋） |
+| `GarmentInstance.OnStateChanged` 事件給 UI 監聽 | ✅ 保留同樣做法：`ClothBase.OnChanged / OnDefect / OnBroken`，HUD 與 OrderManager 監聽 |
+| 交件時用「衣物種類」去找符合的訂單 | ⏸ 沒採用：這邊每件衣服直接綁一張訂單（`cloth.Order`），不會出現交錯客人的情況 |
+| 做錯一步直接 `Ruined` | ⏸ 依 11/25 回饋改成扣星＋修補 |
+| `GameManager.GameState` 狀態機 | ⏸ 暫不合併，沿用組長的 `GameManager`（`IsRunning`），之後合併主線時再統一 |
 
 ### 音樂／音效（不在 git 裡，要自己下載）
 
@@ -101,4 +129,6 @@ Resources/ -> 其他可能無法分類到上述資料夾的檔案
 7. **規格外的小調整**
    店中間多放 2 張桌子，讓衣服可以暫放（小孩也碰得到）。
 
-**還沒做／之後可以做：** 音效、正式美術、補救機制（目前做錯一步就直接壞）、設備升級商店、顧客角色與互動、數值平衡。
+8. **11/25 之後**：`ClothBase` 加了星等／瑕疵（`AddDefect`、`Repair`），`Deliver(int cash, int score)` 改由 OrderManager 算金額；`GameManager` 新增 `Elapsed`、`Repairs`、`LateDeliveries`、`MoneySpent`，回合長度與起始金額改讀 `Balance.asset`（起始金額 $500）。
+
+**還沒做／之後可以做：** 正式美術、更多衣物種類、多關卡（不同 load curve）、員工 AI 更聰明（目前 Runner 只做固定兩件事）。

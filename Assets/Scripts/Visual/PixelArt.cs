@@ -141,6 +141,28 @@ public static class PixelArt
             case "broken": return Broken();
             case "wall": return Wall(20, 1);
             case "floor": return Floor(20, 9);
+            case "floor_front": return FloorFront(20, 9);
+            case "shadow": return Shadow();
+            case "star": return Star();
+            case "defect": return DefectIcon();
+            case "repair": return RepairBench();
+            case "counter_h": return CounterH();
+            case "chair": return Chair();
+            case "rail": return Make(16, 6, 16, p => { p.Box(0, 0, 16, 6, C(150, 95, 60), Outline); p.HLine(1, 14, 3, C(120, 75, 50)); });
+            case "door": return DoorSprite();
+            case "doormat": return Make(16, 8, 16, p => p.Box(0, 0, 16, 8, C(120, 80, 60), Outline));
+            case "plant": return Plant();
+            case "coffee": return Coffee();
+            case "puddle": return Puddle();
+            case "smoke": return Make(6, 6, 16, p => p.Circle(3, 3, 2.8f, C(120, 120, 130, 200)));
+            case "spark": return Make(3, 3, 16, p => p.Rect(0, 0, 3, 3, C(255, 255, 255)));
+            case "customer": return Player(C(200, 120, 160), C(60, 40, 30));
+            case "assistant": return Player(C(240, 170, 60), C(40, 30, 30));
+            case "vip": return Make(12, 8, 16, p => { p.Rect(0, 0, 12, 4, C(255, 210, 60)); p.Rect(0, 4, 2, 4, C(255, 210, 60)); p.Rect(5, 4, 2, 4, C(255, 210, 60)); p.Rect(10, 4, 2, 4, C(255, 210, 60)); });
+            case "mood_ok": return Mood(C(120, 220, 120), false);
+            case "mood_angry": return Mood(C(240, 90, 80), true);
+            case "ui_panel": return UiRound(false);
+            case "ui_button": return UiRound(true);
         }
         Debug.LogWarning("PixelArt: unknown key " + key);
         return Make(8, 8, 8, p => p.Rect(0, 0, 8, 8, C(255, 0, 255)));
@@ -201,8 +223,9 @@ public static class PixelArt
         return Make(24, 24, 16, p =>
         {
             p.Box(0, 0, 24, 24, body, Outline);
-            // shadow at the bottom
-            p.Rect(1, 1, 22, 2, C(190, 190, 200));
+            // depth: darker base + right side, lit top edge
+            p.Rect(1, 1, 22, 3, C(body.r * 7 / 10, body.g * 7 / 10, body.b * 7 / 10));
+            p.Rect(20, 4, 3, 14, C(body.r * 85 / 100, body.g * 85 / 100, body.b * 85 / 100));
             // control panel
             p.Rect(1, 18, 22, 5, panel);
             p.HLine(1, 22, 18, Outline);
@@ -360,11 +383,16 @@ public static class PixelArt
 
     private static Sprite Table()
     {
-        return Make(20, 20, 16, p =>
+        return Make(20, 22, 16, p =>
         {
-            p.Box(0, 0, 20, 20, C(185, 140, 95), Outline);
-            p.Rect(1, 1, 18, 3, C(145, 105, 70));
-            for (int y = 7; y < 19; y += 5) p.HLine(1, 18, y, C(165, 122, 82));
+            // legs + front face give the table some depth
+            p.Rect(1, 0, 3, 4, Outline);
+            p.Rect(16, 0, 3, 4, Outline);
+            p.Box(0, 3, 20, 19, C(185, 140, 95), Outline);
+            p.Rect(1, 4, 18, 4, C(140, 100, 66));
+            p.HLine(1, 18, 8, Outline);
+            for (int y = 12; y < 21; y += 4) p.HLine(1, 18, y, C(165, 122, 82));
+            p.HLine(1, 18, 20, C(215, 175, 130));
         });
     }
 
@@ -552,6 +580,195 @@ public static class PixelArt
                     p.Rect(tx * 16, ty * 16, 16, 16, c);
                     p.HLine(tx * 16, tx * 16 + 15, ty * 16, C(205, 195, 178));
                     p.VLine(tx * 16, ty * 16, ty * 16 + 15, C(205, 195, 178));
+                }
+        });
+    }
+
+    // ---------------- Depth helpers / extra sprites ----------------
+
+    private static Sprite Shadow()
+    {
+        return Make(32, 12, 16, p =>
+        {
+            for (int j = 0; j < 12; j++)
+                for (int i = 0; i < 32; i++)
+                {
+                    float dx = (i + 0.5f - 16f) / 16f, dy = (j + 0.5f - 6f) / 6f;
+                    float d = dx * dx + dy * dy;
+                    if (d <= 1f) p.Set(i, j, C(20, 15, 30, d < 0.55f ? 95 : 55));
+                }
+        });
+    }
+
+    private static Sprite Star()
+    {
+        return Make(7, 7, 24, p =>
+        {
+            var y = C(255, 215, 60);
+            p.Rect(3, 0, 1, 7, y);
+            p.Rect(0, 4, 7, 1, y);
+            p.Rect(1, 1, 5, 3, y);
+            p.Set(1, 0, y); p.Set(5, 0, y);
+        });
+    }
+
+    private static Sprite DefectIcon()
+    {
+        return Make(10, 10, 24, p =>
+        {
+            p.Circle(5, 5, 4.9f, Outline);
+            p.Circle(5, 5, 4.1f, C(255, 150, 60));
+            p.Rect(4, 4, 2, 5, C(255, 255, 255));
+            p.Rect(4, 1, 2, 2, C(255, 255, 255));
+        });
+    }
+
+    private static Sprite RepairBench()
+    {
+        return Make(24, 24, 16, p =>
+        {
+            p.Box(0, 0, 24, 24, C(170, 130, 190), Outline);
+            p.Rect(1, 1, 22, 4, C(120, 90, 140));      // front face (depth)
+            p.HLine(1, 22, 5, Outline);
+            p.Rect(1, 21, 22, 2, C(205, 175, 220));    // lit top edge
+            // sewing machine
+            p.Box(4, 9, 14, 5, C(240, 240, 235), Outline);
+            p.Box(13, 9, 5, 11, C(240, 240, 235), Outline);
+            p.Rect(5, 17, 9, 3, C(240, 240, 235));
+            p.HLine(4, 13, 19, Outline);
+            p.VLine(6, 6, 9, Outline);
+            p.Rect(15, 12, 2, 2, C(220, 70, 70));
+            // thread spool
+            p.Box(19, 13, 4, 6, C(80, 170, 230), Outline);
+        });
+    }
+
+    private static Sprite CounterH()
+    {
+        return Make(96, 22, 16, p =>
+        {
+            p.Box(0, 0, 96, 22, C(150, 95, 60), Outline);
+            p.Rect(1, 1, 94, 8, C(115, 70, 45));        // front face
+            p.HLine(1, 94, 9, Outline);
+            p.Rect(1, 10, 94, 10, C(185, 130, 85));     // top surface
+            p.HLine(1, 94, 19, C(215, 165, 115));       // highlight
+            for (int x = 24; x < 95; x += 24) p.VLine(x, 1, 8, C(95, 60, 40));
+            // bell
+            p.Circle(88, 15, 2.6f, C(240, 200, 60));
+            p.Rect(85, 12, 7, 1, Outline);
+        });
+    }
+
+    private static Sprite Chair()
+    {
+        return Make(14, 16, 16, p =>
+        {
+            p.Box(1, 6, 12, 9, C(90, 140, 190), Outline);  // back rest
+            p.Box(0, 2, 14, 5, C(120, 170, 215), Outline); // seat
+            p.Rect(1, 0, 2, 2, Outline);
+            p.Rect(11, 0, 2, 2, Outline);
+        });
+    }
+
+    private static Sprite DoorSprite()
+    {
+        return Make(16, 30, 16, p =>
+        {
+            p.Box(0, 0, 16, 30, C(120, 80, 55), Outline);
+            p.Box(2, 2, 12, 26, C(165, 115, 75), Outline);
+            p.Rect(3, 16, 10, 10, C(190, 220, 235));
+            p.Circle(11.5f, 11, 1.3f, C(240, 200, 60));
+        });
+    }
+
+    private static Sprite Plant()
+    {
+        return Make(14, 20, 16, p =>
+        {
+            p.Box(3, 0, 8, 7, C(190, 110, 70), Outline);
+            p.Circle(7, 12, 5.5f, Outline);
+            p.Circle(7, 12, 4.7f, C(80, 160, 80));
+            p.Circle(5, 14, 2f, C(110, 190, 100));
+            p.Circle(9, 11, 1.6f, C(60, 130, 65));
+        });
+    }
+
+    private static Sprite Coffee()
+    {
+        return Make(20, 22, 16, p =>
+        {
+            p.Box(0, 0, 20, 12, C(150, 100, 70), Outline);
+            p.Rect(1, 1, 18, 4, C(115, 75, 50));
+            p.Box(4, 11, 12, 10, C(60, 60, 70), Outline);
+            p.Rect(6, 14, 8, 3, C(230, 120, 60));
+            p.Box(13, 12, 5, 4, C(245, 245, 240), Outline);
+        });
+    }
+
+    private static Sprite Puddle()
+    {
+        return Make(28, 14, 16, p =>
+        {
+            p.Circle(9, 7, 6.5f, C(150, 205, 240, 200));
+            p.Circle(18, 6, 6f, C(150, 205, 240, 200));
+            p.Circle(14, 9, 4f, C(170, 220, 250, 210));
+            p.Circle(7, 9, 1.5f, C(250, 250, 255));
+            p.Circle(20, 5, 1.2f, C(250, 250, 255));
+            p.Circle(15, 11, 1f, C(250, 250, 255));
+        });
+    }
+
+    private static Sprite Mood(Color32 col, bool angry)
+    {
+        return Make(10, 10, 24, p =>
+        {
+            p.Circle(5, 5, 4.9f, Outline);
+            p.Circle(5, 5, 4.1f, col);
+            p.Set(3, 6, Outline); p.Set(6, 6, Outline);
+            if (angry) { p.HLine(3, 6, 3, Outline); p.Set(2, 7, Outline); p.Set(7, 7, Outline); }
+            else { p.HLine(4, 5, 2, Outline); p.Set(3, 3, Outline); p.Set(6, 3, Outline); }
+        });
+    }
+
+    /// <summary>Rounded 9-slice sprite for uGUI panels / buttons (tinted by Image.color).</summary>
+    private static Sprite UiRound(bool button)
+    {
+        const int n = 24;
+        var p = new Painter(n, n);
+        var dark = C(25, 20, 35);
+        for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+            {
+                // rounded corners (radius 5)
+                int cx = i < 5 ? 5 : i > n - 6 ? n - 6 : i;
+                int cy = j < 5 ? 5 : j > n - 6 ? n - 6 : j;
+                float d = Mathf.Sqrt((i - cx) * (i - cx) + (j - cy) * (j - cy));
+                if (d > 5.2f) continue;
+                if (d > 3.9f || i == 0 || j == 0 || i == n - 1 || j == n - 1) p.Set(i, j, dark);
+                else if (button && j < 5) p.Set(i, j, C(170, 170, 170));          // pressed-in bottom = depth
+                else if (button && j > n - 7) p.Set(i, j, C(255, 255, 255));      // lit top
+                else p.Set(i, j, button ? C(225, 225, 225) : C(255, 255, 255));
+            }
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Point;
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.SetPixels32(p.Px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 16, 0, SpriteMeshType.FullRect, new Vector4(8, 8, 8, 8));
+    }
+
+    private static Sprite FloorFront(int unitsW, int unitsH)
+    {
+        int w = unitsW * 16, h = unitsH * 16;
+        return Make(w, h, 16, p =>
+        {
+            for (int ty = 0; ty < unitsH; ty++)
+                for (int tx = 0; tx < unitsW; tx++)
+                {
+                    var c = ((tx + ty) % 2 == 0) ? C(196, 150, 110) : C(184, 138, 100);
+                    p.Rect(tx * 16, ty * 16, 16, 16, c);
+                    p.HLine(tx * 16, tx * 16 + 15, ty * 16, C(160, 118, 84));
+                    p.HLine(tx * 16, tx * 16 + 15, ty * 16 + 8, C(172, 128, 92));
                 }
         });
     }

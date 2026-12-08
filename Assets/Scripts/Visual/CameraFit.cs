@@ -45,18 +45,21 @@ public class CameraFit : MonoBehaviour
 
         float topFrac = HUD.TopBand * lastScale / Screen.height;
         float bottomFrac = HUD.BottomBand * lastScale / Screen.height;
+        float rightFrac = Screen.width > 0 ? HUD.RightBand * lastScale / Screen.width : 0f;
         float availFrac = Mathf.Clamp(1f - topFrac - bottomFrac, 0.3f, 1f);
+        float availW = Mathf.Clamp(1f - rightFrac, 0.5f, 1f);
         float aspect = (float)Screen.width / Screen.height;
 
-        // ortho size so the bounds fit vertically inside the free band, and horizontally in the window
+        // ortho size so the bounds fit vertically inside the free band, and horizontally left of the order column
         float sizeForHeight = worldBounds.height / (2f * availFrac);
-        float sizeForWidth = worldBounds.width / (2f * aspect) * 1.02f;
+        float sizeForWidth = worldBounds.width / (2f * aspect * availW) * 1.02f;
         float size = Mathf.Max(sizeForHeight, sizeForWidth);
         cam.orthographicSize = size;
 
-        // centre the bounds inside the free band
+        // centre the bounds inside the free area
         float bandCentre = bottomFrac + availFrac * 0.5f; // in viewport 0..1
         float y = worldBounds.center.y + (0.5f - bandCentre) * 2f * size;
-        transform.position = new Vector3(worldBounds.center.x, y, -10f);
+        float x = worldBounds.center.x + (0.5f - availW * 0.5f) * 2f * size * aspect;
+        transform.position = new Vector3(x, y, -10f);
     }
 }

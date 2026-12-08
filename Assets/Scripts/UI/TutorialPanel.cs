@@ -22,106 +22,52 @@ public class TutorialPanel : MonoBehaviour
         public bool FlowChart; // draw the cloth flow chart instead of icons + text
     }
 
+    // Short tutorial (feedback: 精簡教學) - 5 pages, details are learned while playing.
     private static readonly List<Page> Pages = new List<Page>
     {
         new Page
         {
             Title = "Welcome to OVERWASHED!",
-            Body = "You run a busy laundromat.\n\nCustomers drop off clothes at the <b>Counter</b>. " +
-                   "Wash each piece the <b>right way</b> and return it before the customer runs out of patience.\n\n" +
-                   "Earn as much <color=#FFE066>cash</color> and <b>score</b> as you can in <b>10 minutes</b>!",
-            Icons = new[] { "player", "counter", "washer" },
-            IconCaptions = new[] { "You", "Counter", "Machines" },
+            Body = "Run a laundromat for one day (<b>10 minutes</b>). Wash every cloth the <b>right way</b> and hand it back before the customer loses patience.\n\n" +
+                   "<b>WASD</b> move    <b>Space</b> pick up / put down / swap    <b>E</b> or <b>click</b> work (hold / mash)\n" +
+                   "<b>Tab</b> order list    <b>B</b> shop    <b>Esc</b> pause",
+            Icons = new[] { "player", "washer", "cloth_shirt_folded" },
+            IconCaptions = new[] { "You", "Machines", "Happy customer" },
         },
         new Page
         {
-            Title = "Controls",
-            Body = "<b>WASD / Arrow keys</b> : Move\n" +
-                   "<b>Space</b> : Pick up / Put down / Use the station in front of you\n" +
-                   "      (you can carry <b>one</b> item at a time)\n" +
-                   "<b>E</b> or <b>Left Click</b> : Work on a station (hold or mash)\n" +
-                   "      Clicking a station next to you also works like Space.\n" +
-                   "<b>Esc</b> : Pause",
-            Icons = new[] { "player" },
-            IconCaptions = new[] { "Walk up to a station" },
-        },
-        new Page
-        {
-            Title = "Orders",
-            Body = "New orders appear at the <b>Counter</b> (one piece of cloth each).\n\n" +
-                   "The <b>order cards</b> at the top show every step:\n" +
-                   "   <color=#3A9A4A>✓ done</color>   →   <color=#FF7050><b>next step</b></color>   →   <color=#9A9AA5>later</color>\n\n" +
-                   "The bar under each card is the customer's patience.\n" +
-                   "When a cloth is <b>folded & packed</b>, bring it back to the Counter to get paid.",
-            Icons = new[] { "counter", "cloth_tshirt", "cloth_tshirt_folded" },
-            IconCaptions = new[] { "Counter", "New order", "Ready!" },
+            Title = "Front Desk & Workshop",
+            Body = "Customers come into the <b>FRONT DESK</b> and drop their cloth on the <b>Counter</b>.\n" +
+                   "Walk through the <b>door</b> into the <b>WORKSHOP</b> where all the machines are.\n\n" +
+                   "Order tickets pop up on the <b>right</b>; <b>Tab</b> shows where every cloth is. " +
+                   "Bring the folded cloth back to the Counter to get paid.",
+            Icons = new[] { "counter_h", "door", "washer" },
+            IconCaptions = new[] { "Counter", "Door", "Workshop" },
         },
         new Page
         {
             Title = "Recipes",
-            Body = "Every type of cloth has its own procedure:\n\n" +
-                   "<b>T-shirt</b> :  Washer → Dryer → Fold\n" +
-                   "<b>Shirt</b> :  Washer → Drying Rack → Iron → Fold\n" +
-                   "<b>Sweater</b> :  Hand Wash → Drying Rack → Fold\n" +
-                   "<b>Suit</b> :  Dry Cleaner → Iron → Fold\n\n" +
-                   "<color=#FF7050><b>One wrong step ruins the cloth!</b></color>  (e.g. a sweater in the dryer shrinks)",
-            Icons = new[] { "cloth_tshirt", "cloth_shirt", "cloth_sweater", "cloth_suit" },
-            IconCaptions = new[] { "T-shirt", "Shirt", "Sweater", "Suit" },
-        },
-        new Page
-        {
-            Title = "Stains & Ruined Clothes",
-            Body = "Some clothes arrive with a <color=#C08040><b>STAIN</b></color>.\n" +
-                   "Put them on the <b>Stain Remover</b> and <b>hold E / mouse</b> first — washing a stained cloth sets the stain forever.\n\n" +
-                   "A ruined cloth costs you <color=#FF7050>compensation</color> and the order is cancelled.\n" +
-                   "Throw ruined clothes in the <b>Trash</b> to free your hands.",
-            Icons = new[] { "stainstation", "stain", "trash" },
-            IconCaptions = new[] { "Stain Remover", "Stain", "Trash" },
-        },
-        new Page
-        {
-            Title = "Machines",
-            Body = "<b>Washer / Dryer / Dry Cleaner</b> start by themselves when you put a cloth in.\n\n" +
-                   "When one shows <color=#7CF080><b>DONE!</b></color>, take the cloth out quickly —\n" +
-                   "after about <b>20 seconds</b> it gets moldy or overheated and is ruined!\n\n" +
-                   "The <b>Drying Rack</b> holds 2 pieces and never over-dries, but it is slow.",
-            Icons = new[] { "washer", "dryer", "drycleaner", "rack" },
-            IconCaptions = new[] { "Washer", "Dryer", "Dry Cleaner", "Drying Rack" },
-        },
-        new Page
-        {
-            Title = "Hand Work",
-            Body = "<b>Hand Wash</b> : <b>mash</b> E or click the mouse to scrub.\n\n" +
-                   "<b>Ironing Board</b> : <b>hold</b> E / mouse and <b>release inside the green zone</b>.\n" +
-                   "      Too early = try again.   Too late = burnt!\n\n" +
-                   "<b>Fold & Pack</b> : hold E / mouse for a moment — the last step of every cloth.",
-            Icons = new[] { "handwash", "iron", "fold" },
-            IconCaptions = new[] { "Hand Wash", "Ironing", "Fold & Pack" },
-        },
-        new Page
-        {
-            Title = "Random Events",
-            Body = "<b>Naughty kid</b> : smears a cloth lying around (not inside machines).\n" +
-                   "      That cloth needs stain removal and starts its procedure over!\n" +
-                   "      Walk next to the kid and press <b>Space</b> (or click them) to shoo them away.\n\n" +
-                   "<b>Upgrade kit</b> : appears on the floor. Pick it up and use it on a machine\n" +
-                   "      to make that machine <color=#FFE066><b>2x faster</b></color> for the rest of the day.",
-            Icons = new[] { "kid", "kit", "bolt" },
-            IconCaptions = new[] { "Kid", "Upgrade kit", "2x speed" },
-        },
-        new Page
-        {
-            Title = "Ready?",
-            Body = "Plan ahead: keep machines busy, empty them on time, and deliver before the bars run out.\n\n" +
-                   "You can reopen this tutorial from the <b>Pause</b> menu (Esc) or the main menu.\n\n" +
-                   "<b>Good luck — don't get OVERWASHED!</b>",
-            Icons = new[] { "cloth_tshirt_folded", "cloth_shirt_folded", "cloth_sweater_folded", "cloth_suit_folded" },
-            IconCaptions = new[] { "", "", "", "" },
-        },
-        new Page
-        {
-            Title = "Cloth Flow Chart",
             FlowChart = true,
+        },
+        new Page
+        {
+            Title = "Mistakes, Stars & Repair",
+            Body = "Every cloth has <color=#FFD040>★★★</color>. A mistake (wrong station, stain not removed, machine not emptied, iron burnt) " +
+                   "costs <b>one star</b> and a <b>defect</b>.\n" +
+                   "Fix it at the <b>Repair Bench</b> (hold E), then <b>continue where you were</b>. " +
+                   "Fewer stars = less money. Lose all three and the cloth is ruined (Trash).\n" +
+                   "Late customers still wait a little, but pay only half.",
+            Icons = new[] { "star", "defect", "repair", "trash" },
+            IconCaptions = new[] { "Stars", "Defect", "Repair Bench", "Trash" },
+        },
+        new Page
+        {
+            Title = "Events, Shop & Staff",
+            Body = "Watch out for a <b>kid</b> (shoo with Space), <b>soap spills</b> and <b>jammed machines</b> (hold E), " +
+                   "and impatient <b>VIPs</b> who pay double. Upgrade kits make a machine 2x faster.\n\n" +
+                   "Press <b>B</b> to spend your money: hire a <b>Runner</b> or <b>Folder</b>, upgrade machines, buy a washer or a coffee corner.",
+            Icons = new[] { "kid", "puddle", "vip", "assistant" },
+            IconCaptions = new[] { "Kid", "Spill", "VIP", "Staff" },
         },
     };
 
@@ -178,6 +124,7 @@ public class TutorialPanel : MonoBehaviour
 
         var card = UIFactory.Panel(root, "Card", new Color(0.16f, 0.14f, 0.24f, 0.98f),
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1400, 860), true);
+        UIFactory.Round(card);
         var t = card.transform;
 
         // header strip
@@ -269,6 +216,7 @@ public class TutorialPanel : MonoBehaviour
     private static void Chip(RectTransform parent, float x, float y, float w, float h, Color color, string text, int fontSize = 22)
     {
         var img = UIFactory.Panel(parent, "Chip", color, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, y), new Vector2(w, h));
+        UIFactory.Round(img, "ui_button");
         var label = UIFactory.Label(img.transform, "Text", text, fontSize, Color.white, TextAnchor.MiddleCenter,
             Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-8, 0));
         label.lineSpacing = 0.9f;
@@ -338,32 +286,35 @@ public class TutorialPanel : MonoBehaviour
 
         // ---- exceptions ----
         float ey = -40f - clothes.Length * rowH - 14f;
-        Caption(root, 0, ey, 1320, "<b>When something goes wrong</b>", 24, new Color(1f, 0.75f, 0.6f));
+        Caption(root, 0, ey, 1320, "<b>When something goes wrong</b>  (the cloth is NOT thrown away)", 24, new Color(1f, 0.75f, 0.6f));
 
+        var red = new Color(1f, 0.5f, 0.45f);
+        var yellow = new Color(1f, 0.85f, 0.4f);
         float y1 = ey - 40f;
-        Chip(root, 0, y1, 520, 64, ChipBad,
-            "Wrong station  ·  washed with a stain  ·  machine not emptied\nwithin 20 s  ·  iron held too long  ·  customer waited too long", 18);
-        Arrow(root, 520, y1, 64, new Color(1f, 0.5f, 0.45f));
-        Chip(root, 554, y1, 170, 64, ChipBad, "<b>RUINED</b>\n<size=17>-compensation</size>", 22);
-        Arrow(root, 724, y1, 64, new Color(1f, 0.5f, 0.45f));
-        Chip(root, 758, y1, 130, 64, ChipGray, "Trash");
-        Caption(root, 900, y1 - 15, 420, "order cancelled, hands free again", 21, new Color(0.85f, 0.85f, 0.9f));
+        Chip(root, 0, y1, 430, 64, ChipWarn,
+            "Wrong station · washed with a stain\nmachine not emptied · iron burnt", 19);
+        Arrow(root, 430, y1, 64, yellow);
+        Chip(root, 464, y1, 190, 64, ChipWarn, "<b>-1★ + defect</b>\n<size=17>less pay</size>", 21);
+        Arrow(root, 654, y1, 64, yellow);
+        Chip(root, 688, y1, 200, 64, ChipHand, "Repair Bench\n<size=17>hold E</size>", 21);
+        Arrow(root, 888, y1, 64, yellow);
+        Chip(root, 922, y1, 260, 64, ChipGood, "Continue at the same step", 20);
 
         float y2 = y1 - 76f;
-        Chip(root, 0, y2, 230, chipH, ChipWarn, "Kid smears it");
-        Arrow(root, 230, y2, chipH, new Color(1f, 0.85f, 0.4f));
-        Chip(root, 264, y2, 150, chipH, ChipStain, "<b>STAINED</b>");
-        Arrow(root, 414, y2, chipH, new Color(1f, 0.85f, 0.4f));
-        Chip(root, 448, y2, 170, chipH, ChipStain, "Stain Remover");
-        Arrow(root, 618, y2, chipH, new Color(1f, 0.85f, 0.4f));
-        Chip(root, 652, y2, 236, chipH, ChipGray, "Restart from step 1");
-        Caption(root, 900, y2 - 8, 420, "progress is lost, but not ruined", 21, new Color(0.85f, 0.85f, 0.9f));
+        Chip(root, 0, y2, 430, chipH, ChipBad, "Last star lost · customer left angry", 19);
+        Arrow(root, 430, y2, chipH, red);
+        Chip(root, 464, y2, 190, chipH, ChipBad, "<b>RUINED</b> <size=17>-comp.</size>", 21);
+        Arrow(root, 654, y2, chipH, red);
+        Chip(root, 688, y2, 200, chipH, ChipGray, "Trash");
 
         float y3 = y2 - 62f;
-        Chip(root, 0, y3, 230, chipH, ChipWarn, "Iron released early");
-        Arrow(root, 230, y3, chipH, new Color(1f, 0.85f, 0.4f));
-        Chip(root, 264, y3, 354, chipH, ChipHand, "Stay on Iron — try again");
-        Caption(root, 640, y3 - 8, 680, "release inside the green zone to pass", 21, new Color(0.85f, 0.85f, 0.9f));
+        Chip(root, 0, y3, 430, chipH, ChipWarn, "Kid smears it", 20);
+        Arrow(root, 430, y3, chipH, yellow);
+        Chip(root, 464, y3, 190, chipH, ChipStain, "<b>STAINED</b>");
+        Arrow(root, 654, y3, chipH, yellow);
+        Chip(root, 688, y3, 200, chipH, ChipStain, "Stain Remover");
+        Arrow(root, 888, y3, chipH, yellow);
+        Chip(root, 922, y3, 260, chipH, ChipGray, "Restart from step 1", 20);
 
         return root;
     }

@@ -31,7 +31,7 @@ public class DryingRackStation : Station
         {
             if (s.IsEmpty) continue;
             var cloth = s.Cloth;
-            if (cloth == null || cloth.IsBroken)
+            if (cloth == null || cloth.IsBroken || cloth.NeedsRepair)
             {
                 s.Bar.Show(false);
                 continue;
@@ -49,10 +49,12 @@ public class DryingRackStation : Station
             {
                 s.Done = true;
                 cloth.Dry(DryMethod.AirDry, null);
-                if (!cloth.IsBroken) HUD.Toast($"{cloth.DisplayName} is dry on the rack.", HUD.Info);
+                if (!cloth.IsBroken && !cloth.NeedsRepair) HUD.Toast($"{cloth.DisplayName} is dry on the rack.", HUD.Info);
             }
         }
     }
+
+    protected override bool CanSwapOut(Slot s) => !s.IsEmpty;
 
     protected override void OnPlaced(Slot slot)
     {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -8,7 +9,7 @@ using UnityEngine.SceneManagement;
 /// Developer tools, only active with command line arguments:
 ///   -selftest            : run cloth state-machine checks and log [SELFTEST] lines
 ///   -autoshot &lt;dir&gt;     : take screenshots of the menu / game / result screen and quit
-/// Also: F1 in game spawns an order, F2 a kid, F3 an upgrade kit, F4 ends the round (editor / development builds).
+/// Also: F1 order, F2 kid, F3 upgrade kit, F4 end round, F5 jam, F6 spill, F7 VIP, F8 +$500 (editor / development builds).
 /// </summary>
 public class DebugTools : MonoBehaviour
 {
@@ -44,12 +45,16 @@ public class DebugTools : MonoBehaviour
         t.Wash(WashMethod.MachineWash, null);
         t.Dry(DryMethod.MachineDry, null);
         t.TryProcess(ProcessStep.Fold);
-        Check("T-shirt correct flow finishes", t.IsFinished);
+        Check("T-shirt correct flow finishes", t.IsFinished && t.Stars == 3);
 
         var t2 = Make<TShirt>();
         t2.SetStained(true);
         t2.Wash(WashMethod.MachineWash, null);
-        Check("Stained T-shirt washed without stain removal breaks", t2.IsBroken);
+        Check("Stained T-shirt washed: -1 star + set-in stain (not ruined)", !t2.IsBroken && t2.Stars == 2 && t2.CurrentDefect == Defect.SetStain && t2.StepIndex == 0);
+        Check("Damaged cloth refuses the next step", !t2.TryProcess(ProcessStep.MachineWash) && t2.Stars == 2);
+        Check("Repair clears the set-in stain", t2.Repair() && !t2.NeedsRepair && !t2.IsStained);
+        t2.Wash(WashMethod.MachineWash, null);
+        Check("After repair the cloth continues", t2.State == ClothState.Washed && t2.StepIndex == 1);
 
         var t3 = Make<TShirt>();
         t3.SetStained(true);
@@ -60,7 +65,11 @@ public class DebugTools : MonoBehaviour
         var s = Make<Sweater>();
         s.Wash(WashMethod.HandWash, null);
         s.Dry(DryMethod.MachineDry, null);
-        Check("Sweater in dryer breaks", s.IsBroken);
+        Check("Sweater in dryer shrinks (-1 star, defect)", !s.IsBroken && s.CurrentDefect == Defect.Shrunk && s.Stars == 2 && s.StepIndex == 1);
+        s.Repair();
+        s.Dry(DryMethod.AirDry, null);
+        s.TryProcess(ProcessStep.Fold);
+        Check("Repaired sweater can still be finished", s.IsFinished && s.Stars == 2);
 
         var sh = Make<Shirt>();
         sh.Wash(WashMethod.MachineWash, null);
@@ -71,7 +80,12 @@ public class DebugTools : MonoBehaviour
 
         var su = Make<Suit>();
         su.Wash(WashMethod.MachineWash, null);
-        Check("Suit in washer breaks", su.IsBroken);
+        Check("Suit in washer: defect", su.NeedsRepair && su.Stars == 2);
+        su.Repair();
+        su.Wash(WashMethod.MachineWash, null);
+        su.Repair();
+        su.Wash(WashMethod.MachineWash, null);
+        Check("Third mistake ruins the suit", su.IsBroken && su.Stars == 0);
 
         var su2 = Make<Suit>();
         su2.Wash(WashMethod.DryClean, null);
@@ -80,7 +94,18 @@ public class DebugTools : MonoBehaviour
         Check("Dirty suit restarts procedure", su2.IsStained && su2.StepIndex == 0 && !su2.IsBroken);
 
         var clean = Make<Sweater>();
-        Check("Stain removal on clean cloth does nothing", !clean.TryProcess(ProcessStep.StainRemoval) && !clean.IsBroken);
+        Check("Stain removal on clean cloth does nothing", !clean.TryProcess(ProcessStep.StainRemoval) && !clean.IsBroken && clean.Stars == 3);
+
+        // ---- data + pacing model ----
+        Check("ClothData procedure loaded", GameData.Cloth(ClothType.Shirt).procedure.Count == 4);
+        var eT = PacingModel.For(ClothType.TShirt, false);
+        var eTs = PacingModel.For(ClothType.TShirt, true);
+        var eSuit = PacingModel.For(ClothType.Suit, false);
+        Check($"Pacing: T-shirt busy {eT.Busy:0.0}s lead {eT.Lead:0.0}s", eT.Busy > 5f && eT.Lead > eT.Busy + 15f && eT.Lead < 90f);
+        Check("Pacing: stain adds time", eTs.Busy > eT.Busy + GameData.Balance.stainRemoveTime);
+        Check("Pacing: patience > lead time", PacingModel.Patience(eSuit, false, 0f) > eSuit.Lead * 1.5f);
+        Check("Pacing: VIP is less patient", PacingModel.Patience(eSuit, true, 0f) < PacingModel.Patience(eSuit, false, 0f));
+        Check("Pacing: rush phase is busier", PacingModel.TargetLoad(200f) > PacingModel.TargetLoad(10f));
 
         foreach (var c in FindObjectsOfType<ClothBase>()) Destroy(c.gameObject);
         Debug.Log($"[SELFTEST] DONE pass={pass} fail={fail}");
@@ -123,24 +148,67 @@ public class DebugTools : MonoBehaviour
     {
         yield return new WaitForSeconds(0.5f);
         var om = OrderManager.Instance;
-        om.SpawnOrder(ClothType.TShirt, true, g.StainStation);
+        var ev = RandomEventManager.Instance;
+        om.AutoSpawn = false;
+        ev.AutoEvents = false;
+        var p = PlayerController.Instance;
+
+        // ---- front desk: customers walking in ----
+        om.SpawnOrder(ClothType.TShirt, true);
+        yield return new WaitForSeconds(1.2f);
+        om.SpawnOrder(ClothType.Shirt, false, null, true);
+        yield return new WaitForSeconds(1.2f);
+        om.SpawnOrder(ClothType.Suit, false);
+        yield return new WaitForSeconds(2.2f);
+        HUD.Banner("LUNCH RUSH!", HUD.Warn);
+        yield return new WaitForSeconds(0.3f);
+        yield return ShotNow("02_front_desk.png");
+
+        // ---- workshop ----
+        RoomManager.Instance.Transit(p);
+        yield return new WaitForSeconds(0.8f);
         om.SpawnOrder(ClothType.Shirt, false, g.FoldTable);
         om.SpawnOrder(ClothType.Shirt, false, g.WasherA);
         om.SpawnOrder(ClothType.Sweater, false, g.HandWash);
-        om.SpawnOrder(ClothType.Suit, false, g.IronBoard);
-        RandomEventManager.Instance.SpawnKit();
+        var dmg = om.SpawnOrder(ClothType.TShirt, false, g.RepairBench);
+        dmg.Cloth.AddDefect(Defect.Shrunk, "test");
+        ev.SpawnKit();
+        ev.SpawnSpill();
+        ev.JamMachine();
+        GameManager.Instance.Cash += 400;
+        ShopManager.Instance.Buy(0); // runner
         yield return new WaitForSeconds(2.5f);
-        Shot("02_game.png");
+        yield return ShotNow("03_workshop.png");
 
-        RandomEventManager.Instance.SpawnKid();
-        yield return new WaitForSeconds(6f);
-        Shot("03_game_later.png");
+        HUD.Instance.ToggleOrdersPanel();
+        yield return new WaitForSeconds(0.4f);
+        yield return ShotNow("04_order_panel.png");
+        HUD.Instance.ToggleOrdersPanel();
+
+        ShopManager.Instance.Toggle();
+        yield return new WaitForSecondsRealtime(0.4f);
+        yield return ShotNow("05_shop.png");
+        ShopManager.Instance.Toggle();
+
+        RoomManager.Instance.Transit(p);
+        yield return new WaitForSeconds(0.8f);
+        ev.SpawnKid();
+        yield return new WaitForSeconds(3f);
+        yield return ShotNow("06_front_later.png");
 
         GameManager.Instance.GameTime = 0.1f;
         yield return new WaitForSeconds(1.5f);
-        Shot("04_result.png");
+        yield return ShotNow("07_result.png");
         yield return new WaitForSecondsRealtime(1f);
         Application.Quit();
+    }
+
+    /// <summary>CaptureScreenshot grabs the end of the frame, so wait for it before changing the scene.</summary>
+    private static IEnumerator ShotNow(string file)
+    {
+        Shot(file);
+        yield return new WaitForEndOfFrame();
+        yield return null;
     }
 
     private static void Shot(string file)
@@ -175,8 +243,6 @@ public class DebugTools : MonoBehaviour
         var p = PlayerController.Instance;
         om.AutoSpawn = false;
         RandomEventManager.Instance.AutoEvents = false;
-        TrashStation trash = null;
-        foreach (var s in g.Stations) if (s is TrashStation t) trash = t;
 
         IEnumerator WaitUntilDone(Func<bool> cond, float timeout = 30f)
         {
@@ -184,9 +250,10 @@ public class DebugTools : MonoBehaviour
             while (!cond() && t < timeout) { t += Time.deltaTime; yield return null; }
         }
 
-        // ---- Order 1: T-shirt (clean) : washer -> dryer -> fold -> deliver ----
-        var o1 = om.SpawnOrder(ClothType.TShirt, false, null);
+        // ---- Order 1: T-shirt (clean) : counter -> washer -> dryer -> fold -> deliver ----
+        var o1 = om.SpawnOrder(ClothType.TShirt, false, g.Counter);
         var c1 = o1.Cloth;
+        Check("Order patience comes from the pacing model", Mathf.Abs(o1.TotalTime - PacingModel.Patience(o1.Estimate, false, 0f)) < 0.01f);
         g.Counter.Interact(p);
         Check("Pick up T-shirt from counter", p.Held == (IHoldable)c1);
         g.WasherA.Interact(p);
@@ -204,10 +271,10 @@ public class DebugTools : MonoBehaviour
         g.FoldTable.Interact(p);
         int cashBefore = gm.Cash;
         g.Counter.Interact(p);
-        Check("Deliver T-shirt pays $60", gm.ClothesDelivered == 1 && gm.Cash == cashBefore + 60 && !p.IsHolding);
+        Check("Deliver T-shirt pays $60 (3 stars, on time)", gm.ClothesDelivered == 1 && gm.Cash == cashBefore + 60 && !p.IsHolding && o1.Closed);
 
         // ---- Order 2: stained shirt : stain -> washer -> rack -> iron -> fold ----
-        var o2 = om.SpawnOrder(ClothType.Shirt, true, null);
+        var o2 = om.SpawnOrder(ClothType.Shirt, true, g.Counter);
         var c2 = o2.Cloth;
         g.Counter.Interact(p);
         g.StainStation.Interact(p);
@@ -226,11 +293,11 @@ public class DebugTools : MonoBehaviour
         g.IronBoard.WorkPress(p);
         g.IronBoard.WorkHold(p, 0.5f);
         g.IronBoard.WorkRelease(p);
-        Check("Iron released too early does nothing", c2.StepIndex == 2 && !c2.IsBroken);
+        Check("Iron released too early does nothing", c2.StepIndex == 2 && !c2.NeedsRepair);
         g.IronBoard.WorkPress(p);
         g.IronBoard.WorkHold(p, 1.6f);
         g.IronBoard.WorkRelease(p);
-        Check("Iron released in green zone works", c2.StepIndex == 3 && !c2.IsBroken);
+        Check("Iron released in green zone works", c2.StepIndex == 3 && !c2.NeedsRepair);
         g.IronBoard.Interact(p);
         g.FoldTable.Interact(p);
         g.FoldTable.WorkHold(p, 1f);
@@ -238,31 +305,56 @@ public class DebugTools : MonoBehaviour
         g.Counter.Interact(p);
         Check("Deliver shirt", gm.ClothesDelivered == 2);
 
-        // ---- Order 3: sweater into the dryer -> ruined -> trash ----
-        var o3 = om.SpawnOrder(ClothType.Sweater, false, null);
+        // ---- Order 3: sweater into the dryer -> defect -> repair bench -> continue ----
+        var o3 = om.SpawnOrder(ClothType.Sweater, false, g.Counter);
         var c3 = o3.Cloth;
         g.Counter.Interact(p);
         g.Dryer.Interact(p);
-        yield return WaitUntilDone(() => c3.IsBroken);
-        Check("Sweater ruined in dryer", c3.IsBroken && gm.ClothesRuined == 1 && !om.ActiveOrders.Contains(o3));
+        yield return WaitUntilDone(() => c3.NeedsRepair || c3.IsBroken);
+        Check("Sweater in dryer: shrunk, -1 star, NOT thrown away", c3.NeedsRepair && !c3.IsBroken && c3.Stars == 2 && om.ActiveOrders.Contains(o3));
         g.Dryer.Interact(p);
-        trash.Interact(p);
-        yield return null;
-        Check("Trash removes ruined sweater", c3 == null && !p.IsHolding);
+        g.HandWash.Interact(p);
+        Check("Damaged cloth is refused by other stations", p.Held == (IHoldable)c3);
+        g.RepairBench.Interact(p);
+        g.RepairBench.WorkPress(p);
+        g.RepairBench.WorkHold(p, GameData.Balance.repairTime + 0.2f);
+        Check("Repair Bench fixes the defect", !c3.NeedsRepair && gm.Repairs == 1);
+        g.RepairBench.Interact(p);
+        g.HandWash.Interact(p);
+        for (int i = 0; i < 10; i++) g.HandWash.WorkPress(p);
+        Check("Repaired sweater continues (hand wash)", c3.State == ClothState.Washed && c3.Stars == 2);
+        g.HandWash.Interact(p);
 
-        // ---- Overdue: leave a T-shirt in the washer ----
-        var o4 = om.SpawnOrder(ClothType.TShirt, false, g.WasherA);
-        var c4 = o4.Cloth;
-        yield return WaitUntilDone(() => c4.IsBroken, 60f);
-        Check("Cloth left in washer gets ruined", c4.IsBroken);
+        // ---- Swap: hands <-> table ----
+        var o4 = om.SpawnOrder(ClothType.TShirt, false, g.Tables[1]);
+        g.Tables[1].Interact(p);
+        Check("Swap held cloth with the one on a full table", p.Held == (IHoldable)o4.Cloth && c3.CurrentStation == g.Tables[1]);
+        g.Tables[0].Interact(p); // park the T-shirt
+
+        // ---- Overdue: leave a T-shirt in the washer -> defect, not ruined ----
+        var o5 = om.SpawnOrder(ClothType.TShirt, false, g.WasherA);
+        var c5 = o5.Cloth;
+        yield return WaitUntilDone(() => c5.NeedsRepair || c5.IsBroken, 60f);
+        Check("Cloth left in washer gets moldy (defect)", c5.CurrentDefect == Defect.Moldy && !c5.IsBroken);
         g.WasherA.Interact(p);
-        trash.Interact(p);
+        g.RepairBench.Interact(p);
 
-        // ---- Kid stains a cloth on a table ----
-        var o5 = om.SpawnOrder(ClothType.Suit, false, null);
-        var kid = RandomEventManager.Instance.SpawnKid();
-        yield return WaitUntilDone(() => o5.Cloth.IsStained, 40f);
-        Check("Kid stains the suit on the counter", o5.Cloth.IsStained && o5.Cloth.StepIndex == 0);
+        // ---- Three mistakes ruin a cloth -> trash ----
+        var o6 = om.SpawnOrder(ClothType.Suit, false, g.Tables[2]);
+        var c6 = o6.Cloth;
+        int ruinedBefore = gm.ClothesRuined;
+        c6.AddDefect(Defect.Faded, "t"); c6.Repair(); c6.AddDefect(Defect.Faded, "t"); c6.Repair(); c6.AddDefect(Defect.Faded, "t");
+        Check("Third star lost: ruined, order closed", c6.IsBroken && gm.ClothesRuined == ruinedBefore + 1 && !om.ActiveOrders.Contains(o6));
+        g.Tables[2].Interact(p);
+        g.Trash.Interact(p);
+        yield return null;
+        Check("Trash removes ruined suit", c6 == null && !p.IsHolding);
+
+        // ---- Kid stains a cloth on the counter ----
+        var o7 = om.SpawnOrder(ClothType.Suit, false, g.Counter);
+        RandomEventManager.Instance.SpawnKid();
+        yield return WaitUntilDone(() => o7.Cloth.IsStained, 40f);
+        Check("Kid stains the suit on the counter", o7.Cloth.IsStained && o7.Cloth.StepIndex == 0);
 
         // ---- Upgrade kit ----
         var kit = RandomEventManager.Instance.SpawnKit();
@@ -271,12 +363,76 @@ public class DebugTools : MonoBehaviour
         g.WasherB.Interact(p);
         Check("Upgrade kit makes washer 2x", g.WasherB.IsUpgraded && !p.IsHolding);
 
-        // ---- Order expiry ----
-        var o6 = om.SpawnOrder(ClothType.TShirt, false, g.Rack);
-        o6.TimeLeft = 0.1f;
+        // ---- Late delivery pays half ----
+        var o8 = om.SpawnOrder(ClothType.TShirt, false, g.FrontTable);
+        o8.Cloth.TryProcess(ProcessStep.MachineWash); o8.Cloth.TryProcess(ProcessStep.MachineDry); o8.Cloth.TryProcess(ProcessStep.Fold);
+        o8.TimeLeft = 0.01f;
+        yield return null; yield return null;
+        Check("Patience out: customer is late (not gone)", o8.Late && om.ActiveOrders.Contains(o8));
+        g.FrontTable.Interact(p);
+        cashBefore = gm.Cash;
+        g.Counter.Interact(p);
+        Check("Late delivery pays 50%", gm.Cash == cashBefore + 30 && gm.LateDeliveries == 1);
+
+        // ---- Late runs out -> customer leaves ----
+        var o9 = om.SpawnOrder(ClothType.TShirt, false, g.Rack);
+        o9.Late = true;
+        o9.TimeLeft = 0.01f;
+        yield return null; yield return null;
+        Check("Customer leaves after the grace time", gm.OrdersExpired >= 1 && o9.Cloth.IsBroken && o9.Expired);
+
+        // ---- Machine jam ----
+        var jammed = RandomEventManager.Instance.JamMachine();
+        Check("Machine jam event", jammed != null && jammed.IsJammed);
+        if (jammed != null) jammed.WorkHold(p, 3f);
+        Check("Hold E fixes the jam", jammed != null && !jammed.IsJammed);
+
+        // ---- Soap spill ----
+        var spill = RandomEventManager.Instance.SpawnSpill();
+        Check("Spill slows the player", PuddleStation.SpeedAt(spill.transform.position) < 1f);
+        spill.WorkHold(p, 2f);
         yield return null;
-        yield return null;
-        Check("Expired order is counted", gm.OrdersExpired == 1 && o6.Cloth.IsBroken);
+        Check("Mopping removes the spill", PuddleStation.Count == 0);
+
+        // ---- VIP ----
+        var vip = om.SpawnOrder(null, null, null, true);
+        Check("VIP order pays double", vip != null && vip.Vip && OrderManager.Payout(vip, vip.Cloth, out _) == vip.Cloth.Profit * 2);
+
+        // ---- Shop ----
+        gm.Cash += 2000;
+        var shop = ShopManager.Instance;
+        Check("Shop: hire runner", shop.Buy(0) && shop.Staff.Count == 1);
+        Check("Shop: extra washer", shop.Buy(3) && g.WasherC != null);
+        Check("Shop: coffee corner adds patience", shop.Buy(4) && om.PatienceBonus > 0f);
+        Check("Shop: can't buy the same washer twice", !shop.Buy(3));
+
+        // ---- Runner unloads a finished machine and delivers packed clothes ----
+        var o10 = om.SpawnOrder(ClothType.TShirt, false, g.Dryer);
+        o10.Cloth.TryProcess(ProcessStep.MachineWash);
+        yield return WaitUntilDone(() => o10.Cloth != null && o10.Cloth.CurrentStation is TableStation, 40f);
+        Check("Runner moves finished cloth from the dryer to a table", o10.Cloth != null && o10.Cloth.CurrentStation is TableStation);
+        int delivered = gm.ClothesDelivered;
+        var o11 = om.SpawnOrder(ClothType.Suit, false, g.FoldTable);
+        o11.Cloth.TryProcess(ProcessStep.DryClean); o11.Cloth.TryProcess(ProcessStep.Iron); o11.Cloth.TryProcess(ProcessStep.Fold);
+        yield return WaitUntilDone(() => o11.Closed, 60f);
+        Check("Runner delivers a packed suit at the front counter", o11.Closed && gm.ClothesDelivered == delivered + 1);
+
+        // ---- Rooms ----
+        var rm = RoomManager.Instance;
+        rm.ShowRoom(RoomManager.RoomOf(p.transform.position)); // tests above teleport the player directly
+        var startRoom = rm.Current;
+        rm.Transit(p);
+        yield return WaitUntilDone(() => !rm.InTransit, 5f);
+        Check("Door changes room", rm.Current != startRoom && RoomManager.RoomOf(p.transform.position) == rm.Current);
+        rm.Transit(p);
+        yield return WaitUntilDone(() => !rm.InTransit, 5f);
+        Check("Door back", rm.Current == startRoom);
+
+        // ---- Director spawns by itself when idle ----
+        foreach (var o in new List<Order>(om.ActiveOrders)) { o.Closed = true; om.ActiveOrders.Remove(o); }
+        om.AutoSpawn = true;
+        yield return WaitUntilDone(() => om.ActiveOrders.Count > 0, 20f);
+        Check("Director sends a customer when the shop is idle", om.ActiveOrders.Count > 0);
 
         Time.timeScale = 1f;
         Debug.Log($"[PLAYTEST] DONE pass={pass} fail={fail} cash={gm.Cash} score={gm.Score}");
@@ -293,6 +449,10 @@ public class DebugTools : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.F1)) OrderManager.Instance.SpawnOrder();
         if (Input.GetKeyDown(KeyCode.F2)) RandomEventManager.Instance.SpawnKid();
         if (Input.GetKeyDown(KeyCode.F3)) RandomEventManager.Instance.SpawnKit();
+        if (Input.GetKeyDown(KeyCode.F5)) RandomEventManager.Instance.JamMachine();
+        if (Input.GetKeyDown(KeyCode.F6)) RandomEventManager.Instance.SpawnSpill();
+        if (Input.GetKeyDown(KeyCode.F7)) RandomEventManager.Instance.SpawnVip();
+        if (Input.GetKeyDown(KeyCode.F8)) GameManager.Instance.Cash += 500;
         if (Input.GetKeyDown(KeyCode.F4)) GameManager.Instance.GameTime = 0.1f;
     }
 }

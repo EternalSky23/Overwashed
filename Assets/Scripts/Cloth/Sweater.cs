@@ -1,16 +1,11 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Sweater: hand wash -> drying rack -> fold. Never machine wash / machine dry.</summary>
+/// <summary>Procedure, prices and spawn settings come from ClothData (Resources/Data/Cloth_*.asset).
+/// Sweater: hand wash -> drying rack -> fold. Never machine wash / machine dry.</summary>
 public class Sweater : ClothBase
 {
     public override ClothType Type => ClothType.Sweater;
-    public override string DisplayName => "Sweater";
-    protected override ProcessStep[] Procedure => procedure;
-    private static readonly ProcessStep[] procedure = { ProcessStep.HandWash, ProcessStep.AirDry, ProcessStep.Fold };
-    protected override int DefaultProfit => 100;
-    protected override int DefaultCompensate => 80;
-    protected override int DefaultScore => 160;
 
     public override void Wash(WashMethod method, Dictionary<string, object> args)
     {

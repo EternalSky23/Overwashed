@@ -1,20 +1,40 @@
 using UnityEngine;
 
 /// <summary>
-/// Counter: new orders arrive here, finished clothes are delivered here.
+/// Front desk counter: customers drop their clothes here, finished clothes are delivered here.
 /// </summary>
 public class CounterStation : Station
 {
     public override bool KidCanReach => true;
+    protected override bool AcceptsDefective => true;
+    protected override bool AcceptsBroken => true;
 
-    public void Init(int slotCount, float spacing)
+    public void InitRow(int slotCount, float spacing)
     {
-        float top = (slotCount - 1) * spacing * 0.5f;
+        float left = -(slotCount - 1) * spacing * 0.5f;
         for (int i = 0; i < slotCount; i++)
         {
-            float y = top - i * spacing;
-            AddSlot(new Vector2(0.05f, y), new Vector2(0.05f, y + 0.45f), 0.8f);
+            float x = left + i * spacing;
+            AddSlot(new Vector2(x, 0.12f), new Vector2(x, 0.62f), 0.9f);
         }
+    }
+
+    /// <summary>World position of a slot (customers walk to it).</summary>
+    public Vector2 SlotPosition(int index) => slots[Mathf.Clamp(index, 0, slots.Count - 1)].Anchor.position;
+    public int SlotCount => slots.Count;
+
+    /// <summary>Index of a free slot, -1 when the counter is full.</summary>
+    public int FreeSlotIndex()
+    {
+        for (int i = 0; i < slots.Count; i++) if (slots[i].IsEmpty) return i;
+        return -1;
+    }
+
+    public bool PlaceAt(int index, IHoldable item)
+    {
+        if (index < 0 || index >= slots.Count || !slots[index].IsEmpty) return ForcePlace(item);
+        Place(item, slots[index]);
+        return true;
     }
 
     public override void Interact(PlayerController player)
@@ -26,7 +46,7 @@ public class CounterStation : Station
                 HUD.Toast("This one is ruined - throw it in the trash.", HUD.Warn);
                 return;
             }
-            if (cloth.IsFinished)
+            if (cloth.IsFinished && !cloth.NeedsRepair)
             {
                 player.Release();
                 OrderManager.Instance.Deliver(cloth, transform.position);

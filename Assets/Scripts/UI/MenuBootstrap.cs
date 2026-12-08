@@ -35,22 +35,22 @@ public class MenuBootstrap : MonoBehaviour
         UIFactory.Label(root, "Subtitle", "A chaotic laundromat — wash it right, wash it fast!", 40, Color.white, TextAnchor.MiddleCenter,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 140), new Vector2(1400, 60));
 
-        UIFactory.Label(root, "HowTo",
+        var how = UIFactory.Card(root, "HowToCard", new Color(1f, 1f, 1f, 0.06f), new Vector2(0, -110), new Vector2(1560, 470), false);
+        UIFactory.Label(how.transform, "HowTo",
             "<b>How to play</b>\n" +
-            "Orders arrive at the <b>Counter</b>. Process each cloth in the right order, then deliver it back before time runs out.\n" +
-            "One wrong step ruins the cloth! Machines must be emptied soon after they finish.\n" +
-            "Watch out for <b>kids</b> making a mess, and grab <b>upgrade kits</b> to speed up machines.\n\n" +
+            "Customers drop clothes at the <b>Front Desk</b>. Take them through the door to the <b>Workshop</b>, process each one in the right order and bring it back.\n" +
+            "Mistakes cost a <color=#FFD040>★</color> - fix the defect at the <b>Repair Bench</b> and carry on. Spend your money in the <b>shop (B)</b>.\n\n" +
             HUD.RecipeText() + "\n\n" +
-            "<b>Controls</b>   Move: WASD / Arrows   |   Space: Pick up / Put down / Use   |   E or Left Click: Work (hold / mash)   |   Esc: Pause",
-            28, new Color(0.88f, 0.9f, 1f), TextAnchor.UpperCenter,
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -110), new Vector2(1500, 440));
+            "<b>WASD</b> move  |  <b>Space</b> pick up / put down / swap  |  <b>E / Click</b> work  |  <b>Tab</b> orders  |  <b>B</b> shop  |  <b>Esc</b> pause",
+            28, new Color(0.88f, 0.9f, 1f), TextAnchor.MiddleCenter,
+            Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-60, -30));
 
         UIFactory.Button(root, "START", new Vector2(-380, -420), new Vector2(320, 100), new Color(0.25f, 0.6f, 0.35f), StartGame);
         UIFactory.Button(root, "TUTORIAL", new Vector2(0, -420), new Vector2(320, 100), new Color(0.3f, 0.45f, 0.7f), () => TutorialPanel.Open(false));
         UIFactory.Button(root, "QUIT", new Vector2(380, -420), new Vector2(320, 100), new Color(0.55f, 0.3f, 0.3f), Quit);
 
         if (DebugTools.HasArg("-autoshot")) gameObject.AddComponent<DebugTools>().StartMenuShots();
-        if (DebugTools.HasArg("-playtest"))
+        if (DebugTools.HasArg("-playtest") || DebugTools.HasArg("-selftest"))
         {
             Application.runInBackground = true;
             SceneManager.LoadScene("MainGame");

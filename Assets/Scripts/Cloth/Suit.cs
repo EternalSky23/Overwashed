@@ -1,16 +1,11 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Suit: (stain) -> dry clean -> iron -> fold. Water ruins it.</summary>
+/// <summary>Procedure, prices and spawn settings come from ClothData (Resources/Data/Cloth_*.asset).
+/// Suit: (stain) -> dry clean -> iron -> fold. Water ruins it.</summary>
 public class Suit : ClothBase
 {
     public override ClothType Type => ClothType.Suit;
-    public override string DisplayName => "Suit";
-    protected override ProcessStep[] Procedure => procedure;
-    private static readonly ProcessStep[] procedure = { ProcessStep.DryClean, ProcessStep.Iron, ProcessStep.Fold };
-    protected override int DefaultProfit => 140;
-    protected override int DefaultCompensate => 120;
-    protected override int DefaultScore => 220;
 
     public override void Wash(WashMethod method, Dictionary<string, object> args)
     {

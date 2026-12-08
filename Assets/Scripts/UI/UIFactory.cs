@@ -75,17 +75,79 @@ public static class UIFactory
         return t;
     }
 
+    /// <summary>Make an Image a rounded 9-slice panel (UI style feedback).</summary>
+    public static Image Round(Image img, string sprite = "ui_panel")
+    {
+        img.sprite = PixelArt.Get(sprite);
+        img.type = Image.Type.Sliced;
+        img.pixelsPerUnitMultiplier = 2f; // sprite 16 ppu, border 8 px -> 25 canvas px
+        return img;
+    }
+
+    /// <summary>Rounded panel, centred on the parent.</summary>
+    public static Image Card(Transform parent, string name, Color color, Vector2 pos, Vector2 size, bool blockClicks = true)
+    {
+        var img = Panel(parent, name, color, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, size, blockClicks);
+        return Round(img);
+    }
+
+    /// <summary>Rounded pixel button with a darker bottom edge, hover grow and click sound.</summary>
     public static Button Button(Transform parent, string label, Vector2 pos, Vector2 size, Color color, UnityAction onClick)
     {
+        // bottom "3D" edge
+        var edge = Panel(parent, "Edge_" + label, new Color(color.r * 0.55f, color.g * 0.55f, color.b * 0.55f, 1f),
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos + new Vector2(0, -6), size);
+        Round(edge, "ui_button");
         var img = Panel(parent, "Button_" + label, color, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, size, true);
+        Round(img, "ui_button");
         var btn = img.gameObject.AddComponent<Button>();
         var colors = btn.colors;
-        colors.highlightedColor = new Color(1.15f, 1.15f, 1.15f);
+        colors.highlightedColor = new Color(1.18f, 1.18f, 1.18f);
         colors.pressedColor = new Color(0.8f, 0.8f, 0.8f);
+        colors.disabledColor = new Color(0.45f, 0.45f, 0.5f, 0.8f);
         btn.colors = colors;
         btn.onClick.AddListener(() => AudioManager.Play(AudioManager.Sfx.Click, 0.7f));
         btn.onClick.AddListener(onClick);
-        Label(img.transform, "Text", label, 36, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+        img.gameObject.AddComponent<HoverGrow>().Edge = edge.rectTransform;
+        Label(img.transform, "Text", label, Mathf.RoundToInt(Mathf.Min(36f, size.y * 0.45f)), Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
         return btn;
     }
+}
+
+/// <summary>Buttons grow a little under the mouse and press down when clicked.</summary>
+public class HoverGrow : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
+{
+    public RectTransform Edge;
+    private float target = 1f;
+    private float press;
+    private Vector2 basePos;
+    private RectTransform rt;
+    private Selectable sel;
+
+    private void Awake()
+    {
+        rt = (RectTransform)transform;
+        basePos = rt.anchoredPosition;
+        sel = GetComponent<Selectable>();
+    }
+
+    public void OnPointerEnter(PointerEventData e) { if (sel == null || sel.interactable) target = 1.05f; }
+    public void OnPointerExit(PointerEventData e) { target = 1f; press = 0f; }
+    public void OnPointerDown(PointerEventData e) { if (sel == null || sel.interactable) press = 4f; }
+    public void OnPointerUp(PointerEventData e) { press = 0f; }
+
+    private void Update()
+    {
+        float s = Mathf.Lerp(rt.localScale.x, target, Time.unscaledDeltaTime * 14f);
+        rt.localScale = new Vector3(s, s, 1f);
+        rt.anchoredPosition = basePos + new Vector2(0f, -press);
+        if (Edge != null)
+        {
+            Edge.localScale = rt.localScale;
+            Edge.gameObject.SetActive(gameObject.activeInHierarchy);
+        }
+    }
+
+    private void OnDisable() { if (Edge != null) Edge.gameObject.SetActive(false); }
+    private void OnEnable() { if (Edge != null) Edge.gameObject.SetActive(true); }
 }

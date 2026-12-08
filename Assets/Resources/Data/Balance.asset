@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 88aabe855d5bd4c6281d8e3a9e2151c2, type: 3}
+  m_Name: Balance
+  m_EditorClassIdentifier: 
+  roundLength: 600
+  startingCash: 500
+  washerTime: 8
+  dryerTime: 8
+  dryCleanTime: 10
+  airDryTime: 10
+  machineOverdue: 20
+  stainRemoveTime: 2
+  foldTime: 0.8
+  repairTime: 3
+  scrubPerPress: 0.1
+  assumedPressesPerSecond: 6
+  ironFillTime: 2.2
+  ironZoneMin: 0.62
+  ironZoneMax: 0.85
+  playerSpeed: 5.2
+  pathFactor: 1.35
+  handleTime: 0.35
+  doorTime: 0.6
+  maxActiveOrders: 4
+  patienceFactor: 1.7
+  patienceBuffer: 20
+  lateGraceFraction: 0.5
+  lateMultiplier: 0.5
+  minSpawnGap: 6
+  capacityWindow: 60
+  loadCurve:
+  - name: Opening
+    from: 0
+    load: 0.35
+  - name: Morning
+    from: 60
+    load: 0.55
+  - name: Lunch rush
+    from: 180
+    load: 0.85
+  - name: Afternoon
+    from: 250
+    load: 0.6
+  - name: Evening rush
+    from: 380
+    load: 0.95
+  - name: Late evening
+    from: 460
+    load: 0.7
+  - name: Closing time
+    from: 550
+    load: 0.4
+  starPayout:
+  - 0
+  - 0.5
+  - 0.75
+  - 1
+  kidGap: 50
+  kitGap: 70
+  jamGap: 75
+  spillGap: 65
+  vipGap: 90
+  eventMaxLoad: 0.9
+  runnerHire: 200
+  folderHire: 150
+  wagePer30s: 15
+  machineUpgradePrice: 180
+  extraWasherPrice: 300
+  coffeePrice: 120
+  coffeePatienceBonus: 0.25
