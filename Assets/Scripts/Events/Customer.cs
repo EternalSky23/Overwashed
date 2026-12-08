@@ -2,8 +2,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// A customer in the front room: walks in, drops the cloth on the counter, waits on a chair with a
-/// patience bar, and leaves happy (paid) or angry (order cancelled).
+/// A customer in the front room: walks in carrying the cloth in both hands, drops it on the counter, sits down
+/// on a chair with a patience bar, and leaves with the packed cloth in hand (paid) or angry (order cancelled).
 /// </summary>
 public class Customer : MonoBehaviour
 {
@@ -30,6 +30,7 @@ public class Customer : MonoBehaviour
     private Vector2 lastMove = Vector2.up;
     private WorldBar patienceBar;
     private SpriteRenderer mood;
+    private HandCarry hands;
     private bool happy;
 
     /// <param name="carry">false = the cloth is already on the counter, walk straight to a chair.</param>
@@ -44,9 +45,8 @@ public class Customer : MonoBehaviour
 
         if (carry)
         {
-            order.Cloth.AttachTo(c.transform, 12);
-            order.Cloth.transform.localPosition = new Vector3(0.3f, -0.05f, 0f);
             order.Cloth.transform.localScale = Vector3.one * 0.6f;
+            c.hands.Carry(order.Cloth.transform, order.Cloth.SetSorting);
             c.ChooseCounterSpot();
         }
         else
@@ -68,6 +68,7 @@ public class Customer : MonoBehaviour
         string ch = Characters[Random.Range(0, Characters.Length)];
         anim = CharacterAnimator.TryAttach(sr, ch, 24f);
         if (anim != null) sr.color = Color.white;
+        hands = HandCarry.Attach(gameObject, anim != null ? anim.SkinColor() : new Color(0.96f, 0.78f, 0.62f));
         Fx.AddShadow(transform, new Vector2(0f, -0.55f), 0.8f, 9);
 
         patienceBar = WorldBar.Create(transform, new Vector2(0f, 0.85f), 0.8f);
@@ -104,6 +105,7 @@ public class Customer : MonoBehaviour
                 if (Order.Cloth != null && Order.Cloth.transform.parent == transform)
                 {
                     if (counter.FreeSlotIndex() < 0) break; // wait for room on the counter
+                    hands.Drop();
                     Order.Cloth.transform.localScale = Vector3.one * 0.85f;
                     counter.PlaceAt(counterIndex, Order.Cloth);
                     AudioManager.Play(AudioManager.Sfx.Order, 0.6f, 1.5f);
@@ -120,7 +122,11 @@ public class Customer : MonoBehaviour
                 break;
             case Mode.Collect:
                 moving = MoveTo(new Vector2(counter.transform.position.x, counter.transform.position.y - 1.2f));
-                if (!moving) Leave(true);
+                if (!moving)
+                {
+                    TakePackage();
+                    Leave(true);
+                }
                 break;
             case Mode.Leave:
                 moving = MoveTo(RoomManager.Entrance + Vector2.down * 0.6f);
@@ -129,6 +135,7 @@ public class Customer : MonoBehaviour
         }
 
         if (anim != null) anim.Set(lastMove, moving);
+        hands.Tick(lastMove, moving);
         UpdatePatience();
     }
 
@@ -155,7 +162,9 @@ public class Customer : MonoBehaviour
         return true;
     }
 
-    private Vector2 ChairPos() => chair >= 0 ? Chairs[chair] + new Vector2(0f, 0.25f) : new Vector2(-41f, -4.3f);
+    /// <summary>Where the customer's sprite goes to sit: hips on the seat, legs behind the seat's front edge.</summary>
+    private Vector2 ChairPos() => chair >= 0 ? Chairs[chair] + new Vector2(0f, SeatOffset) : new Vector2(-41f, -4.3f);
+    public const float SeatOffset = 0.16f;
 
     private int FreeChair()
     {
@@ -176,6 +185,19 @@ public class Customer : MonoBehaviour
         happy = true;
         chair = -1;
         mode = Mode.Collect;
+        if (Order != null) packageKey = PixelArt.ClothKey(Order.Type) + "_folded";
+    }
+
+    private string packageKey;
+
+    /// <summary>Pick up the packed cloth at the counter and carry it out with both hands.</summary>
+    private void TakePackage()
+    {
+        if (string.IsNullOrEmpty(packageKey) || hands.IsCarrying) return;
+        var pkg = new GameObject("Package").AddComponent<SpriteRenderer>();
+        pkg.sprite = PixelArt.Get(packageKey);
+        pkg.transform.localScale = Vector3.one * 0.7f;
+        hands.Carry(pkg.transform, o => pkg.sortingOrder = o);
     }
 
     /// <summary>Leave the shop (angry when not served).</summary>
@@ -186,7 +208,11 @@ public class Customer : MonoBehaviour
         chair = -1;
         mode = Mode.Leave;
         // still carrying the cloth (never dropped it) -> it leaves with them
-        if (Order != null && Order.Cloth != null && Order.Cloth.transform.parent == transform) Destroy(Order.Cloth.gameObject);
+        if (Order != null && Order.Cloth != null && Order.Cloth.transform.parent == transform)
+        {
+            hands.Drop();
+            Destroy(Order.Cloth.gameObject);
+        }
         FloatingText.Spawn(transform.position + Vector3.up * 0.9f, happy ? "Thanks!" : "Too slow!!", happy ? HUD.Good : HUD.Bad, 1.4f);
     }
 }

@@ -20,11 +20,13 @@ public class RoomManager : MonoBehaviour
     public static readonly Rect BackBounds = new Rect(-10.1f, -5.6f, 20.2f, 10.15f);
     public static readonly Rect FrontBounds = new Rect(-50.1f, -5.6f, 20.2f, 10.15f);
 
-    /// <summary>Door trigger centres and the spot you appear at when you arrive in that room.</summary>
-    public static readonly Vector2 FrontDoor = new Vector2(-30.15f, 2.0f);
-    public static readonly Vector2 FrontArrive = new Vector2(-31.3f, 2.0f);
-    public static readonly Vector2 BackDoor = new Vector2(-9.85f, -1.0f);
-    public static readonly Vector2 BackArrive = new Vector2(-8.7f, -1.0f);
+    /// <summary>Door trigger centres and the spot you appear at when you arrive in that room.
+    /// The front desk door is in the middle of its back (top) wall, the workshop door in the middle of its bottom wall,
+    /// so walking "up" from the front desk leads into the workshop and walking "down" leads back.</summary>
+    public static readonly Vector2 FrontDoor = new Vector2(-40f, 3.0f);
+    public static readonly Vector2 FrontArrive = new Vector2(-40f, 1.9f);
+    public static readonly Vector2 BackDoor = new Vector2(0f, -5.25f);
+    public static readonly Vector2 BackArrive = new Vector2(0f, -4.2f);
     /// <summary>Street entrance of the front room (customers and kids come in here).</summary>
     public static readonly Vector2 Entrance = new Vector2(-40f, -5.3f);
 
@@ -100,7 +102,8 @@ public class RoomManager : MonoBehaviour
 /// <summary>Trigger at a door: the player walking into it changes room.</summary>
 public class DoorPortal : MonoBehaviour
 {
-    public static DoorPortal Create(Vector2 pos, Vector2 size, string label, Vector2 labelOffset)
+    /// <param name="visual">sprite drawn for the door ("door" = door in a wall, "doorway" = opening in the bottom wall)</param>
+    public static DoorPortal Create(Vector2 pos, Vector2 size, string visual, Vector2 visualOffset, string label, Vector2 labelOffset)
     {
         var go = new GameObject("Door");
         go.transform.position = pos;
@@ -111,9 +114,9 @@ public class DoorPortal : MonoBehaviour
 
         var sr = new GameObject("Sprite").AddComponent<SpriteRenderer>();
         sr.transform.SetParent(go.transform, false);
-        sr.sprite = PixelArt.Get("door");
+        sr.transform.localPosition = visualOffset;
+        sr.sprite = PixelArt.Get(visual);
         sr.sortingOrder = -90;
-        sr.transform.localScale = new Vector3(size.x < size.y ? 1f : 1.5f, size.x < size.y ? 1.1f : 0.9f, 1f);
         WorldText.Create(go.transform, labelOffset, label, 0.26f, new Color(1f, 0.95f, 0.6f), 30);
         return door;
     }

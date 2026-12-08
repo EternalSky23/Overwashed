@@ -72,6 +72,9 @@ public abstract class Station : MonoBehaviour
         return slot;
     }
 
+    /// <summary>True while the player is looking at this station.</summary>
+    protected bool IsHighlighted => highlighted;
+
     public void SetHighlight(bool on)
     {
         if (highlighted == on || body == null) return;
@@ -163,7 +166,7 @@ public abstract class Station : MonoBehaviour
                 HUD.Toast(why, HUD.Warn);
                 return;
             }
-            var free = FreeSlot();
+            var free = PreferredFreeSlot();
             if (free == null)
             {
                 if (!TrySwap(player)) HUD.Toast($"The {title} is full.", HUD.Warn);
@@ -191,6 +194,7 @@ public abstract class Station : MonoBehaviour
     }
 
     protected virtual Slot PreferredTakeSlot() => FirstFilledSlot();
+    protected virtual Slot PreferredFreeSlot() => FreeSlot();
 
     public void Place(IHoldable item, Slot slot)
     {

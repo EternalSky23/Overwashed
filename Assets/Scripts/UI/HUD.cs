@@ -7,8 +7,8 @@ using UnityEngine.UI;
 /// <summary>
 /// In-game GUI (reworked after the 11/25 feedback):
 ///  - compact top bar: time, cash, score | phase of the day + workload meter | room + stats
-///  - order tickets in a column on the RIGHT; new orders pop in from the side
-///  - Tab: order management panel (every order, where its cloth is, stars, time, pay)
+///  - a new order pops up as a ticket in the top-right corner for a few seconds, then slides away
+///  - Tab: show / hide the full order list on the right (every order, its steps, where it is, patience)
 ///  - one line telling you what happens in the OTHER room (machine done, customer waiting, kid...)
 ///  - banner for rush hours, toasts, pause / result panels. B opens the shop (ShopManager).
 /// </summary>
@@ -19,7 +19,9 @@ public class HUD : MonoBehaviour
     /// <summary>Reference pixels (1920x1080) taken by the HUD bands. CameraFit keeps the room inside the rest.</summary>
     public const float TopBand = 104f;
     public const float BottomBand = 54f;
-    public const float RightBand = 330f;
+    public const float RightBand = 0f; // the order list overlays the room, so no band is reserved
+    private const float TicketWidth = 330f;
+    private const float PopupSeconds = 4f;
     public Canvas Canvas { get; private set; }
 
     public static readonly Color Good = new Color(0.45f, 0.95f, 0.5f);
@@ -44,12 +46,17 @@ public class HUD : MonoBehaviour
         public Image Icon;
         public Text Title;
         public Text Steps;
+        public Text Where;
         public RectTransform TimeFill;
         public Image TimeFillImg;
         public int OrderId = -1;
-        public float SlideIn;
+        public float Shown;   // 0 = off-screen right, 1 = fully visible
+        public float Y;
     }
     private readonly List<Ticket> tickets = new List<Ticket>();
+    private readonly Dictionary<int, float> popupUntil = new Dictionary<int, float>();
+    private bool listOpen;
+    private Text ordersHeader;
 
     private class Toasty
     {
@@ -59,16 +66,13 @@ public class HUD : MonoBehaviour
     private RectTransform toastRoot;
     private readonly List<Toasty> toasts = new List<Toasty>();
 
-    private GameObject ordersPanel;
-    private readonly Text[] orderColumns = new Text[7];
-    private Text ordersFooter;
     private GameBootstrap game;
     private GameObject pausePanel;
     private GameObject resultPanel;
     private Text resultText;
     private bool resultShown;
 
-    public static bool OrdersPanelOpen => Instance != null && Instance.ordersPanel != null && Instance.ordersPanel.activeSelf;
+    public static bool OrdersPanelOpen => Instance != null && Instance.listOpen;
 
     public static void Toast(string message, Color color)
     {
@@ -85,10 +89,11 @@ public class HUD : MonoBehaviour
         Instance.bannerLife = 2.4f;
     }
 
-    /// <summary>A new order arrived: its ticket slides in from the right.</summary>
+    /// <summary>A new order arrived: its ticket pops up in the top-right corner for a few seconds.</summary>
     public static void NewOrder(Order o)
     {
-        Toast($"New {(o.Vip ? "VIP " : "")}customer: {o.Cloth.DisplayName}{(o.Stained ? " (stained)" : "")}", o.Vip ? Warn : Info);
+        if (Instance == null) return;
+        Instance.popupUntil[o.Id] = Time.unscaledTime + PopupSeconds;
     }
 
     public void Build()
@@ -102,7 +107,7 @@ public class HUD : MonoBehaviour
         BuildTickets(root);
 
         otherRoomText = UIFactory.Label(root, "OtherRoom", "", 26, Warn, TextAnchor.MiddleLeft,
-            new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(20, -TopBand + 2), new Vector2(-RightBand - 40, 34));
+            new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(20, -(TopBand - 34)), new Vector2(-TicketWidth - 40, 34)); // just under the top bar, above the room
         otherRoomText.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.9f);
 
         bannerText = UIFactory.Label(root, "Banner", "", 96, Warn, TextAnchor.MiddleCenter,
@@ -121,7 +126,6 @@ public class HUD : MonoBehaviour
             "<b>WASD</b> move   <b>Space</b> pick up / put down / swap   <b>E</b> / <b>Click</b> work   <b>Tab</b> orders   <b>B</b> shop   <b>Esc</b> pause   <b>M</b> mute",
             23, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
 
-        BuildOrdersPanel(root);
         BuildPausePanel(root);
         BuildResultPanel(root);
     }
@@ -152,13 +156,16 @@ public class HUD : MonoBehaviour
 
     private void BuildTickets(Transform root)
     {
-        var header = UIFactory.Label(root, "OrdersHeader", "ORDERS  <size=20>(Tab: details)</size>", 26, new Color(1f, 0.92f, 0.55f), TextAnchor.MiddleLeft,
-            new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-12, -TopBand + 30), new Vector2(RightBand - 20, 36));
-        header.gameObject.AddComponent<Outline>().effectColor = Color.black;
+        // small tab in the top-right corner: order count + how to open the list
+        var tab = UIFactory.Panel(root, "OrdersTab", new Color(0.12f, 0.1f, 0.17f, 0.85f), new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1),
+            new Vector2(-12, -TopBand + 26), new Vector2(TicketWidth - 24, 40));
+        UIFactory.Round(tab);
+        ordersHeader = UIFactory.Label(tab.transform, "Text", "", 24, new Color(1f, 0.92f, 0.55f), TextAnchor.MiddleCenter,
+            Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
         for (int i = 0; i < MaxTickets; i++)
         {
             var bg = UIFactory.Panel(root, "Ticket" + i, TicketColor, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1),
-                new Vector2(-12, 0), new Vector2(RightBand - 24, 128));
+                new Vector2(-12, 0), new Vector2(TicketWidth - 24, 140));
             UIFactory.Round(bg);
             var tk = new Ticket { Root = bg.rectTransform, Bg = bg };
             tk.Icon = UIFactory.Panel(bg.transform, "Icon", Color.white, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(10, -8), new Vector2(46, 46));
@@ -169,6 +176,9 @@ public class HUD : MonoBehaviour
             tk.Steps = UIFactory.Label(bg.transform, "Steps", "", 19, new Color(0.3f, 0.3f, 0.35f), TextAnchor.UpperLeft,
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(12, -56), new Vector2(-24, 48));
             tk.Steps.GetComponent<Shadow>().enabled = false;
+            tk.Where = UIFactory.Label(bg.transform, "Where", "", 17, new Color(0.35f, 0.38f, 0.5f), TextAnchor.LowerLeft,
+                new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(12, 24), new Vector2(-24, 24));
+            tk.Where.GetComponent<Shadow>().enabled = false;
             var timeBg = UIFactory.Panel(bg.transform, "TimeBg", new Color(0.2f, 0.2f, 0.25f), new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0),
                 new Vector2(12, 10), new Vector2(-24, 12));
             tk.TimeFillImg = UIFactory.Panel(timeBg.transform, "Fill", Good, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, 0.5f), Vector2.zero, Vector2.zero);
@@ -176,24 +186,6 @@ public class HUD : MonoBehaviour
             bg.gameObject.SetActive(false);
             tickets.Add(tk);
         }
-    }
-
-    private void BuildOrdersPanel(Transform root)
-    {
-        var box = UIFactory.Card(root, "OrdersPanel", new Color(0.1f, 0.08f, 0.15f, 0.95f), new Vector2(-RightBand / 2, 0), new Vector2(1300, 720), false);
-        ordersPanel = box.gameObject;
-        UIFactory.Label(box.transform, "Title", "ORDER MANAGEMENT  <size=24>(Tab to close - the game keeps running)</size>", 40, new Color(1f, 0.9f, 0.4f), TextAnchor.MiddleLeft,
-            new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(36, -16), new Vector2(-72, 60));
-        for (int i = 0; i < ColumnNames.Length; i++)
-        {
-            orderColumns[i] = UIFactory.Label(box.transform, "Col" + i, "", 26, Color.white, TextAnchor.UpperLeft,
-                new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(40 + ColumnX[i], -96), new Vector2(i == 3 ? 370 : 240, 480));
-            orderColumns[i].horizontalOverflow = HorizontalWrapMode.Overflow;
-            orderColumns[i].lineSpacing = 1.25f;
-        }
-        ordersFooter = UIFactory.Label(box.transform, "Footer", "", 26, new Color(0.69f, 0.75f, 0.85f), TextAnchor.LowerLeft,
-            new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(40, 24), new Vector2(-80, 110));
-        ordersPanel.SetActive(false);
     }
 
     private void BuildPausePanel(Transform root)
@@ -257,16 +249,11 @@ public class HUD : MonoBehaviour
         UpdateTickets();
         UpdateToasts();
         UpdateBanner();
-        if (ordersPanel.activeSelf) FillOrdersPanel();
 
         bool blocked = resultShown || TutorialPanel.IsOpen || ShopManager.IsOpen || ShopManager.ClosedFrame == Time.frameCount;
-        if (Input.GetKeyDown(KeyCode.Tab) && !blocked) ordersPanel.SetActive(!ordersPanel.activeSelf);
+        if (Input.GetKeyDown(KeyCode.Tab) && !blocked) ToggleOrdersPanel();
         // Esc closes the tutorial / shop first (they handle the key themselves)
-        if (Input.GetKeyDown(KeyCode.Escape) && !blocked)
-        {
-            if (ordersPanel.activeSelf) ordersPanel.SetActive(false);
-            else TogglePause();
-        }
+        if (Input.GetKeyDown(KeyCode.Escape) && !blocked) TogglePause();
 
         // last 30 seconds: switch to the hurry-up music
         if (gm.IsRunning && gm.GameTime <= 30f) AudioManager.PlayBgm(AudioManager.Bgm.Hurry);
@@ -274,11 +261,8 @@ public class HUD : MonoBehaviour
         if (gm.IsTimeOver && !resultShown) ShowResult();
     }
 
-    public void ToggleOrdersPanel()
-    {
-        ordersPanel.SetActive(!ordersPanel.activeSelf);
-        toastRoot.gameObject.SetActive(!ordersPanel.activeSelf); // toasts would print over the table
-    }
+    /// <summary>Tab: show / hide the full order list.</summary>
+    public void ToggleOrdersPanel() => listOpen = !listOpen;
 
     private void UpdatePhase()
     {
@@ -339,45 +323,89 @@ public class HUD : MonoBehaviour
 
     private void UpdateTickets()
     {
-        var orders = OrderManager.Instance != null ? OrderManager.Instance.ActiveOrders : null;
-        float y = -TopBand - 6f;
-        for (int i = 0; i < tickets.Count; i++)
+        var orders = OrderManager.Instance != null ? OrderManager.Instance.ActiveOrders : new List<Order>();
+        float now = Time.unscaledTime;
+
+        int count = 0;
+        foreach (var o in orders) if (o.Cloth != null) count++;
+        ordersHeader.text = listOpen
+            ? $"ORDERS ({count})   <size=19>[Tab] hide list</size>"
+            : $"ORDERS ({count})   <size=19>[Tab] show list</size>";
+
+        // which orders get a ticket: all of them while the list is open, otherwise only fresh pop-ups
+        var visible = new List<Order>();
+        foreach (var o in orders)
         {
-            var tk = tickets[i];
-            if (orders == null || i >= orders.Count || orders[i].Cloth == null)
-            {
-                if (tk.Bg.gameObject.activeSelf) tk.Bg.gameObject.SetActive(false);
-                tk.OrderId = -1;
-                continue;
-            }
-            var o = orders[i];
-            var cloth = o.Cloth;
-            if (!tk.Bg.gameObject.activeSelf) tk.Bg.gameObject.SetActive(true);
-            if (tk.OrderId != o.Id)
-            {
-                // a brand-new order pops in from the right (tickets that only move up do not)
-                var gm = GameManager.Instance;
-                if (gm != null && gm.Elapsed - o.SpawnTime < 0.5f) tk.SlideIn = 1f;
-                tk.OrderId = o.Id;
-            }
-            tk.SlideIn = Mathf.MoveTowards(tk.SlideIn, 0f, Time.unscaledDeltaTime * 3.5f);
-            float ease = tk.SlideIn * tk.SlideIn;
-            tk.Root.anchoredPosition = new Vector2(-12 + ease * (RightBand + 20), y);
-            y -= 136f;
-
-            tk.Icon.sprite = PixelArt.Get(PixelArt.ClothKey(cloth.Type));
-            string stars = cloth.Stars < ClothBase.MaxStars ? $" <color=#D08A20>{new string('★', cloth.Stars)}{new string('☆', ClothBase.MaxStars - cloth.Stars)}</color>" : "";
-            string vip = o.Vip ? "<color=#C8A000><b>VIP </b></color>" : "";
-            int pay = OrderManager.Payout(o, cloth, out _);
-            tk.Title.text = $"{vip}<b>{cloth.DisplayName}</b>  <size=20>${pay}</size>{stars}";
-            tk.Steps.text = StepsText(cloth);
-
-            float t = o.Late ? Mathf.Clamp01(o.TimeLeft / (o.TotalTime * GameData.Balance.lateGraceFraction)) : Mathf.Clamp01(o.TimeLeft / o.TotalTime);
-            tk.TimeFill.anchorMax = new Vector2(t, 1f);
-            tk.TimeFillImg.color = o.Late ? Bad : t > 0.5f ? Good : t > 0.25f ? Warn : Bad;
-            bool urgent = (o.Late || t < 0.25f) && Mathf.Repeat(Time.time, 0.6f) < 0.3f;
-            tk.Bg.color = urgent ? new Color(1f, 0.8f, 0.75f, 0.97f) : o.Vip ? new Color(1f, 0.95f, 0.75f, 0.97f) : TicketColor;
+            if (o.Cloth == null) continue;
+            bool popup = popupUntil.TryGetValue(o.Id, out float until) && until > now;
+            if (listOpen || popup) visible.Add(o);
         }
+
+        // free tickets whose order is gone or hidden (they slide out first)
+        foreach (var tk in tickets)
+        {
+            bool keep = false;
+            foreach (var o in visible) if (o.Id == tk.OrderId) keep = true;
+            if (!keep && tk.OrderId >= 0)
+            {
+                tk.Shown = Mathf.MoveTowards(tk.Shown, 0f, Time.unscaledDeltaTime * 3.5f);
+                PlaceTicket(tk);
+                if (tk.Shown <= 0f) { tk.OrderId = -1; tk.Bg.gameObject.SetActive(false); }
+            }
+        }
+
+        float y = -TopBand - 22f;
+        foreach (var o in visible)
+        {
+            var tk = TicketFor(o);
+            if (tk == null) continue;
+            if (!tk.Bg.gameObject.activeSelf) tk.Bg.gameObject.SetActive(true);
+            tk.Y = tk.Shown <= 0f ? y : Mathf.Lerp(tk.Y, y, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 12f));
+            tk.Shown = Mathf.MoveTowards(tk.Shown, 1f, Time.unscaledDeltaTime * 3.5f);
+            // pop-ups are compact (name, price, patience); the open list shows every detail
+            SetCompact(tk, !listOpen);
+            PlaceTicket(tk);
+            y -= (listOpen ? 140f : 76f) + 8f;
+            FillTicket(tk, o);
+        }
+    }
+
+    private static void SetCompact(Ticket tk, bool compact)
+    {
+        tk.Root.sizeDelta = new Vector2(TicketWidth - 24, compact ? 76f : 140f);
+        tk.Steps.enabled = tk.Where.enabled = !compact;
+    }
+
+    private Ticket TicketFor(Order o)
+    {
+        foreach (var tk in tickets) if (tk.OrderId == o.Id) return tk;
+        foreach (var tk in tickets)
+            if (tk.OrderId < 0) { tk.OrderId = o.Id; tk.Shown = 0f; return tk; }
+        return null;
+    }
+
+    private static void PlaceTicket(Ticket tk)
+    {
+        float e = 1f - tk.Shown;
+        tk.Root.anchoredPosition = new Vector2(-12 + e * e * (TicketWidth + 20), tk.Y);
+    }
+
+    private static void FillTicket(Ticket tk, Order o)
+    {
+        var cloth = o.Cloth;
+        tk.Icon.sprite = PixelArt.Get(PixelArt.ClothKey(cloth.Type));
+        string stars = cloth.Stars < ClothBase.MaxStars ? $" <color=#D08A20>{new string('★', cloth.Stars)}{new string('☆', ClothBase.MaxStars - cloth.Stars)}</color>" : "";
+        string vip = o.Vip ? "<color=#C8A000><b>VIP </b></color>" : "";
+        int pay = OrderManager.Payout(o, cloth, out _);
+        tk.Title.text = $"{vip}<b>{cloth.DisplayName}</b>  <size=20>${pay}</size>{stars}";
+        tk.Steps.text = StepsText(cloth);
+        tk.Where.text = "@ " + WhereIs(o) + (o.Late ? "   <color=#D04030><b>LATE!</b></color>" : "");
+
+        float t = o.Late ? Mathf.Clamp01(o.TimeLeft / (o.TotalTime * GameData.Balance.lateGraceFraction)) : Mathf.Clamp01(o.TimeLeft / o.TotalTime);
+        tk.TimeFill.anchorMax = new Vector2(t, 1f);
+        tk.TimeFillImg.color = o.Late ? Bad : t > 0.5f ? Good : t > 0.25f ? Warn : Bad;
+        bool urgent = (o.Late || t < 0.25f) && Mathf.Repeat(Time.time, 0.6f) < 0.3f;
+        tk.Bg.color = urgent ? new Color(1f, 0.8f, 0.75f, 0.97f) : o.Vip ? new Color(1f, 0.95f, 0.75f, 0.97f) : TicketColor;
     }
 
     private static string StepsText(ClothBase cloth)
@@ -405,42 +433,10 @@ public class HUD : MonoBehaviour
         var c = o.Cloth;
         if (c == null) return "-";
         if (o.Customer != null && c.transform.parent == o.Customer.transform) return "customer walking in";
-        if (PlayerController.Instance != null && PlayerController.Instance.Held == (IHoldable)c) return "<color=#7CF080>in your hands</color>";
+        if (PlayerController.Instance != null && PlayerController.Instance.Held == (IHoldable)c) return "<color=#2E8A3E><b>in your hands</b></color>";
         if (c.CurrentStation != null) return $"{c.CurrentStation.Title} ({(c.CurrentStation.Room == Room.Front ? "front" : "workshop")})";
         if (c.GetComponentInParent<Assistant>() != null) return "carried by the runner";
         return "?";
-    }
-
-    private static readonly string[] ColumnNames = { "#", "Cloth", "Next step", "Where is it", "Patience", "Quality", "Pay" };
-    private static readonly float[] ColumnX = { 0, 60, 300, 500, 880, 1060, 1170 };
-
-    private void FillOrdersPanel()
-    {
-        var om = OrderManager.Instance;
-        if (om == null) return;
-        var cols = new StringBuilder[ColumnNames.Length];
-        for (int i = 0; i < cols.Length; i++) cols[i] = new StringBuilder($"<b><color=#FFE066>{ColumnNames[i]}</color></b>\n");
-        foreach (var o in om.ActiveOrders)
-        {
-            var c = o.Cloth;
-            if (c == null) continue;
-            string next = c.NeedsRepair ? "<color=#FF7A70>Repair Bench</color>" : c.IsBroken ? "<color=#FF7A70>Trash</color>" : c.IsFinished ? "<color=#7CF080>Counter</color>" :
-                c.NextStep.HasValue ? ProcessStepUtil.ShortName(c.NextStep.Value) : "-";
-            cols[0].AppendLine(o.Id.ToString());
-            cols[1].AppendLine((o.Vip ? "<color=#FFD040>VIP</color> " : "") + c.DisplayName + (c.IsStained ? " <color=#C08040>(stain)</color>" : ""));
-            cols[2].AppendLine(next);
-            cols[3].AppendLine(WhereIs(o));
-            cols[4].AppendLine(o.Late ? $"<color=#FF7A70>LATE {o.TimeLeft:0}s</color>" : $"{o.TimeLeft:0}s / {o.TotalTime:0}s");
-            cols[5].AppendLine(new string('★', c.Stars) + new string('☆', ClothBase.MaxStars - c.Stars));
-            cols[6].AppendLine("$" + OrderManager.Payout(o, c, out _));
-        }
-        if (om.ActiveOrders.Count == 0) cols[1].AppendLine("No open orders - customers will come in soon.");
-        for (int i = 0; i < cols.Length; i++) orderColumns[i].text = cols[i].ToString();
-
-        var ph = om.Phase;
-        ordersFooter.text = $"Phase: <b>{(ph != null ? ph.name : "-")}</b>    workload {om.Load * 100:0}%    your pace x{om.Pace:0.00}    queued work {om.Backlog:0}s\n" +
-                            "<size=22>Customers only come in when you have time for them, and each one's patience is computed from the expected time of THAT cloth " +
-                            "(lead time × 1.7 + 20 s). See docs/Balancing.md.</size>";
     }
 
     private void UpdateBanner()
@@ -508,7 +504,7 @@ public class HUD : MonoBehaviour
         gm.StopGame();
         Time.timeScale = 1f;
         pausePanel.SetActive(false);
-        ordersPanel.SetActive(false);
+        listOpen = false;
         resultPanel.SetActive(true);
         var om = OrderManager.Instance;
         float ratio = om != null ? om.AverageLeadRatio() : 0f;

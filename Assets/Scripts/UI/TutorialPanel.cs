@@ -38,8 +38,8 @@ public class TutorialPanel : MonoBehaviour
         {
             Title = "Front Desk & Workshop",
             Body = "Customers come into the <b>FRONT DESK</b> and drop their cloth on the <b>Counter</b>.\n" +
-                   "Walk through the <b>door</b> into the <b>WORKSHOP</b> where all the machines are.\n\n" +
-                   "Order tickets pop up on the <b>right</b>; <b>Tab</b> shows where every cloth is. " +
+                   "Walk through the <b>door</b> in the back wall into the <b>WORKSHOP</b> where all the machines are.\n\n" +
+                   "A new order pops up in the <b>top-right corner</b>; press <b>Tab</b> to open or close the full order list. " +
                    "Bring the folded cloth back to the Counter to get paid.",
             Icons = new[] { "counter_h", "door", "washer" },
             IconCaptions = new[] { "Counter", "Door", "Workshop" },

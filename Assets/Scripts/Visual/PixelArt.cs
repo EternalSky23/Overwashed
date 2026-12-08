@@ -148,9 +148,45 @@ public static class PixelArt
             case "repair": return RepairBench();
             case "counter_h": return CounterH();
             case "chair": return Chair();
-            case "rail": return Make(16, 6, 16, p => { p.Box(0, 0, 16, 6, C(150, 95, 60), Outline); p.HLine(1, 14, 3, C(120, 75, 50)); });
+            case "chair_back": return ChairBack();
+            case "chair_front": return ChairFront();
+            case "hand": return Make(4, 4, 24, p => { p.Rect(1, 0, 2, 4, Outline); p.Rect(0, 1, 4, 2, Outline); p.Rect(1, 1, 2, 2, C(255, 255, 255)); });
+            case "door_back": return DoorBack();
+            case "select_frame": return Make(22, 22, 16, p =>
+            {
+                // four white corner brackets with a dark outline (tinted yellow / green in code)
+                var w = C(255, 255, 255);
+                void Corner(int x, int y, int dx, int dy)
+                {
+                    for (int i = -1; i < 7; i++) { p.Set(x + dx * i, y - dy, Outline); p.Set(x + dx * i, y + dy * 2, Outline); }
+                    for (int i = -1; i < 7; i++) { p.Set(x - dx, y + dy * i, Outline); p.Set(x + dx * 2, y + dy * i, Outline); }
+                    p.Set(x + dx * 6, y, Outline); p.Set(x + dx * 6, y + dy, Outline); p.Set(x, y + dy * 6, Outline); p.Set(x + dx, y + dy * 6, Outline);
+                    for (int i = 0; i < 6; i++) { p.Set(x + dx * i, y, w); p.Set(x + dx * i, y + dy, w); p.Set(x, y + dy * i, w); p.Set(x + dx, y + dy * i, w); }
+                }
+                Corner(1, 1, 1, 1);
+                Corner(20, 1, -1, 1);
+                Corner(1, 20, 1, -1);
+                Corner(20, 20, -1, -1);
+            });
+            case "doorway": return Doorway();
+            case "rail": return Make(16, 9, 16, p =>
+            {
+                // top rail (lit) + front face (shaded) + a post at each end
+                p.Rect(1, 0, 2, 4, Outline);
+                p.Rect(13, 0, 2, 4, Outline);
+                p.Box(0, 3, 16, 6, C(150, 95, 60), Outline);
+                p.Rect(1, 4, 14, 2, C(112, 70, 44));
+                p.HLine(1, 14, 6, Outline);
+                p.HLine(1, 14, 7, C(195, 140, 95));
+            });
             case "door": return DoorSprite();
-            case "doormat": return Make(16, 8, 16, p => p.Box(0, 0, 16, 8, C(120, 80, 60), Outline));
+            case "doormat": return Make(16, 8, 16, p =>
+            {
+                p.Box(0, 0, 16, 8, C(120, 80, 60), Outline);
+                p.Rect(1, 1, 14, 1, C(90, 58, 42));
+                for (int x = 2; x < 15; x += 2) p.VLine(x, 2, 5, C(140, 96, 72));
+                p.HLine(1, 14, 6, C(150, 105, 80));
+            });
             case "plant": return Plant();
             case "coffee": return Coffee();
             case "puddle": return Puddle();
@@ -385,14 +421,18 @@ public static class PixelArt
     {
         return Make(20, 22, 16, p =>
         {
-            // legs + front face give the table some depth
-            p.Rect(1, 0, 3, 4, Outline);
-            p.Rect(16, 0, 3, 4, Outline);
-            p.Box(0, 3, 20, 19, C(185, 140, 95), Outline);
-            p.Rect(1, 4, 18, 4, C(140, 100, 66));
-            p.HLine(1, 18, 8, Outline);
-            for (int y = 12; y < 21; y += 4) p.HLine(1, 18, y, C(165, 122, 82));
-            p.HLine(1, 18, 20, C(215, 175, 130));
+            // legs + thick front face + lit top edge give the table depth
+            p.Rect(1, 0, 3, 5, Outline);
+            p.Rect(16, 0, 3, 5, Outline);
+            p.Rect(2, 1, 1, 3, C(95, 65, 45));
+            p.Rect(17, 1, 1, 3, C(95, 65, 45));
+            p.Box(0, 4, 20, 18, C(185, 140, 95), Outline);
+            p.Rect(1, 5, 18, 4, C(135, 95, 62));          // front face
+            p.HLine(1, 18, 5, C(110, 76, 50));            // bottom of the face is darker
+            p.HLine(1, 18, 9, Outline);
+            for (int y = 13; y < 21; y += 3) p.HLine(1, 18, y, C(168, 124, 84));
+            p.VLine(18, 10, 20, C(160, 118, 80));          // right side in shade
+            p.HLine(1, 18, 20, C(225, 188, 140));         // back edge catches the light
         });
     }
 
@@ -681,15 +721,81 @@ public static class PixelArt
         });
     }
 
+    /// <summary>Chair part drawn BEHIND a seated customer: back rest and the top of the seat.</summary>
+    private static Sprite ChairBack()
+    {
+        return Make(16, 20, 16, p =>
+        {
+            p.Box(2, 8, 12, 12, C(85, 132, 185), Outline);   // back rest
+            p.Rect(3, 9, 8, 9, C(100, 150, 200));
+            p.HLine(3, 12, 18, C(150, 195, 235));            // lit top edge
+            p.VLine(12, 9, 17, C(70, 110, 160));             // shaded right side
+            p.Box(0, 5, 16, 5, C(125, 175, 220), Outline);   // seat top
+            p.HLine(1, 14, 8, C(165, 205, 240));
+        });
+    }
+
+    /// <summary>Chair part drawn IN FRONT of a seated customer: the seat's front edge and the legs (hides their legs).</summary>
+    private static Sprite ChairFront()
+    {
+        return Make(16, 20, 16, p =>
+        {
+            p.Rect(1, 0, 2, 4, Outline);
+            p.Rect(13, 0, 2, 4, Outline);
+            p.Box(0, 3, 16, 4, C(70, 112, 165), Outline);
+            p.HLine(1, 14, 5, C(95, 140, 190));
+        });
+    }
+
+    /// <summary>Door set in the back wall, with a frame and a step.</summary>
+    private static Sprite DoorBack()
+    {
+        return Make(20, 32, 16, p =>
+        {
+            p.Box(0, 0, 20, 32, C(95, 62, 42), Outline);     // frame
+            p.Box(3, 2, 14, 29, C(165, 115, 75), Outline);   // door leaf
+            p.Rect(4, 3, 2, 26, C(190, 140, 95));            // lit edge
+            p.Rect(14, 3, 2, 26, C(135, 90, 58));            // shaded edge
+            p.Box(6, 17, 8, 10, C(150, 205, 230), Outline);  // window
+            p.Rect(7, 23, 3, 3, C(205, 235, 250));
+            p.Box(6, 5, 8, 8, C(150, 102, 66), Outline);     // lower panel
+            p.Circle(14.5f, 15f, 1.2f, C(250, 210, 70));     // knob
+            p.Box(0, 0, 20, 2, C(170, 170, 175), Outline);   // step
+        });
+    }
+
+    /// <summary>Opening in the bottom wall (seen from above): dark gap between two door posts.</summary>
+    private static Sprite Doorway()
+    {
+        return Make(32, 10, 16, p =>
+        {
+            p.Rect(0, 0, 32, 10, C(40, 32, 44));
+            p.Rect(4, 0, 24, 7, C(60, 48, 62));
+            p.Rect(4, 7, 24, 2, C(120, 85, 60));             // threshold
+            p.HLine(4, 27, 9, C(160, 120, 85));
+            p.Box(0, 0, 4, 10, C(110, 75, 52), Outline);     // posts
+            p.Box(28, 0, 4, 10, C(110, 75, 52), Outline);
+        });
+    }
+
     private static Sprite Plant()
     {
         return Make(14, 20, 16, p =>
         {
+            // round leaves with a lit top-left and a shaded bottom-right
+            p.Circle(7, 12.5f, 5.6f, Outline);
+            p.Circle(7, 12.5f, 4.8f, C(70, 145, 72));
+            p.Circle(6.2f, 13.4f, 3.8f, C(90, 170, 88));
+            p.Circle(5.2f, 14.6f, 2.0f, C(130, 205, 115));
+            p.Circle(4.6f, 15.3f, 0.9f, C(185, 235, 160));
+            p.Circle(9.6f, 10.4f, 1.5f, C(50, 115, 58));
+            p.Circle(4.2f, 10.6f, 1.0f, C(55, 120, 60));
+            // pot: rim, lit left side, shaded right side
             p.Box(3, 0, 8, 7, C(190, 110, 70), Outline);
-            p.Circle(7, 12, 5.5f, Outline);
-            p.Circle(7, 12, 4.7f, C(80, 160, 80));
-            p.Circle(5, 14, 2f, C(110, 190, 100));
-            p.Circle(9, 11, 1.6f, C(60, 130, 65));
+            p.Rect(4, 1, 2, 4, C(215, 140, 95));
+            p.Rect(8, 1, 2, 4, C(150, 82, 52));
+            p.Box(2, 5, 10, 3, C(205, 125, 82), Outline);
+            p.HLine(3, 10, 6, C(225, 150, 105));
         });
     }
 

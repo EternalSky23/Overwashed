@@ -186,9 +186,15 @@ public class PlayerController : MonoBehaviour
 
     // ---------------- Targeting ----------------
 
+    /// <summary>Turn the player (debug tools / screenshots).</summary>
+    public void Face(Vector2 dir) { if (dir.sqrMagnitude > 0f) facing = dir.normalized; }
+
+    /// <summary>Point just in front of the player (what Space acts on).</summary>
+    public Vector2 Probe => (Vector2)transform.position + facing * 0.55f;
+
     private void UpdateTarget()
     {
-        Vector2 probe = (Vector2)transform.position + facing * 0.55f;
+        Vector2 probe = Probe;
         var hits = Physics2D.OverlapCircleAll(probe, reach);
         Station best = null;
         float bestDist = float.MaxValue;

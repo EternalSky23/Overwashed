@@ -9,7 +9,7 @@ using UnityEngine.Rendering.Universal;
 ///   customers come in from the street,           washers, dryer, dry cleaner, hand wash, rack,
 ///   drop clothes on the counter, wait on         stain remover, iron, fold, Repair Bench,
 ///   chairs, pick up the finished clothes.        tables, trash.
-///   Door on the right wall  ⇄  door on the left wall (screen fades, camera switches room).
+///   Door in the back wall of the front desk  ⇄  doorway in the bottom wall of the workshop (screen fades, camera switches room).
 ///
 /// All timings come from Assets/Resources/Data/Balance.asset (BalanceConfig).
 /// </summary>
@@ -166,8 +166,9 @@ public class GameBootstrap : MonoBehaviour
         Deco("FrontFloor", "floor_front", new Vector2(cx, -1f), -100);
         Deco("FrontWall", "wall", new Vector2(cx, 4f), -99);
         Walls(r);
-        var sign = WorldText.Create(null, Vector2.zero, "OVERWASHED  ·  FRONT DESK", 0.42f, new Color(1f, 0.92f, 0.55f), 30);
-        sign.transform.position = new Vector2(cx, 4.05f);
+        // shop sign on the left part of the back wall (the door to the workshop is in the middle)
+        var sign = WorldText.Create(null, Vector2.zero, "OVERWASHED  ·  FRONT DESK", 0.36f, new Color(1f, 0.92f, 0.55f), 30);
+        sign.transform.position = new Vector2(cx - 5.4f, 4.05f);
 
         // street entrance at the bottom
         Deco("Doormat", "doormat", RoomManager.Entrance + new Vector2(0f, 0.25f), -98, 1.6f);
@@ -175,13 +176,21 @@ public class GameBootstrap : MonoBehaviour
         lbl.transform.position = RoomManager.Entrance + new Vector2(0f, 0.85f);
 
         // chairs + plants
-        foreach (var c in Customer.ChairPositions()) Deco("Chair", "chair", c, 3);
-        Deco("Plant", "plant", new Vector2(r.xMin + 0.8f, -4.6f), 4);
-        Deco("Plant", "plant", new Vector2(r.xMax - 0.8f, -4.6f), 4);
-        Deco("Plant", "plant", new Vector2(r.xMin + 0.8f, 2.9f), 4);
+        // each chair is two sprites: the back behind a seated customer, the seat edge + legs in front of them
+        foreach (var c in Customer.ChairPositions())
+        {
+            var back = Deco("Chair", "chair_back", c, 3);
+            Deco("ChairFront", "chair_front", c, 11).transform.SetParent(back.transform, true);
+            Fx.AddShadow(back.transform, new Vector2(0.06f, -0.58f), 1.05f, 1);
+        }
+        foreach (var pos in new[] { new Vector2(r.xMin + 0.8f, -4.6f), new Vector2(r.xMax - 0.8f, -4.6f), new Vector2(r.xMin + 0.8f, 2.9f) })
+        {
+            var plant = Deco("Plant", "plant", pos, 4);
+            Fx.AddShadow(plant.transform, new Vector2(0.08f, -0.6f), 0.85f, 1);
+        }
 
-        // door to the workshop (right wall)
-        DoorPortal.Create(RoomManager.FrontDoor, new Vector2(0.5f, 1.6f), "WORKSHOP →", new Vector2(-0.9f, 1.25f));
+        // door to the workshop in the middle of the back wall
+        DoorPortal.Create(RoomManager.FrontDoor, new Vector2(1.2f, 0.8f), "door_back", new Vector2(0f, 0.55f), "WORKSHOP ↑", new Vector2(2.3f, 1.05f));
     }
 
     private void BuildBackRoom()
@@ -190,7 +199,8 @@ public class GameBootstrap : MonoBehaviour
         Deco("Floor", "floor", new Vector2(r.center.x, -1f), -100);
         Deco("Wall", "wall", new Vector2(r.center.x, 4f), -99);
         Walls(r);
-        DoorPortal.Create(RoomManager.BackDoor, new Vector2(0.5f, 1.6f), "← FRONT DESK", new Vector2(1.1f, 1.25f));
+        // doorway in the middle of the bottom wall, back to the front desk
+        DoorPortal.Create(RoomManager.BackDoor, new Vector2(1.8f, 0.5f), "doorway", new Vector2(0f, -0.05f), "FRONT DESK ↓", new Vector2(0f, 0.75f));
     }
 
     private static void MakeWall(Vector2 pos, Vector2 size)

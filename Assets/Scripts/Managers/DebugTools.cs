@@ -156,6 +156,7 @@ public class DebugTools : MonoBehaviour
         // ---- front desk: customers walking in ----
         om.SpawnOrder(ClothType.TShirt, true);
         yield return new WaitForSeconds(1.2f);
+        yield return ShotNow("02a_carry.png"); // customer walking in, cloth held in both hands
         om.SpawnOrder(ClothType.Shirt, false, null, true);
         yield return new WaitForSeconds(1.2f);
         om.SpawnOrder(ClothType.Suit, false);
@@ -192,6 +193,14 @@ public class DebugTools : MonoBehaviour
 
         RoomManager.Instance.Transit(p);
         yield return new WaitForSeconds(0.8f);
+        // behind the counter, facing it: the cloth Space would take is marked
+        p.Teleport(g.Counter.transform.position + new Vector3(0.7f, 1.05f, 0f));
+        p.Face(Vector2.down);
+        yield return new WaitForSeconds(0.3f);
+        yield return ShotNow("05a_counter_pick.png");
+        // one customer collects (screenshot only): walks out with the packed cloth in both hands
+        var leaving = FindObjectOfType<Customer>();
+        if (leaving != null) leaving.Served();
         ev.SpawnKid();
         yield return new WaitForSeconds(3f);
         yield return ShotNow("06_front_later.png");

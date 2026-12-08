@@ -24,8 +24,8 @@ Resources/ -> 其他可能無法分類到上述資料夾的檔案
 開 `Assets/Scenes/Menu.unity` 按 Play 就能玩（Build Settings 已設好 Menu → MainGame）。
 整個關卡由 `GameBootstrap` 在執行時用程式組出來。**所有數值**（機器時間、客人耐心、時段、商店價格…）都在 `Assets/Resources/Data/Balance.asset`，每種衣服的流程／價錢在 `Assets/Resources/Data/Cloth_*.asset`，直接在 Inspector 改。（檔案不在的話執行 `Overwashed > Create Data Assets`。）
 
-- 操作：WASD/方向鍵移動、Space 拿起／放下／交換、E 或滑鼠左鍵工作（長按或連點）、**Tab 訂單管理**、**B 商店**、Esc 暫停、M 靜音
-- 地圖分 **外場 FRONT DESK**（客人進門、櫃台接單交件、等候椅）和 **內場 WORKSHOP**（所有機器），走過門會淡出切換畫面
+- 操作：WASD/方向鍵移動、Space 拿起／放下／交換、E 或滑鼠左鍵工作（長按或連點）、**Tab 展開／收合訂單列表**、**B 商店**、Esc 暫停、M 靜音
+- 地圖分 **外場 FRONT DESK**（客人進門、櫃台接單交件、等候椅）和 **內場 WORKSHOP**（所有機器），門在外場後牆正中間、內場下牆正中間，走過門會淡出切換畫面；客人會用雙手拿衣服、真的坐在椅子上
 - 做錯不會直接丟掉：-1★ + 瑕疵 → **修補台 Repair Bench** 修好後從同一步繼續（三顆星扣光才壞）
 - **衣物流程圖**：[`docs/ClothFlow.md`](docs/ClothFlow.md)；**數值／節奏設計**：[`docs/Balancing.md`](docs/Balancing.md)（每張單耗時怎麼算、什麼時候來客人）
 - 美術：目前是 `PixelArt.cs` 程式產生的像素圖（加了陰影與立體面）；第三方角色素材見下方
@@ -42,7 +42,7 @@ Resources/ -> 其他可能無法分類到上述資料夾的檔案
 | A 助教：手上的衣服跟 table 上的互換 | 拿著東西對滿的桌子／櫃台／完成的機器／還沒開始的工作台按 Space 會直接交換 | `Station.TrySwap`、`MachineStation` |
 | A 助教：流程更細緻，洗壞不要直接丟 | ★★★ 品質 + 瑕疵 + 修補台，修好從同一步繼續；遲到客人多等一下但付 50% | `ClothBase`、`HoldWorkStation`(Repair)、`OrderManager` |
 | 物件貼圖更有立體感 | 所有物件／角色加陰影，桌子、櫃台、機器有正面與側面明暗 | `PixelArt`、`Fx.AddShadow` |
-| 訂單用右上角 pop-up + 快捷鍵叫出訂單管理 | 訂單票卡在右側欄、新單從右邊滑入；Tab 開訂單管理（每張單在哪、下一步、耐心、星等、金額、目前 workload） | `HUD` |
+| 訂單用右上角 pop-up + 快捷鍵叫出訂單管理 | 新訂單只在右上角跳出精簡通知約 4 秒後滑走；按 Tab 展開／收合完整訂單列表（每張單的步驟、在哪、耐心、星等、金額），不再固定佔用右側 | `HUD` |
 | 精簡教學 | 10 頁 → 5 頁，流程圖保留 | `TutorialPanel` |
 | 地圖分內外場，穿過門畫面轉換 | 外場有櫃台、客人 NPC、等候椅；內場只有機器；走進門淡出切換；上方一行顯示「另一個房間」發生的事 | `RoomManager`、`DoorPortal`、`Customer` |
 | 隨機事件補足 | 新增機器卡住、肥皂水滑倒、VIP 客人；事件照最短間隔排，rush 時延後 | `RandomEventManager`、`PuddleStation` |

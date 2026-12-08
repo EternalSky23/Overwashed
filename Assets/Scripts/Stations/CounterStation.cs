@@ -56,21 +56,63 @@ public class CounterStation : Station
         DefaultPutOrTake(player);
     }
 
-    protected override Slot PreferredTakeSlot()
+    // ---- choose WHICH cloth: the one closest to where the player stands, shown with a marker ----
+
+    private SpriteRenderer marker;
+
+    private static Vector2? PlayerPoint => PlayerController.Instance != null ? PlayerController.Instance.Probe : (Vector2?)null;
+
+    private Slot Nearest(bool filled)
     {
-        // take the most urgent order first
         Slot best = null;
-        float bestTime = float.MaxValue;
+        float bestD = float.MaxValue;
+        var pp = PlayerPoint;
         foreach (var s in slots)
         {
-            if (s.IsEmpty) continue;
-            float t = s.Cloth != null && s.Cloth.Order != null ? s.Cloth.Order.TimeLeft : float.MaxValue - 1f;
-            if (t < bestTime)
-            {
-                bestTime = t;
-                best = s;
-            }
+            if (s.IsEmpty == filled) continue;
+            float d = pp.HasValue ? Mathf.Abs(s.Anchor.position.x - pp.Value.x) : 0f;
+            if (d < bestD) { bestD = d; best = s; }
         }
         return best;
+    }
+
+    /// <summary>Space takes the cloth nearest to the player (not just the first one).</summary>
+    protected override Slot PreferredTakeSlot() => Nearest(true);
+    protected override Slot PreferredFreeSlot() => Nearest(false);
+
+    /// <summary>The slot Space would act on right now, or null.</summary>
+    private Slot ActionSlot(PlayerController p)
+    {
+        if (p == null) return null;
+        if (!p.IsHolding) return PreferredTakeSlot();
+        if (p.Held is ClothBase c && c.IsFinished && !c.NeedsRepair) return null; // delivering, slot does not matter
+        return PreferredFreeSlot() ?? PreferredTakeSlot(); // put down, or swap when full
+    }
+
+    private Transform pulsed;
+
+    protected override void Update()
+    {
+        base.Update();
+        if (marker == null)
+        {
+            // bright corner frame drawn over the chosen cloth (an arrow above it would sit on the player)
+            marker = new GameObject("PickFrame").AddComponent<SpriteRenderer>();
+            marker.sprite = PixelArt.Get("select_frame");
+            marker.sortingOrder = 9;
+        }
+        var s = IsHighlighted ? ActionSlot(PlayerController.Instance) : null;
+        var cloth = s != null && !s.IsEmpty ? s.Item.transform : null;
+        if (pulsed != null && pulsed != cloth && pulsed.parent != null && pulsed.parent.parent == transform)
+            pulsed.localScale = Vector3.one * 0.85f; // back to normal size on the counter
+        pulsed = cloth;
+
+        marker.enabled = s != null;
+        if (s == null) return;
+        float t = Mathf.Sin(Time.time * 7f);
+        marker.transform.position = s.Anchor.position;
+        marker.transform.localScale = Vector3.one * (1f + 0.06f * t);
+        marker.color = s.IsEmpty ? new Color(0.55f, 1f, 0.6f) : new Color(1f, 0.9f, 0.3f);
+        if (cloth != null) cloth.localScale = Vector3.one * (0.95f + 0.05f * t); // the chosen cloth "breathes"
     }
 }
