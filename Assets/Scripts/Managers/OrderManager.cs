@@ -11,9 +11,18 @@ public class Order
     public bool Vip;
     public Customer Customer;
 
+    /// <summary>Still in line at the counter, the order has not been taken yet.</summary>
+    public bool Queued;
+    /// <summary>Seconds left before a queued customer gives up and leaves.</summary>
+    public float QueueLeft;
+    /// <summary>Townsfolk character of the customer (the same person comes back for the clothes).</summary>
+    public string Character;
+
+    /// <summary>Taken order: seconds until the customer comes back (pickup time).
+    /// Late: seconds the customer still waits at the counter.</summary>
     public float TimeLeft;
     public float TotalTime;
-    /// <summary>Patience ran out: the customer still waits a bit, but pays less.</summary>
+    /// <summary>The customer came back and the cloth is not ready: they wait a bit, and pay less.</summary>
     public bool Late;
     public bool Expired;
     /// <summary>Delivered, expired or ruined.</summary>
@@ -35,14 +44,18 @@ public class Order
 /// The load curve has calm phases and announced rush hours. The player pace is measured from real
 /// deliveries (expected / actual time) so a fast player gets more, a struggling player less.
 ///
-/// Customer patience comes from the lead time of THAT order (PacingModel.Patience).
-/// When it runs out the customer is "late" (waits a bit longer, pays lateMultiplier), then leaves.
+/// Flow: a customer queues at the counter (queuePatience) -> the player takes the order (E) -> the customer leaves
+/// and comes back at the pickup time = PacingModel.Patience (lead time of THAT order). A cloth delivered earlier
+/// waits on the counter and the customer comes within readyNotice seconds. Back and not ready: they wait
+/// pickupWait seconds ("late", pays lateMultiplier), then leave angry.
 /// </summary>
 public class OrderManager : MonoBehaviour
 {
     public static OrderManager Instance { get; private set; }
 
     public readonly List<Order> ActiveOrders = new List<Order>();
+    /// <summary>Delivered (paid) orders whose customer has not picked the cloth up yet.</summary>
+    public readonly List<Order> Pickups = new List<Order>();
 
     /// <summary>Turn off automatic orders (used by the scripted playtest).</summary>
     public bool AutoSpawn { get; set; } = true;
@@ -57,7 +70,8 @@ public class OrderManager : MonoBehaviour
     /// <summary>Extra customer patience (coffee corner).</summary>
     public float PatienceBonus { get; set; }
 
-    private CounterStation counter;
+    private CounterStation counter;       // drop-off: customers queue, orders are taken
+    private CounterStation pickupCounter; // finished clothes wait here, early customers queue here
     private float sinceSpawn = 100f;
     private float firstDelay = 2f;
     private int nextId = 1;
@@ -68,10 +82,11 @@ public class OrderManager : MonoBehaviour
     private static BalanceConfig B => GameData.Balance;
     private float Elapsed => GameManager.Instance != null ? GameManager.Instance.Elapsed : 0f;
 
-    public void Init(CounterStation counterStation)
+    public void Init(CounterStation counterStation, CounterStation pickup)
     {
         Instance = this;
         counter = counterStation;
+        pickupCounter = pickup != null ? pickup : counterStation;
         PacingModel.SetCounter(counterStation.transform.position);
         ChooseNext();
         Debug.Log(PacingModel.Report());
@@ -97,20 +112,71 @@ public class OrderManager : MonoBehaviour
         for (int i = ActiveOrders.Count - 1; i >= 0; i--)
         {
             var o = ActiveOrders[i];
+            if (o.Queued)
+            {
+                o.QueueLeft -= dt;
+                if (o.QueueLeft <= 0f) LoseCustomer(o);
+                continue;
+            }
             o.TimeLeft -= dt;
             if (o.TimeLeft > 0f) continue;
             if (!o.Late)
             {
+                // pickup time and the cloth is not ready: the customer comes back and waits at the Pickup counter
                 o.Late = true;
-                o.TimeLeft = o.TotalTime * B.lateGraceFraction;
-                HUD.Toast($"The {o.Type} customer is getting angry! Late = only {Mathf.RoundToInt(B.lateMultiplier * 100)}% pay.", HUD.Warn);
-                AudioManager.Play(AudioManager.Sfx.Kid, 0.5f, 1f);
+                o.TimeLeft = B.pickupWait;
+                if (o.Customer == null && pickupCounter != null) Customer.Return(o, pickupCounter, null);
+                HUD.NewOrder(o);
+                HUD.Toast($"The {o.Type} customer is back - not ready yet! Late = only {Mathf.RoundToInt(B.lateMultiplier * 100)}% pay.", HUD.Warn);
             }
             else
             {
                 Expire(o);
             }
         }
+
+        // paid clothes waiting on the Pickup counter: their customers come for them
+        for (int i = Pickups.Count - 1; i >= 0; i--)
+        {
+            var o = Pickups[i];
+            o.TimeLeft -= dt;
+            if (o.TimeLeft > 0f) continue;
+            Pickups.RemoveAt(i);
+            if (o.Cloth != null && o.Cloth.AwaitingPickup && pickupCounter != null) Customer.Return(o, pickupCounter, o.Cloth);
+        }
+    }
+
+    /// <summary>Take the order of the first customer in line who still holds their cloth (E at the counter).</summary>
+    public bool AcceptNext()
+    {
+        var c = Customer.FirstDropOff();
+        if (c == null || counter == null) return false;
+        int slot = counter.FreeSlotNear(counter.BellPosition.x);
+        if (slot < 0)
+        {
+            HUD.Toast("The counter is full - make room before taking a new order.", HUD.Warn);
+            return false;
+        }
+        var o = c.Order;
+        o.Queued = false;
+        o.TimeLeft = o.TotalTime;
+        o.SpawnTime = Elapsed;
+        o.QueueAtSpawn = Backlog;
+        c.HandOver(slot);
+        AudioManager.Play(AudioManager.Sfx.Order, 0.6f, 1.5f);
+        HUD.NewOrder(o);
+        return true;
+    }
+
+    /// <summary>Nobody took the order in time: the customer leaves with their cloth (no money, not a failed order).</summary>
+    private void LoseCustomer(Order o)
+    {
+        o.Closed = true;
+        ActiveOrders.Remove(o);
+        if (GameManager.Instance != null) GameManager.Instance.CustomersLost++;
+        if (o.Customer != null) o.Customer.Leave(false);
+        else if (o.Cloth != null) Destroy(o.Cloth.gameObject);
+        HUD.Toast("A customer waited too long in line and left.", HUD.Warn);
     }
 
     private void UpdatePhase()
@@ -157,6 +223,7 @@ public class OrderManager : MonoBehaviour
         if (sinceSpawn < B.minSpawnGap) return false;
         if (ActiveOrders.Count >= B.maxActiveOrders) return false;
         if (counter == null) return false;
+        if (Customer.LineCount >= B.maxLine) return false;
         int pendingDropOffs = 0;
         foreach (var o in ActiveOrders) if (o.Cloth != null && o.Customer != null && o.Cloth.transform.parent == o.Customer.transform) pendingDropOffs++;
         if (counter.FreeSlotCount() - pendingDropOffs <= 0) return false;
@@ -216,6 +283,7 @@ public class OrderManager : MonoBehaviour
             QueueAtSpawn = Backlog,
         };
         order.TimeLeft = order.TotalTime;
+        order.QueueLeft = B.queuePatience;
         cloth.Order = order;
         cloth.OnBroken += HandleBroken;
         cloth.OnDefect += HandleDefect;
@@ -227,16 +295,16 @@ public class OrderManager : MonoBehaviour
 
         if (placeAt != null)
         {
+            // already taken (tests, debug): the cloth is at the station, the customer is away
             placeAt.ForcePlace(cloth);
-            if (placeAt == counter) Customer.Spawn(order, counter, false);
+            AudioManager.Play(AudioManager.Sfx.Order, 0.6f, 1.5f);
+            HUD.NewOrder(order);
         }
         else if (counter != null)
         {
-            Customer.Spawn(order, counter, true);
+            order.Queued = true;
+            Customer.Spawn(order, counter);
         }
-
-        AudioManager.Play(AudioManager.Sfx.Order, 0.6f, 1.5f);
-        HUD.NewOrder(order);
         return order;
     }
 
@@ -248,6 +316,16 @@ public class OrderManager : MonoBehaviour
         if (o.Late) { mult *= B.lateMultiplier; detail += " late"; }
         if (o.Vip) { mult *= 2f; detail += " VIP x2"; }
         return Mathf.RoundToInt(cloth.Profit * mult);
+    }
+
+    /// <summary>Can this finished cloth be delivered now? It needs a free spot on the Pickup counter unless its
+    /// customer is right there to take it.</summary>
+    public bool CanDeliver(ClothBase cloth)
+    {
+        var order = cloth != null ? cloth.Order : null;
+        if (order == null || !ActiveOrders.Contains(order)) return true; // handled (and thrown away) by Deliver
+        if (order.Customer != null) return true;
+        return pickupCounter == null || pickupCounter.FreeSlotIndex() >= 0;
     }
 
     public void Deliver(ClothBase cloth, Vector3 at)
@@ -266,10 +344,16 @@ public class OrderManager : MonoBehaviour
             FloatingText.Spawn(at + Vector3.up * 0.5f, $"+${cash}", HUD.Good);
             Fx.Burst(at + Vector3.up * 0.3f, new Color(1f, 0.85f, 0.3f), 14, 3f);
             RecordPace(order);
-            // the packed cloth stays on the counter until its customer comes over and picks it up
-            if (order.Customer != null && counter != null && counter.PlaceForPickup(cloth))
+            // the packed cloth stays on the Pickup counter until its customer picks it up
+            if (pickupCounter != null && pickupCounter.PlaceForPickup(cloth))
             {
-                order.Customer.Served(cloth);
+                if (order.Customer != null) order.Customer.Served(cloth);
+                else
+                {
+                    // "your laundry is ready": they come a bit earlier than the pickup time
+                    order.TimeLeft = Mathf.Min(order.TimeLeft, B.readyNotice);
+                    Pickups.Add(order);
+                }
                 return;
             }
             if (order.Customer != null) order.Customer.Served(null);

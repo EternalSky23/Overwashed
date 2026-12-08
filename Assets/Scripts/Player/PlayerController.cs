@@ -40,6 +40,7 @@ public class PlayerController : MonoBehaviour
         sr.sprite = PixelArt.Get("player");
         sr.sortingOrder = 10;
         anim = CharacterAnimator.TryAttach(sr, CharacterName, 24f);
+        Crowd.Register(gameObject);
 
         rb = gameObject.AddComponent<Rigidbody2D>();
         rb.gravityScale = 0f;
@@ -154,7 +155,7 @@ public class PlayerController : MonoBehaviour
         item.CurrentStation = null;
         item.AttachTo(transform, 12);
         var r = item.gameObject.GetComponent<SpriteRenderer>();
-        hands.Carry(item.transform, item is ClothBase c ? (System.Action<int>)c.SetSorting : o => { if (r != null) r.sortingOrder = o; }, 0.8f);
+        hands.Carry(item.transform, item is ClothBase c ? (System.Action<int>)c.SetSorting : o => { if (r != null) r.sortingOrder = o; }, item is ClothBase ? ClothBase.Size : 0.5f);
         AudioManager.Play(item is UpgradeKit ? AudioManager.Sfx.Kit : AudioManager.Sfx.Pickup, 0.8f, 1.2f, 0.08f);
     }
 
@@ -164,7 +165,7 @@ public class PlayerController : MonoBehaviour
         if (item != null) AudioManager.Play(AudioManager.Sfx.PutDown, 0.8f, 1.2f, 0.08f);
         Held = null;
         hands.Drop();
-        if (item != null) item.transform.localScale = Vector3.one * 0.85f;
+        if (item is ClothBase) item.transform.localScale = Vector3.one * ClothBase.Size;
         return item;
     }
 

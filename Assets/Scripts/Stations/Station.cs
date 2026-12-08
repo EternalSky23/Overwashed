@@ -33,12 +33,19 @@ public abstract class Station : MonoBehaviour
     protected string title = "Station";
 
     protected SpriteRenderer body;
+    /// <summary>PixelArt key of the body sprite (given to Setup).</summary>
+    protected string SpriteKey { get; private set; }
     protected readonly List<Slot> slots = new List<Slot>();
     private bool highlighted;
 
     public string Title => title;
     public BoxCollider2D Collider { get; private set; }
     public Room Room => RoomManager.RoomOf(transform.position);
+
+    /// <summary>Is the station working right now (plays its animation when it has one)?</summary>
+    public virtual bool Animating => false;
+    /// <summary>A fixed frame of the station's sheet to show (StationAnimator), -1 = normal playback.</summary>
+    public virtual int AnimFrame => -1;
 
     /// <summary>Can the kid (random event) reach clothes placed here?</summary>
     public virtual bool KidCanReach => false;
@@ -47,9 +54,11 @@ public abstract class Station : MonoBehaviour
     public virtual void Setup(string displayTitle, string spriteKey, Vector2 size)
     {
         title = displayTitle;
+        SpriteKey = spriteKey;
         body = gameObject.AddComponent<SpriteRenderer>();
         body.sprite = PixelArt.Get(spriteKey);
         body.sortingOrder = 1;
+        StationAnimator.Attach(this, body, spriteKey);
 
         Collider = gameObject.AddComponent<BoxCollider2D>();
         Collider.size = size;
@@ -202,7 +211,7 @@ public abstract class Station : MonoBehaviour
         slot.ResetWork();
         item.CurrentStation = this;
         item.AttachTo(slot.Anchor, 5);
-        if (item is ClothBase c) c.transform.localScale = Vector3.one * 0.85f;
+        if (item is ClothBase c) c.transform.localScale = Vector3.one * ClothBase.Size;
         OnPlaced(slot);
     }
 

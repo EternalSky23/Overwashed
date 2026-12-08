@@ -44,7 +44,7 @@ public class ShopManager : MonoBehaviour
         items.Add(new Item
         {
             Name = "Hire a Runner",
-            Desc = "Empties finished machines onto tables and brings packed clothes to the counter.",
+            Desc = "Empties finished machines onto tables and brings packed clothes to the Pickup counter.",
             Price = () => B.runnerHire,
             Available = () => !HasStaff(Assistant.Role.Runner),
             State = () => HasStaff(Assistant.Role.Runner) ? "HIRED" : $"wage ${B.wagePer30s}/30s",

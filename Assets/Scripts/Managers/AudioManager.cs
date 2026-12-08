@@ -38,6 +38,7 @@ public class AudioManager : MonoBehaviour
         public const string Upgrade = "sfx_upgrade";
         public const string Click = "sfx_click";
         public const string TimeUp = "sfx_timeup";
+        public const string Bell = "sfx_bell"; // generated "ding" when the file is missing
     }
 
     private const string Folder = "Audio/";
@@ -86,7 +87,27 @@ public class AudioManager : MonoBehaviour
     {
         if (cache.TryGetValue(name, out var clip)) return clip;
         clip = Resources.Load<AudioClip>(Folder + name); // null when the file is not there -> silent
+        if (clip == null && name == Sfx.Bell) clip = SynthBell();
         cache[name] = clip;
+        return clip;
+    }
+
+    /// <summary>A counter bell "ding": two inharmonic partials with a fast attack and an exponential decay.</summary>
+    private static AudioClip SynthBell()
+    {
+        const int rate = 44100;
+        int n = (int)(rate * 0.9f);
+        var data = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)rate;
+            float env = Mathf.Min(1f, t * 400f) * Mathf.Exp(-t * 5.5f);
+            float s = Mathf.Sin(2f * Mathf.PI * 1568f * t) * 0.6f + Mathf.Sin(2f * Mathf.PI * 3951f * t) * 0.25f * Mathf.Exp(-t * 9f)
+                      + Mathf.Sin(2f * Mathf.PI * 2349f * t) * 0.2f;
+            data[i] = s * env * 0.5f;
+        }
+        var clip = AudioClip.Create("bell", n, 1, rate, false);
+        clip.SetData(data, 0);
         return clip;
     }
 

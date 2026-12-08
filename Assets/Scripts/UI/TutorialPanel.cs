@@ -37,12 +37,12 @@ public class TutorialPanel : MonoBehaviour
         new Page
         {
             Title = "Front Desk & Workshop",
-            Body = "Customers come into the <b>FRONT DESK</b> and drop their cloth on the <b>Counter</b>.\n" +
-                   "Walk through the <b>door</b> in the back wall into the <b>WORKSHOP</b> where all the machines are.\n\n" +
-                   "A new order pops up in the <b>top-right corner</b>; press <b>Tab</b> to open or close the full order list. " +
-                   "Bring the folded cloth back to the Counter to get paid.",
-            Icons = new[] { "counter_h", "door", "washer" },
-            IconCaptions = new[] { "Counter", "Door", "Workshop" },
+            Body = "Customers queue at the <b>Drop-off</b> counter in the FRONT DESK and ring the <b>bell</b> - <b>DING</b> means someone at a counter needs you. " +
+                   "Press <b>E</b> there to take the order: the cloth stays on the counter and the customer leaves.\n" +
+                   "The machines are in the <b>WORKSHOP</b> behind the <b>door</b>. The order card (top right, <b>Tab</b> = full list) shows when the customer <b>comes back</b>. " +
+                   "Put the packed cloth on the <b>Pickup</b> counter (right) to get paid - customers back too early queue there.",
+            Icons = new[] { "counter_h", "counter_pickup", "door" },
+            IconCaptions = new[] { "Drop-off", "Pickup", "Workshop" },
         },
         new Page
         {
@@ -56,7 +56,7 @@ public class TutorialPanel : MonoBehaviour
                    "costs <b>one star</b> and a <b>defect</b>.\n" +
                    "Fix it at the <b>Repair Bench</b> (hold E), then <b>continue where you were</b>. " +
                    "Fewer stars = less money. Lose all three and the cloth is ruined (Trash).\n" +
-                   "Late customers still wait a little, but pay only half.",
+                   "Not ready when the customer comes back? They wait a little, but pay only half.",
             Icons = new[] { "star", "defect", "repair", "trash" },
             IconCaptions = new[] { "Stars", "Defect", "Repair Bench", "Trash" },
         },

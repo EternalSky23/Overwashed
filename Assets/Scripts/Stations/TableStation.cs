@@ -11,6 +11,6 @@ public class TableStation : Station
 
     public void Init()
     {
-        AddSlot(new Vector2(0f, 0.12f), new Vector2(0f, 0.85f));
+        AddSlot(new Vector2(0f, 0.22f), new Vector2(0f, 0.95f)); // middle of the table top
     }
 }

@@ -308,14 +308,14 @@ public class HUD : MonoBehaviour
         {
             foreach (var o in om.ActiveOrders)
             {
-                if (o.Cloth != null && o.Customer != null && o.Cloth.transform.parent == o.Customer.transform) waitingDrop++;
-                if (o.Late) late++;
+                if (o.Queued) waitingDrop++;
+                else if (o.Late) late++;
             }
         }
         foreach (var c in game.Counter.ClothesHere()) if (!c.AwaitingPickup) ready++;
-        if (ready > 0) parts.Add($"{ready} cloth{(ready > 1 ? "es" : "")} on the counter");
-        if (waitingDrop > 0) parts.Add($"{waitingDrop} customer{(waitingDrop > 1 ? "s" : "")} waiting to drop off");
-        if (late > 0) parts.Add($"<color=#FF7A70>{late} angry customer{(late > 1 ? "s" : "")}</color>");
+        if (waitingDrop > 0) parts.Add($"<color=#FFE070>{waitingDrop} in line to drop off</color>");
+        if (late > 0) parts.Add($"<color=#FF7A70>{late} at Pickup, waiting for their clothes</color>");
+        if (ready > 0) parts.Add($"{ready} cloth{(ready > 1 ? "es" : "")} on the Drop-off counter");
         if (Kid.FindNear(RoomManager.FrontBounds.center, 30f) != null) parts.Add("<color=#FF7A70>KID at the front desk!</color>");
         if (parts.Count == 0) return "";
         return "FRONT DESK: " + string.Join("  ·  ", parts);
@@ -327,7 +327,7 @@ public class HUD : MonoBehaviour
         float now = Time.unscaledTime;
 
         int count = 0;
-        foreach (var o in orders) if (o.Cloth != null) count++;
+        foreach (var o in orders) if (o.Cloth != null && !o.Queued) count++;
         ordersHeader.text = listOpen
             ? $"ORDERS ({count})   <size=19>[Tab] hide list</size>"
             : $"ORDERS ({count})   <size=19>[Tab] show list</size>";
@@ -336,7 +336,7 @@ public class HUD : MonoBehaviour
         var visible = new List<Order>();
         foreach (var o in orders)
         {
-            if (o.Cloth == null) continue;
+            if (o.Cloth == null || o.Queued) continue; // no ticket until the order is taken at the counter
             bool popup = popupUntil.TryGetValue(o.Id, out float until) && until > now;
             if (listOpen || popup) visible.Add(o);
         }
@@ -399,9 +399,10 @@ public class HUD : MonoBehaviour
         int pay = OrderManager.Payout(o, cloth, out _);
         tk.Title.text = $"{vip}<b>{cloth.DisplayName}</b>  <size=20>${pay}</size>{stars}";
         tk.Steps.text = StepsText(cloth);
-        tk.Where.text = "@ " + WhereIs(o) + (o.Late ? "   <color=#D04030><b>LATE!</b></color>" : "");
+        tk.Where.text = "@ " + WhereIs(o) + (o.Late ? "   <color=#D04030><b>CUSTOMER WAITING!</b></color>" : $"   <color=#6A7080>back in {Mathf.CeilToInt(o.TimeLeft)}s</color>");
 
-        float t = o.Late ? Mathf.Clamp01(o.TimeLeft / (o.TotalTime * GameData.Balance.lateGraceFraction)) : Mathf.Clamp01(o.TimeLeft / o.TotalTime);
+        // the bar: time until the customer comes back; once they are back, how long they still wait
+        float t = o.Late ? Mathf.Clamp01(o.TimeLeft / GameData.Balance.pickupWait) : Mathf.Clamp01(o.TimeLeft / o.TotalTime);
         tk.TimeFill.anchorMax = new Vector2(t, 1f);
         tk.TimeFillImg.color = o.Late ? Bad : t > 0.5f ? Good : t > 0.25f ? Warn : Bad;
         bool urgent = (o.Late || t < 0.25f) && Mathf.Repeat(Time.time, 0.6f) < 0.3f;
@@ -423,7 +424,7 @@ public class HUD : MonoBehaviour
             else if (i == cloth.StepIndex && !cloth.IsStained) sb.Append($"<color=#C04020><b>{name}</b></color>");
             else sb.Append($"<color=#8A8A95>{name}</color>");
         }
-        if (cloth.IsFinished) return "<color=#3A9A4A><b>READY - bring it to the counter!</b></color>";
+        if (cloth.IsFinished) return "<color=#3A9A4A><b>READY - bring it to the Pickup counter!</b></color>";
         return sb.ToString();
     }
 
@@ -432,7 +433,7 @@ public class HUD : MonoBehaviour
     {
         var c = o.Cloth;
         if (c == null) return "-";
-        if (o.Customer != null && c.transform.parent == o.Customer.transform) return "customer walking in";
+        if (o.Customer != null && c.transform.parent == o.Customer.transform) return "customer in line";
         if (PlayerController.Instance != null && PlayerController.Instance.Held == (IHoldable)c) return "<color=#2E8A3E><b>in your hands</b></color>";
         if (c.CurrentStation != null) return $"{c.CurrentStation.Title} ({(c.CurrentStation.Room == Room.Front ? "front" : "workshop")})";
         if (c.GetComponentInParent<Assistant>() != null) return "carried by the runner";
@@ -512,7 +513,7 @@ public class HUD : MonoBehaviour
         resultText.text =
             $"Clothes delivered:  <color=#7CF080>{gm.ClothesDelivered}</color>   (late: {gm.LateDeliveries})\n" +
             $"Repairs made:  <color=#C8A0FF>{gm.Repairs}</color>     Clothes ruined:  <color=#FF7A70>{gm.ClothesRuined}</color>\n" +
-            $"Customers who left:  <color=#FFCC60>{gm.OrdersExpired}</color>\n" +
+            $"Customers who left angry:  <color=#FFCC60>{gm.OrdersExpired}</color>     gave up in line:  <color=#FFCC60>{gm.CustomersLost}</color>\n" +
             $"Money spent in the shop / on staff:  ${gm.MoneySpent}\n" +
             $"<size=28><color=#AFC0D8>{pace}</color></size>\n" +
             $"Cash:  <color=#FFE066>${gm.Cash}</color>\n" +

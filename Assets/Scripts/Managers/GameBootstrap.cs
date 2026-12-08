@@ -32,7 +32,10 @@ public class GameBootstrap : MonoBehaviour
     public static readonly Vector2 CoffeeSpot = new Vector2(-48.6f, -1.9f);
 
     // References (handy for debugging / AutoShot / NPCs)
+    /// <summary>Drop-off counter (left): customers queue, E takes orders, received clothes wait here.</summary>
     public CounterStation Counter { get; private set; }
+    /// <summary>Pickup counter (right): finished clothes are delivered here, returning customers queue here.</summary>
+    public CounterStation PickupCounter { get; private set; }
     public List<Station> Stations { get; } = new List<Station>();
     public List<TableStation> Tables { get; } = new List<TableStation>();
     public MachineStation WasherA { get; private set; }
@@ -82,7 +85,7 @@ public class GameBootstrap : MonoBehaviour
         Rooms.Init(fit);
 
         var orders = new GameObject("OrderManager").AddComponent<OrderManager>();
-        orders.Init(Counter);
+        orders.Init(Counter, PickupCounter);
 
         var events = new GameObject("RandomEventManager").AddComponent<RandomEventManager>();
         events.Init(RoomManager.Entrance, new[]
@@ -290,22 +293,33 @@ public class GameBootstrap : MonoBehaviour
 
     private void BuildFrontStations()
     {
-        Counter = NewStation<CounterStation>("Counter", new Vector2(-40f, -0.5f));
-        Counter.Setup("Counter", "counter_h", new Vector2(7f, 1.3f));
-        Counter.InitRow(5, 1.3f);
+        // two counters side by side: Drop-off (left, its line runs right from its bell) and Pickup (right)
+        const float dropW = 7f, pickW = 5f;
+        Counter = NewStation<CounterStation>("Counter", new Vector2(-43.6f, -0.5f));
+        Counter.Setup("Drop-off", "counter_h", new Vector2(dropW, 1.75f));
+        Counter.InitRow(5, 1.25f, dropW);
 
-        // rails from each wall to the counter (same length on both sides): customers stay in front, staff behind
+        PickupCounter = NewStation<CounterStation>("PickupCounter", new Vector2(-34.6f, -0.5f));
+        PickupCounter.Setup("Pickup", "counter_pickup", new Vector2(pickW, 1.75f));
+        PickupCounter.InitRow(3, 1.3f, pickW, true);
+
+        // rails fill the gaps (wall - drop-off - pickup - wall): customers stay in front, staff behind
         var r = RoomManager.FrontBounds;
-        float counterHalf = 3.5f, cx = Counter.transform.position.x;
-        float leftStart = r.xMin + 0.05f, leftEnd = cx - counterHalf;
-        float rightStart = cx + counterHalf, rightEnd = r.xMax - 0.05f;
-        RailRow(leftStart, leftEnd);
-        RailRow(rightStart, rightEnd);
-        MakeWall(new Vector2((leftStart + leftEnd) / 2f, -0.6f), new Vector2(leftEnd - leftStart, 0.35f));
-        MakeWall(new Vector2((rightStart + rightEnd) / 2f, -0.6f), new Vector2(rightEnd - rightStart, 0.35f));
+        float dropL = Counter.transform.position.x - dropW / 2f, dropR = Counter.transform.position.x + dropW / 2f;
+        float pickL = PickupCounter.transform.position.x - pickW / 2f, pickR = PickupCounter.transform.position.x + pickW / 2f;
+        RailSegment(r.xMin + 0.05f, dropL);
+        RailSegment(dropR, pickL);
+        RailSegment(pickR, r.xMax - 0.05f);
 
         // a shelf behind the counter to park finished clothes
         FrontTable = NewTable(new Vector2(-44.6f, 2.3f));
+    }
+
+    private void RailSegment(float x0, float x1)
+    {
+        if (x1 - x0 < 0.05f) return;
+        RailRow(x0, x1);
+        MakeWall(new Vector2((x0 + x1) / 2f, -0.6f), new Vector2(x1 - x0, 0.35f));
     }
 
     /// <summary>Rail pieces exactly filling [x0, x1] (stretched a little so both sides look the same).</summary>

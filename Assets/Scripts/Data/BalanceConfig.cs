@@ -46,13 +46,23 @@ public class BalanceConfig : ScriptableObject
 
     [Header("Orders")]
     public int maxActiveOrders = 4;
-    [Tooltip("Customer patience = lead time x this factor + queue buffer.")]
+    [Tooltip("Pickup time (customer comes back) = lead time x this factor + queue buffer.")]
     public float patienceFactor = 1.7f;
     public float patienceBuffer = 20f;
-    [Tooltip("After patience runs out the customer stays this fraction longer, paying only lateMultiplier.")]
+    [Tooltip("Unused since customers come back for their clothes (see pickupWait).")]
     public float lateGraceFraction = 0.5f;
     [Range(0f, 1f)] public float lateMultiplier = 0.5f;
     public float minSpawnGap = 6f;
+    [Tooltip("Seconds a customer waits in line for the player to take the order before leaving.")]
+    public float queuePatience = 25f;
+    [Tooltip("Seconds a returning customer waits at the counter when the cloth is not ready (late).")]
+    public float pickupWait = 18f;
+    [Tooltip("A cloth delivered early: its customer comes back within this many seconds.")]
+    public float readyNotice = 8f;
+    [Tooltip("The first customer in line rings the counter bell again every N seconds.")]
+    public float bellRepeat = 8f;
+    [Tooltip("At most this many customers queue at the counter (the director waits).")]
+    public int maxLine = 6;
     [Tooltip("How many seconds of player work the director looks ahead (capacity window).")]
     public float capacityWindow = 60f;
 

@@ -6,6 +6,8 @@ using UnityEngine;
 /// Expected under Assets/ThirdParty/Resources/Art/ (git-ignored):
 ///   Art/Townsfolk/sheets/*.png   - "Pixel Townsfolk" by Anemon Creative (32x32 frames, 6 cols x 4 rows)
 ///   Art/Icons/PNG/32x32/...      - "Pixel Bathroom & Laundry Icons" by reodesuxz
+///   Art/Overwashed/*.png         - team-made sheets (Overwashed-sprites): 4 frames of 128x128 in a 512x128 sheet
+///                                  (TRIAL: kept out of git until the source is confirmed)
 /// When a file is missing the generated placeholder art (PixelArt) is used instead.
 /// Turn it all off with GameBootstrap > Use Third Party Art.
 /// </summary>
@@ -24,6 +26,447 @@ public static class ThirdPartyArt
         { "trash", ("Icons/PNG/32x32/bath/trash_bin", 1.15f) },
     };
 
+    // PixelArt key -> team sheet: file, width in world units, opaque width (px) and opaque centre (px, from the
+    // top-left) of frame 0, ping-pong playback
+    private static readonly Dictionary<string, (string file, float width, float opaque, float cx, float cy, bool pingPong)> AnimMap =
+        new Dictionary<string, (string, float, float, float, float, bool)>
+    {
+        { "washer", ("washer", 1.4f, 95f, 63.5f, 63.5f, false) },
+        { "dryer", ("dryer", 1.3f, 88f, 63.5f, 63.5f, false) },
+        { "handwash", ("washbasin", 1.6f, 116f, 63.5f, 79f, false) },
+        { "iron", ("ironing_board", 2.0f, 116f, 63.5f, 80f, true) },
+        { "rack", ("drying_rack", 2.1f, 116f, 63.5f, 83f, false) },
+        { "stain_sauce", ("stain_sauce", 0.75f, 116f, 63.5f, 63.5f, false) },
+        { "stain_grease", ("stain_grease", 0.75f, 116f, 63.5f, 63.5f, false) },
+        { "stain_mud", ("stain_mud", 0.75f, 116f, 63.5f, 63.5f, false) },
+        { "stain_grass", ("stain_grass", 0.75f, 116f, 63.5f, 63.5f, false) },
+    };
+    private static readonly Dictionary<string, Sprite[]> animCache = new Dictionary<string, Sprite[]>();
+
+    // the porthole of the washer / dryer sheets (frame px from the top-left: centre and radii, measured on the
+    // sheets). The laundry painted in it is cleared, so the machine is empty until a real cloth goes in.
+    private static readonly Dictionary<string, (float cx, float cy, float rx, float ry)> Drums =
+        new Dictionary<string, (float, float, float, float)>
+    {
+        { "washer", (60.5f, 76f, 25.5f, 27f) },
+        { "dryer", (61f, 68.5f, 23f, 24.5f) },
+    };
+    private static readonly Dictionary<string, (Vector2 center, float radius, Sprite glass)> drumCache =
+        new Dictionary<string, (Vector2, float, Sprite)>();
+
+    /// <summary>Drum of a machine sheet: centre (local units from the sprite pivot), radius and a glass
+    /// highlight sprite (same pivot) to draw over the cloth inside. False when the sheet is not used.</summary>
+    public static bool TryGetDrum(string key, out Vector2 center, out float radius, out Sprite glass)
+    {
+        center = Vector2.zero; radius = 0f; glass = null;
+        if (TryGetAnim(key) == null || !drumCache.TryGetValue(key, out var d)) return false;
+        center = d.center; radius = d.radius; glass = d.glass;
+        return true;
+    }
+
+    // ---- one bundle of laundry tumbling in the drum, cut out of the washer sheet ----
+    // The sheet paints crumpled clothes as soft blobs; the red one appears in all four frames with a different
+    // shape each time. Those four shapes (with their shading) become the frames of a single tumbling bundle,
+    // recoloured to the cloth that is actually inside.
+    private static List<(int w, int h, float[] shade)> blobShapes;
+    private static readonly Dictionary<string, Sprite[]> blobCache = new Dictionary<string, Sprite[]>();
+
+    private static List<(int w, int h, float[] shade)> BlobShapes()
+    {
+        if (blobShapes != null) return blobShapes;
+        blobShapes = new List<(int, int, float[])>();
+        var tex = LoadTexture("Overwashed/washer");
+        if (tex == null || tex.width < 512) return blobShapes;
+        var src = CharacterAnimator.Readable(tex);
+        var dr = Drums["washer"];
+        for (int f = 0; f < 4; f++)
+        {
+            var px = src.GetPixels(f * 128, src.height - 128, 128, 128);
+            Color At(int x, int fy) => px[(127 - fy) * 128 + x];
+            bool Red(int x, int fy)
+            {
+                if (x < 0 || x >= 128 || fy < 0 || fy >= 128) return false;
+                float dx = (x + 0.5f - dr.cx) / dr.rx, dy = (fy + 0.5f - dr.cy) / dr.ry;
+                if (dx * dx + dy * dy > 1.1f) return false;
+                var c = At(x, fy);
+                return c.a > 0.5f && c.r > 0.45f && c.r > c.g + 0.22f && c.r > c.b + 0.22f;
+            }
+            // largest red patch = the red bundle of this frame
+            var seen = new bool[128 * 128];
+            List<Vector2Int> best = null;
+            for (int fy = 0; fy < 128; fy++)
+                for (int x = 0; x < 128; x++)
+                {
+                    if (seen[fy * 128 + x] || !Red(x, fy)) continue;
+                    var pts = new List<Vector2Int>();
+                    var stack = new Stack<Vector2Int>();
+                    stack.Push(new Vector2Int(x, fy));
+                    seen[fy * 128 + x] = true;
+                    while (stack.Count > 0)
+                    {
+                        var q = stack.Pop();
+                        pts.Add(q);
+                        foreach (var d in new[] { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down })
+                        {
+                            var nq = q + d;
+                            if (nq.x < 0 || nq.x >= 128 || nq.y < 0 || nq.y >= 128 || seen[nq.y * 128 + nq.x] || !Red(nq.x, nq.y)) continue;
+                            seen[nq.y * 128 + nq.x] = true;
+                            stack.Push(nq);
+                        }
+                    }
+                    if (best == null || pts.Count > best.Count) best = pts;
+                }
+            if (best == null || best.Count < 40) continue;
+            int x0 = 128, x1 = 0, y0 = 128, y1 = 0;
+            var lums = new List<float>();
+            foreach (var q in best)
+            {
+                x0 = Mathf.Min(x0, q.x); x1 = Mathf.Max(x1, q.x); y0 = Mathf.Min(y0, q.y); y1 = Mathf.Max(y1, q.y);
+                lums.Add(At(q.x, q.y).r);
+            }
+            lums.Sort();
+            float mid = Mathf.Max(0.05f, lums[lums.Count / 2]);
+            int w = x1 - x0 + 1, h = y1 - y0 + 1;
+            var shade = new float[w * h]; // 0 = empty, else brightness relative to the bundle's middle tone
+            foreach (var q in best) shade[(y1 - q.y) * w + (q.x - x0)] = Mathf.Clamp(At(q.x, q.y).r / mid, 0.55f, 1.2f);
+            blobShapes.Add((w, h, shade));
+        }
+        return blobShapes;
+    }
+
+    /// <summary>Frames of one bundle of laundry in the given colour (null without the team sheets).</summary>
+    public static Sprite[] LaundryBlob(Color tint, float ppu)
+    {
+        if (!Enabled) return null;
+        var shapes = BlobShapes();
+        if (shapes.Count == 0) return null;
+        string key = ColorUtility.ToHtmlStringRGB(tint) + "@" + ppu.ToString("0.0");
+        if (blobCache.TryGetValue(key, out var cached)) return cached;
+        var frames = new Sprite[shapes.Count];
+        for (int i = 0; i < shapes.Count; i++)
+        {
+            var (w, h, shade) = shapes[i];
+            var c = new Color[w * h];
+            for (int j = 0; j < c.Length; j++)
+            {
+                if (shade[j] <= 0f) continue;
+                float k = shade[j];
+                var col = k <= 1f ? Color.Lerp(tint * 0.55f, tint, (k - 0.55f) / 0.45f) : Color.Lerp(tint, Color.white, (k - 1f) * 1.5f);
+                col.a = 1f;
+                c[j] = col;
+            }
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            t.SetPixels(c); // shade rows are stored top first, textures bottom first
+            var flipped = new Color[w * h];
+            for (int y = 0; y < h; y++) System.Array.Copy(c, y * w, flipped, (h - 1 - y) * w, w);
+            t.SetPixels(flipped);
+            t.Apply();
+            frames[i] = Sprite.Create(t, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), ppu, 0, SpriteMeshType.FullRect);
+        }
+        blobCache[key] = frames;
+        return frames;
+    }
+
+    /// <summary>Main colour of a sprite: its most common opaque colour that is not an outline.</summary>
+    public static Color MainColor(Sprite sprite)
+    {
+        if (sprite == null) return Color.white;
+        var tex = CharacterAnimator.Readable(sprite.texture);
+        var r = sprite.textureRect;
+        var px = tex.GetPixels((int)r.x, (int)r.y, (int)r.width, (int)r.height);
+        var count = new Dictionary<Color32, int>();
+        foreach (var p in px)
+        {
+            if (p.a < 0.5f || p.r + p.g + p.b < 0.45f) continue;
+            Color32 k = p;
+            count.TryGetValue(k, out int n);
+            count[k] = n + 1;
+        }
+        Color best = Color.white; int bestN = -1;
+        foreach (var kv in count) if (kv.Value > bestN) { bestN = kv.Value; best = kv.Key; }
+        // a very dark cloth would vanish in the dark drum: lift it a little
+        float lum = best.r * 0.3f + best.g * 0.59f + best.b * 0.11f;
+        if (lum < 0.3f) best = Color.Lerp(best, Color.white, 0.3f - lum);
+        best.a = 1f;
+        return best;
+    }
+
+    // ---- drying rack: clothes hang from the top bar, held by the clothespins ----
+    // frame px (from the top-left), measured on the sheet: the two pins, the bar rows
+    private static readonly RectInt[] RackPinRects = { new RectInt(43, 28, 16, 28), new RectInt(78, 28, 16, 28) };
+    private const int RackBarTop = 39, RackBarBottom = 49, RackBarSample = 68;
+    private static Sprite[] rackPins;
+    /// <summary>Hanging spots: x of each pin (frame px) and the y where a cloth's top edge goes.</summary>
+    private static readonly float[] RackHangX = { 44f, 84f };
+    private const float RackHangTop = 41f;
+    private static Vector2 rackOrigin;
+    private static float rackPpu;
+
+    /// <summary>Clothespin sprites (pivot at their centre), or null without the team rack.</summary>
+    public static Sprite[] RackPins() => TryGetAnim("rack") != null ? rackPins : null;
+
+    /// <summary>Where cloth i hangs (local units from the rack pivot): x of the pin and y of the cloth's top edge.</summary>
+    public static Vector2 RackHang(int i) =>
+        new Vector2((RackHangX[i] - rackOrigin.x) / rackPpu, -(RackHangTop - rackOrigin.y) / rackPpu);
+
+    /// <summary>Centre of pin i (local units) when it holds cloth i.</summary>
+    public static Vector2 RackPinPos(int i)
+    {
+        var r = RackPinRects[i];
+        return new Vector2((RackHangX[i] - rackOrigin.x) / rackPpu, -(r.y + r.height * 0.5f - rackOrigin.y) / rackPpu);
+    }
+
+    private static Sprite RackWithoutPins(Texture2D tex, Vector2 pivot, float ppu, (float cx, float cy) origin)
+    {
+        var src = CharacterAnimator.Readable(tex);
+        var px = src.GetPixels(0, src.height - 128, 128, 128);
+        Color Get(int x, int fy) => px[(127 - fy) * 128 + x];
+        void Put(Color[] a, int w, int x, int fy, Color c) => a[(127 - fy) * w + x] = c;
+        rackOrigin = new Vector2(origin.cx, origin.cy);
+        rackPpu = ppu;
+        rackPins = new Sprite[RackPinRects.Length];
+        for (int i = 0; i < RackPinRects.Length; i++)
+        {
+            var r = RackPinRects[i];
+            // cut the pin out (only its own pixels: yellow, its outline and highlight), then patch the bar behind it
+            var pin = new Color[r.width * r.height];
+            for (int fy = r.y; fy < r.y + r.height; fy++)
+                for (int x = r.x; x < r.x + r.width; x++)
+                {
+                    var c = Get(x, fy);
+                    bool onBar = fy >= RackBarTop && fy <= RackBarBottom;
+                    if (c.a > 0.1f && !(onBar && IsBarPixel(c, Get(RackBarSample, fy))))
+                        pin[(r.y + r.height - 1 - fy) * r.width + (x - r.x)] = c;
+                    Put(px, 128, x, fy, onBar ? Get(RackBarSample, fy) : Color.clear);
+                }
+            var pt = new Texture2D(r.width, r.height, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            pt.SetPixels(pin);
+            pt.Apply();
+            rackPins[i] = Sprite.Create(pt, new Rect(0, 0, r.width, r.height), new Vector2(0.5f, 0.5f), ppu, 0, SpriteMeshType.FullRect);
+        }
+        var t = new Texture2D(128, 128, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        t.SetPixels(px);
+        t.Apply();
+        return Sprite.Create(t, new Rect(0, 0, 128, 128), pivot, ppu, 0, SpriteMeshType.FullRect);
+    }
+
+    private static bool IsBarPixel(Color c, Color bar) =>
+        Mathf.Abs(c.r - bar.r) + Mathf.Abs(c.g - bar.g) + Mathf.Abs(c.b - bar.b) < 0.12f;
+
+    // ---- hand wash basin: the water surface drawn over the cloth, so the cloth looks submerged ----
+    // the water of the basin sheet (frame px from the top-left): centre and radii, measured on the sheet
+    private const float BasinCx = 63f, BasinCy = 69.5f, BasinRx = 47f, BasinRy = 20f;
+    private static Sprite[] basinWater;
+
+    /// <summary>Water surface of each basin frame (semi-transparent water, ripples and glints opaque), same
+    /// pivot as the frames. Null without the team sheet.</summary>
+    public static Sprite[] BasinWater()
+    {
+        if (basinWater != null) return basinWater;
+        var frames = TryGetAnim("handwash");
+        if (frames == null) return null;
+        var src = CharacterAnimator.Readable(frames[0].texture);
+        var e = AnimMap["handwash"];
+        basinWater = new Sprite[4];
+        for (int f = 0; f < 4; f++)
+        {
+            var px = src.GetPixels(f * 128, src.height - 128, 128, 128);
+            var o = new Color[128 * 128];
+            for (int fy = 0; fy < 128; fy++)
+                for (int x = 0; x < 128; x++)
+                {
+                    float dx = (x + 0.5f - BasinCx) / BasinRx, dy = (fy + 0.5f - BasinCy) / BasinRy;
+                    if (dx * dx + dy * dy > 1f) continue;
+                    var c = px[(127 - fy) * 128 + x];
+                    if (c.a < 0.5f || c.r + c.g + c.b < 0.8f) continue; // the dark rim stays behind
+                    bool deepBlue = c.b > 0.6f && c.r < 0.32f && c.g < 0.67f;
+                    c.a = deepBlue ? 0.5f : 0.95f; // ripples and glints sit on top of the cloth
+                    o[(127 - fy) * 128 + x] = c;
+                }
+            var t = new Texture2D(128, 128, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            t.SetPixels(o);
+            t.Apply();
+            basinWater[f] = Sprite.Create(t, new Rect(0, 0, 128, 128), frames[0].pivot / 128f, e.opaque / e.width, 0, SpriteMeshType.FullRect);
+        }
+        return basinWater;
+    }
+
+    /// <summary>Water centre (local units from the basin pivot) and radii.</summary>
+    public static (Vector2 center, Vector2 radii) BasinWaterArea()
+    {
+        var e = AnimMap["handwash"];
+        float ppu = e.opaque / e.width;
+        return (new Vector2((BasinCx - e.cx) / ppu, -(BasinCy - e.cy) / ppu), new Vector2(BasinRx / ppu, BasinRy / ppu));
+    }
+
+    // ---- ironing board: the cloth lies on the board, the iron is a separate sprite ----
+    // frame px (from the top-left), measured on the sheet. Frame 0 has the iron at the left end, frame 3 at the
+    // right end, so the left half of frame 3 + the right half of frame 0 is the bare board.
+    private static readonly (int y0, int y1, int x0, int x1)[] IronRows =
+        { (31, 42, 16, 49), (43, 45, 13, 49), (46, 53, 10, 48), (54, 62, 7, 52) };
+    private const float BoardTopCx = 73f, BoardTopCy = 60f; // right of the resting iron
+    private static Sprite ironSprite;
+    private static Vector2 ironRest, boardTop;
+
+    /// <summary>The iron (pivot at its centre), its resting spot and the middle of the board top (local units
+    /// from the board pivot). False without the team sheet.</summary>
+    public static bool TryGetIron(out Sprite iron, out Vector2 rest, out Vector2 top)
+    {
+        iron = null; rest = top = Vector2.zero;
+        if (TryGetAnim("iron") == null || ironSprite == null) return false;
+        iron = ironSprite; rest = ironRest; top = boardTop;
+        return true;
+    }
+
+    private static Sprite BoardWithoutIron(Texture2D tex, Vector2 pivot, float ppu, (float cx, float cy) origin)
+    {
+        var src = CharacterAnimator.Readable(tex);
+        var f0 = src.GetPixels(0, src.height - 128, 128, 128);
+        var f3 = src.GetPixels(3 * 128, src.height - 128, 128, 128);
+        int I(int x, int fy) => (127 - fy) * 128 + x;
+
+        // the iron of frame 0
+        int ix0 = 128, ix1 = 0, iy0 = 128, iy1 = 0;
+        foreach (var r in IronRows) { ix0 = Mathf.Min(ix0, r.x0); ix1 = Mathf.Max(ix1, r.x1); iy0 = Mathf.Min(iy0, r.y0); iy1 = Mathf.Max(iy1, r.y1); }
+        int w = ix1 - ix0 + 1, h = iy1 - iy0 + 1;
+        var iron = new Color[w * h];
+        foreach (var r in IronRows)
+            for (int fy = r.y0; fy <= r.y1; fy++)
+                for (int x = r.x0; x <= r.x1; x++)
+                {
+                    var c = f0[I(x, fy)];
+                    if (c.a > 0.5f) iron[(iy1 - fy) * w + (x - ix0)] = c;
+                }
+        var it = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        it.SetPixels(iron);
+        it.Apply();
+        ironSprite = Sprite.Create(it, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), ppu, 0, SpriteMeshType.FullRect);
+        ironRest = new Vector2((ix0 + w * 0.5f - origin.cx) / ppu, -(iy0 + h * 0.5f - origin.cy) / ppu);
+        boardTop = new Vector2((BoardTopCx - origin.cx) / ppu, -(BoardTopCy - origin.cy) / ppu);
+
+        // bare board
+        var board = new Color[128 * 128];
+        for (int fy = 0; fy < 128; fy++)
+            for (int x = 0; x < 128; x++)
+                board[I(x, fy)] = x < 64 ? f3[I(x, fy)] : f0[I(x, fy)];
+        var bt = new Texture2D(128, 128, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        bt.SetPixels(board);
+        bt.Apply();
+        return Sprite.Create(bt, new Rect(0, 0, 128, 128), pivot, ppu, 0, SpriteMeshType.FullRect);
+    }
+
+    /// <summary>Pixels per unit of a team sheet (to draw extra parts at the same pixel size).</summary>
+    public static float SheetPpu(string key) => AnimMap.TryGetValue(key, out var e) ? e.opaque / e.width : 64f;
+
+    /// <summary>Frame 0 with an empty drum (dark inside), plus the glass highlight as its own sprite.</summary>
+    private static Sprite EmptyDrum(string key, Texture2D tex, Vector2 pivot, float ppu, (float cx, float cy) origin)
+    {
+        var src = CharacterAnimator.Readable(tex);
+        var dr = Drums[key];
+        int y0 = src.height - 128;
+        var px = src.GetPixels(0, y0, 128, 128); // row 0 = bottom of the frame
+        float Dist(int x, int fy) // fy counted from the top
+        {
+            float dx = (x + 0.5f - dr.cx) / dr.rx, dy = (fy + 0.5f - dr.cy) / dr.ry;
+            return Mathf.Sqrt(dx * dx + dy * dy);
+        }
+        // colour of the drum inside = average of its dark pixels
+        Color sum = Color.clear; int n = 0;
+        for (int fy = 0; fy < 128; fy++)
+            for (int x = 0; x < 128; x++)
+            {
+                if (Dist(x, fy) > 1f) continue;
+                var c = px[(127 - fy) * 128 + x];
+                if (c.r + c.g + c.b < 0.8f) { sum += c; n++; }
+            }
+        Color inside = n > 0 ? sum / n : new Color(0.12f, 0.16f, 0.25f);
+        inside.a = 1f;
+        Color deep = Color.Lerp(inside, Color.black, 0.25f);
+
+        var glassPx = new Color[128 * 128];
+        var white = new Color(1f, 1f, 1f, 0.55f);
+        for (int fy = 0; fy < 128; fy++)
+            for (int x = 0; x < 128; x++)
+            {
+                float d = Dist(x, fy);
+                if (d > 1f)
+                {
+                    // laundry painted over the rim: clear saturated, non-teal pixels just outside the drum
+                    if (d > 1.15f) continue;
+                    var o = px[(127 - fy) * 128 + x];
+                    bool teal = o.g > o.r + 0.12f && o.b > o.r + 0.12f;
+                    float sat = Mathf.Max(o.r, Mathf.Max(o.g, o.b)) - Mathf.Min(o.r, Mathf.Min(o.g, o.b));
+                    if (!teal && sat > 0.25f && o.a > 0.5f) px[(127 - fy) * 128 + x] = deep;
+                    continue;
+                }
+                // darker towards the bottom rim (the drum is deep)
+                float down = (fy + 0.5f - dr.cy) / dr.ry;
+                px[(127 - fy) * 128 + x] = d > 0.8f && down > 0.2f ? deep : inside;
+                // glass: a short curved glint at the top left
+                float ang = Mathf.Atan2(-(fy + 0.5f - dr.cy) / dr.ry, (x + 0.5f - dr.cx) / dr.rx) * Mathf.Rad2Deg;
+                if (d > 0.62f && d < 0.74f && ang > 105f && ang < 160f) glassPx[(127 - fy) * 128 + x] = white;
+            }
+        // a small dot under the glint
+        float gx = dr.cx - dr.rx * 0.3f, gy = dr.cy - dr.ry * 0.38f;
+        for (int fy = 0; fy < 128; fy++)
+            for (int x = 0; x < 128; x++)
+                if (Mathf.Abs(x + 0.5f - gx) < 1.6f && Mathf.Abs(fy + 0.5f - gy) < 1.6f) glassPx[(127 - fy) * 128 + x] = white;
+
+        Texture2D Tex(Color[] c)
+        {
+            var t = new Texture2D(128, 128, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            t.SetPixels(c);
+            t.Apply();
+            return t;
+        }
+        var empty = Sprite.Create(Tex(px), new Rect(0, 0, 128, 128), pivot, ppu, 0, SpriteMeshType.FullRect);
+        var glass = Sprite.Create(Tex(glassPx), new Rect(0, 0, 128, 128), pivot, ppu, 0, SpriteMeshType.FullRect);
+        var center = new Vector2((dr.cx - origin.cx) / ppu, -(dr.cy - origin.cy) / ppu);
+        drumCache[key] = (center, Mathf.Min(dr.rx, dr.ry) / ppu, glass);
+        return empty;
+    }
+
+    /// <summary>The four stain kinds of the team sheets (each fades out over 4 frames).</summary>
+    public static readonly string[] StainKeys = { "stain_sauce", "stain_grease", "stain_mud", "stain_grass" };
+
+    /// <summary>Animation frames for a PixelArt key from the team sheets, or null. Ping-pong sheets are expanded (0 1 2 3 2 1).</summary>
+    public static Sprite[] TryGetAnim(string key)
+    {
+        if (!Enabled || !AnimMap.TryGetValue(key, out var e)) return null;
+        if (animCache.TryGetValue(key, out var cached)) return cached;
+        Sprite[] frames = null;
+        var tex = LoadTexture("Overwashed/" + e.file);
+        if (tex != null && tex.width >= 512 && tex.height >= 128)
+        {
+            float ppu = e.opaque / e.width;
+            var pivot = new Vector2(e.cx / 128f, 1f - e.cy / 128f);
+            if (key == "iron")
+            {
+                // the board stands still; the iron becomes its own sprite that glides over the cloth
+                frames = new[] { BoardWithoutIron(tex, pivot, ppu, (e.cx, e.cy)) };
+            }
+            else if (key == "rack")
+            {
+                // the rack stands still; its two clothespins become separate sprites drawn over the clothes
+                frames = new[] { RackWithoutPins(tex, pivot, ppu, (e.cx, e.cy)) };
+            }
+            else if (Drums.ContainsKey(key))
+            {
+                // washer / dryer: one frame with an empty drum; MachineStation spins the real cloth in it
+                frames = new[] { EmptyDrum(key, tex, pivot, ppu, (e.cx, e.cy)) };
+            }
+            else
+            {
+                var raw = new Sprite[4];
+                for (int i = 0; i < 4; i++)
+                    raw[i] = Sprite.Create(tex, new Rect(i * 128, tex.height - 128, 128, 128), pivot, ppu, 0, SpriteMeshType.FullRect);
+                frames = e.pingPong ? new[] { raw[0], raw[1], raw[2], raw[3], raw[2], raw[1] } : raw;
+            }
+        }
+        animCache[key] = frames;
+        return frames;
+    }
+
     private static readonly Dictionary<string, Sprite> iconCache = new Dictionary<string, Sprite>();
     private static readonly Dictionary<string, Sprite[,]> characterCache = new Dictionary<string, Sprite[,]>();
 
@@ -41,7 +484,10 @@ public static class ThirdPartyArt
     /// <summary>Icon replacing a PixelArt key, or null.</summary>
     public static Sprite TryGetIcon(string key)
     {
-        if (!Enabled || !IconMap.TryGetValue(key, out var entry)) return null;
+        if (!Enabled) return null;
+        var anim = TryGetAnim(key);
+        if (anim != null) return anim[0];
+        if (!IconMap.TryGetValue(key, out var entry)) return null;
         if (iconCache.TryGetValue(key, out var cached)) return cached;
 
         Sprite sprite = null;

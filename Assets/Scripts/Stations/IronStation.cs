@@ -11,7 +11,14 @@ public class IronStation : Station
     [SerializeField] private float zoneMin = 0.62f;
     [SerializeField] private float zoneMax = 0.85f;
     private Slot slot;
+    public override bool Animating => false; // the board stands still; the iron sprite moves instead
     private WorldText hint;
+
+    // team art: the cloth lies flat on the board and the iron glides over it while E is held
+    private const float FlatY = 0.62f;
+    private SpriteRenderer iron;
+    private Vector2 ironRest, boardTop;
+    private float glide;
     private bool holding;
     private float steamTimer;
     private float flashTimer;
@@ -23,9 +30,23 @@ public class IronStation : Station
         fillTime = fill;
         zoneMin = min;
         zoneMax = max;
-        slot = AddSlot(new Vector2(-0.15f, 0.05f), new Vector2(0f, 0.8f), 1.4f);
+        if (ThirdPartyArt.TryGetIron(out var ironSprite, out ironRest, out boardTop))
+        {
+            slot = AddSlot(boardTop, new Vector2(0f, 1.0f), 1.4f); // the bar above the iron's handle
+            // laid lengthwise along the board like a real shirt being ironed: collar towards the rounded right end,
+            // then flattened (seen at an angle)
+            // (the anchor scales before it rotates: its x becomes the vertical after the -90 degree turn)
+            slot.Anchor.localScale = new Vector3(FlatY, 1f, 1f);
+            slot.Anchor.localRotation = Quaternion.Euler(0f, 0f, -90f);
+            iron = new GameObject("Iron").AddComponent<SpriteRenderer>();
+            iron.transform.SetParent(transform, false);
+            iron.transform.localPosition = ironRest;
+            iron.sprite = ironSprite;
+            iron.sortingOrder = 9; // over the cloth (5) and its stain / stars (6-8)
+        }
+        else slot = AddSlot(new Vector2(-0.15f, 0.05f), new Vector2(0f, 0.8f), 1.4f);
         slot.Bar.SetZone(zoneMin, zoneMax);
-        hint = WorldText.Create(transform, new Vector2(0f, 1.05f), "", 0.24f, Color.white, 31);
+        hint = WorldText.Create(transform, new Vector2(0f, iron != null ? 1.25f : 1.05f), "", 0.24f, Color.white, 31);
     }
 
     private bool HasValidCloth => !slot.IsEmpty && slot.Cloth != null && !slot.Cloth.IsBroken && !slot.Cloth.NeedsRepair;
@@ -92,6 +113,13 @@ public class IronStation : Station
         }
     }
 
+    /// <summary>The cloth lies turned and flattened; its stars stay an upright row above it.</summary>
+    protected override void OnPlaced(Slot s)
+    {
+        if (iron != null && s.Cloth != null)
+            s.Cloth.SetBadgeTransform(Quaternion.Euler(0f, 0f, 90f), new Vector3(1f, 1f / FlatY, 1f));
+    }
+
     private static string Next(ClothBase c)
     {
         var n = c.NextStep;
@@ -117,5 +145,30 @@ public class IronStation : Station
         hint.SetText(!work ? "" : holding ? (inZone ? "RELEASE NOW!" : slot.Progress > zoneMax ? "TOO HOT!" : "keep holding...") : "Hold E, release in green");
         hint.SetColor(inZone && holding ? HUD.Good : slot.Progress > zoneMax ? HUD.Bad : Color.white);
         if (!work) holding = false;
+        UpdateIron();
+    }
+
+    /// <summary>Holding E: the iron sits on the cloth and glides back and forth, glowing hotter as the bar fills.
+    /// Otherwise it goes back to the end of the board.</summary>
+    private void UpdateIron()
+    {
+        if (iron == null) return;
+        var pos = (Vector2)iron.transform.localPosition;
+        Vector2 target;
+        if (holding && !slot.IsEmpty)
+        {
+            glide += Time.deltaTime;
+            float half = ClothBase.Size * 0.3f;
+            // the plate rests on the upper part of the cloth, so most of the shirt stays in view
+            target = new Vector2(boardTop.x + Mathf.Sin(glide * 7f) * half, ironRest.y + 0.08f);
+            iron.transform.localPosition = Vector2.MoveTowards(pos, target, Time.deltaTime * 6f);
+        }
+        else
+        {
+            glide = 0f;
+            iron.transform.localPosition = Vector2.MoveTowards(pos, ironRest, Time.deltaTime * 4f);
+        }
+        float heat = holding ? Mathf.Clamp01(slot.Progress / Mathf.Max(0.01f, zoneMax)) : 0f;
+        iron.color = Color.Lerp(Color.white, new Color(1f, 0.55f, 0.45f), heat * heat * 0.8f);
     }
 }

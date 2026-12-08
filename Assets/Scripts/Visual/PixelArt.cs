@@ -122,6 +122,12 @@ public static class PixelArt
             case "handwash": return HandWash();
             case "rack": return Rack();
             case "stainstation": return StainStation();
+            case "brush": return Brush();
+            // sewing needle (silver, eye at the top, a red thread tail) and one stitch of thread
+            case "needle": return Make(4, 9, 16, p => { p.VLine(1, 0, 7, C(210, 215, 225)); p.Set(1, 0, C(150, 155, 165)); p.Set(1, 7, Outline); p.Set(1, 8, C(210, 215, 225)); p.Set(2, 8, C(220, 70, 70)); p.Set(3, 7, C(220, 70, 70)); });
+            case "stitch": return Make(3, 2, 16, p => { p.Rect(0, 0, 3, 1, C(60, 40, 60)); p.Rect(0, 1, 3, 1, C(250, 240, 210)); });
+            case "foam_s": return Make(3, 3, 16, p => { p.Rect(0, 1, 3, 1, C(235, 245, 255)); p.Rect(1, 0, 1, 3, C(235, 245, 255)); p.Set(1, 1, C(255, 255, 255)); });
+            case "foam_l": return Make(5, 5, 16, p => { p.Circle(2f, 2f, 2.3f, C(200, 228, 248)); p.Circle(2f, 2f, 1.5f, C(250, 252, 255)); p.Set(1, 3, C(255, 255, 255)); });
             case "iron": return IronBoard();
             case "fold": return FoldTable();
             case "counter": return Counter();
@@ -147,6 +153,7 @@ public static class PixelArt
             case "defect": return DefectIcon();
             case "repair": return RepairBench();
             case "counter_h": return CounterH();
+            case "counter_pickup": return CounterPickup();
             case "chair": return Chair();
             case "chair_back": return ChairBack();
             case "chair_front": return ChairFront();
@@ -191,6 +198,8 @@ public static class PixelArt
             case "coffee": return Coffee();
             case "puddle": return Puddle();
             case "smoke": return Make(6, 6, 16, p => p.Circle(3, 3, 2.8f, C(120, 120, 130, 200)));
+            case "suds_s": return Make(5, 5, 72, p => { p.Circle(2f, 2f, 2.2f, C(170, 215, 245)); p.Circle(2f, 2f, 1.4f, C(250, 252, 255)); p.Set(1, 3, C(255, 255, 255)); });
+            case "suds_l": return Make(8, 8, 72, p => { p.Circle(3.5f, 3.5f, 3.6f, C(170, 215, 245)); p.Circle(3.5f, 3.5f, 2.7f, C(245, 250, 255)); p.Rect(2, 5, 2, 1, C(255, 255, 255)); });
             case "spark": return Make(3, 3, 16, p => p.Rect(0, 0, 3, 3, C(255, 255, 255)));
             case "customer": return Player(C(200, 120, 160), C(60, 40, 30));
             case "assistant": return Player(C(240, 170, 60), C(40, 30, 30));
@@ -345,21 +354,39 @@ public static class PixelArt
 
     private static Sprite StainStation()
     {
+        // 1.5 x 1.5 units: a light work table with a white cleaning mat in the middle (the cloth goes there),
+        // a spray bottle at the back right; the brush is its own sprite (it rests at the back left)
         return Make(24, 24, 16, p =>
         {
-            p.Box(0, 0, 24, 24, C(225, 225, 215), Outline);
-            p.Rect(1, 1, 22, 3, C(185, 185, 175));
-            // spray bottle
-            p.Box(17, 10, 5, 10, C(80, 170, 230), Outline);
-            p.Rect(18, 19, 3, 3, C(240, 240, 240));
-            p.Rect(15, 21, 3, 1, C(240, 240, 240));
-            // brush
-            p.Box(2, 17, 9, 4, C(190, 130, 70), Outline);
-            for (int x = 3; x < 10; x += 2) p.Rect(x, 15, 1, 2, C(240, 220, 160));
-            // bubble marks
-            p.Circle(7, 8, 3f, C(205, 225, 240));
-            p.Circle(10, 6, 2f, C(205, 225, 240));
+            p.Box(0, 0, 24, 24, C(205, 210, 205), Outline);
+            p.Rect(1, 1, 22, 3, C(165, 170, 165));          // front face
+            p.HLine(1, 22, 4, Outline);
+            for (int y = 9; y < 23; y += 5) p.HLine(1, 22, y, C(190, 196, 190));
+            // cleaning mat (tiles)
+            p.Box(5, 6, 14, 14, C(245, 248, 250), C(150, 170, 185));
+            for (int x = 9; x < 18; x += 4) p.VLine(x, 7, 18, C(220, 232, 240));
+            for (int y = 10; y < 19; y += 4) p.HLine(6, 17, y, C(220, 232, 240));
+            // spray bottle (back right): body, label, trigger head, nozzle pointing at the mat
+            p.Box(19, 12, 4, 8, C(80, 170, 230), Outline);
+            p.Rect(20, 14, 2, 3, C(235, 245, 250));
+            p.Box(19, 19, 4, 3, C(240, 240, 240), Outline);
+            p.Rect(17, 20, 2, 1, Outline);
+            // a few drops on the mat
+            p.Set(16, 17, C(170, 215, 245)); p.Set(7, 8, C(170, 215, 245));
         });
+    }
+
+    /// <summary>Scrub brush: wooden back on top, bristles below (pivot at the bristles).</summary>
+    private static Sprite Brush()
+    {
+        var p = new Painter(10, 7);
+        p.Box(0, 3, 10, 4, C(190, 130, 70), Outline);
+        p.HLine(1, 8, 5, C(220, 165, 100));
+        for (int x = 1; x < 9; x += 2) p.Rect(x, 0, 1, 3, C(240, 220, 160));
+        var tex = new Texture2D(10, 7, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        tex.SetPixels32(p.Px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, 10, 7), new Vector2(0.5f, 0.15f), 16, 0, SpriteMeshType.FullRect);
     }
 
     private static Sprite IronBoard()
@@ -384,18 +411,28 @@ public static class PixelArt
 
     private static Sprite FoldTable()
     {
+        // 1.5 x 1.5 units: a wooden table with a light folding mat in the middle (the cloth is folded there),
+        // a small stack of finished packages at the back left and an open box at the front right
         return Make(24, 24, 16, p =>
         {
             p.Box(0, 0, 24, 24, C(200, 160, 110), Outline);
-            p.Rect(1, 1, 22, 3, C(160, 120, 80));
-            for (int y = 6; y < 23; y += 5) p.HLine(1, 22, y, C(185, 145, 100));
-            // folded stack
-            p.Box(3, 13, 10, 3, C(220, 70, 70), Outline);
-            p.Box(3, 15, 10, 3, C(170, 205, 240), Outline);
-            p.Box(3, 17, 10, 3, C(80, 160, 90), Outline);
-            // box
-            p.Box(14, 4, 8, 7, C(210, 170, 110), Outline);
-            p.HLine(14, 21, 8, Outline);
+            p.Rect(1, 1, 22, 3, C(160, 120, 80));            // front face
+            p.HLine(1, 22, 4, Outline);
+            for (int y = 8; y < 23; y += 5) p.HLine(1, 22, y, C(185, 145, 100));
+            // folding mat
+            p.Box(6, 6, 13, 14, C(236, 226, 200), C(150, 125, 95));
+            for (int x = 9; x < 18; x += 3) p.Set(x, 7, C(190, 175, 150)); // measuring marks
+            for (int y = 9; y < 19; y += 3) p.Set(7, y, C(190, 175, 150));
+            // finished packages (back left corner): two folded clothes with a ribbon
+            p.Box(1, 15, 5, 4, C(220, 70, 70), Outline);
+            p.HLine(2, 4, 16, C(180, 50, 50));
+            p.Box(1, 18, 5, 4, C(170, 205, 240), Outline);
+            p.HLine(2, 4, 19, C(130, 170, 210));
+            p.VLine(3, 16, 20, C(250, 230, 120));
+            // open box (front right corner)
+            p.Box(19, 4, 5, 5, C(210, 170, 110), Outline);
+            p.HLine(20, 22, 7, C(170, 130, 80));
+            p.Set(19, 9, C(210, 170, 110)); p.Set(23, 9, C(210, 170, 110));  // open flaps
         });
     }
 
@@ -415,20 +452,20 @@ public static class PixelArt
 
     private static Sprite Table()
     {
-        return Make(26, 24, 16, p =>
+        return Make(28, 28, 20, p => // 1.4 x 1.4 units: the top (17 px) leaves a margin around a cloth
         {
             // legs + thick front face + lit top edge give the table depth
             p.Rect(1, 0, 3, 5, Outline);
-            p.Rect(22, 0, 3, 5, Outline);
+            p.Rect(24, 0, 3, 5, Outline);
             p.Rect(2, 1, 1, 3, C(95, 65, 45));
-            p.Rect(23, 1, 1, 3, C(95, 65, 45));
-            p.Box(0, 4, 26, 20, C(185, 140, 95), Outline);
-            p.Rect(1, 5, 24, 4, C(135, 95, 62));          // front face
-            p.HLine(1, 24, 5, C(110, 76, 50));            // bottom of the face is darker
-            p.HLine(1, 24, 9, Outline);
-            for (int y = 13; y < 23; y += 3) p.HLine(1, 24, y, C(168, 124, 84));
-            p.VLine(24, 10, 22, C(160, 118, 80));          // right side in shade
-            p.HLine(1, 24, 22, C(225, 188, 140));         // back edge catches the light
+            p.Rect(25, 1, 1, 3, C(95, 65, 45));
+            p.Box(0, 4, 28, 24, C(185, 140, 95), Outline);
+            p.Rect(1, 5, 26, 4, C(135, 95, 62));          // front face
+            p.HLine(1, 26, 5, C(110, 76, 50));            // bottom of the face is darker
+            p.HLine(1, 26, 9, Outline);
+            for (int y = 13; y < 26; y += 3) p.HLine(1, 26, y, C(168, 124, 84));
+            p.VLine(26, 10, 26, C(160, 118, 80));          // right side in shade
+            p.HLine(1, 26, 26, C(225, 188, 140));         // back edge catches the light
         });
     }
 
@@ -661,38 +698,64 @@ public static class PixelArt
 
     private static Sprite RepairBench()
     {
+        // 1.5 x 1.5 units: a sewing bench with a clear cutting mat in the middle (the cloth is mended there);
+        // pin cushion back left (the needle rests there), thread spools back right, scissors front right
         return Make(24, 24, 16, p =>
         {
             p.Box(0, 0, 24, 24, C(170, 130, 190), Outline);
-            p.Rect(1, 1, 22, 4, C(120, 90, 140));      // front face (depth)
-            p.HLine(1, 22, 5, Outline);
-            p.Rect(1, 21, 22, 2, C(205, 175, 220));    // lit top edge
-            // sewing machine
-            p.Box(4, 9, 14, 5, C(240, 240, 235), Outline);
-            p.Box(13, 9, 5, 11, C(240, 240, 235), Outline);
-            p.Rect(5, 17, 9, 3, C(240, 240, 235));
-            p.HLine(4, 13, 19, Outline);
-            p.VLine(6, 6, 9, Outline);
-            p.Rect(15, 12, 2, 2, C(220, 70, 70));
-            // thread spool
-            p.Box(19, 13, 4, 6, C(80, 170, 230), Outline);
+            p.Rect(1, 1, 22, 3, C(120, 90, 140));        // front face (depth)
+            p.HLine(1, 22, 4, Outline);
+            p.Rect(1, 21, 22, 2, C(205, 175, 220));      // lit back edge
+            // cutting mat with a grid
+            p.Box(5, 6, 14, 14, C(120, 175, 150), C(80, 125, 105));
+            for (int x = 8; x < 18; x += 3) p.VLine(x, 7, 18, C(140, 195, 170));
+            for (int y = 9; y < 19; y += 3) p.HLine(6, 17, y, C(140, 195, 170));
+            // pin cushion (back left)
+            p.Circle(3f, 19.5f, 2.3f, C(220, 70, 70));
+            p.Set(2, 20, C(250, 230, 120)); p.Set(4, 19, C(250, 250, 250)); p.Set(3, 21, C(120, 200, 255));
+            // thread spools (back right)
+            p.Box(19, 17, 3, 5, C(80, 170, 230), Outline);
+            p.Box(21, 13, 3, 5, C(250, 210, 80), Outline);
+            // scissors (front right)
+            p.Set(20, 6, Outline); p.Set(21, 7, Outline); p.Set(22, 8, Outline);
+            p.Set(22, 6, Outline); p.Set(21, 7, Outline); p.Set(20, 8, Outline);
+            p.Set(19, 5, C(200, 200, 210)); p.Set(23, 5, C(200, 200, 210));
         });
     }
 
     private static Sprite CounterH()
     {
-        return Make(112, 22, 16, p =>
+        // 7 x 1.75 units: a deep top (17 px) so a cloth sits on it with a margin all round
+        return Make(112, 28, 16, p =>
         {
-            p.Box(0, 0, 112, 22, C(150, 95, 60), Outline);
+            p.Box(0, 0, 112, 28, C(150, 95, 60), Outline);
             p.Rect(1, 1, 110, 8, C(115, 70, 45));       // front face
             p.HLine(1, 110, 1, C(92, 56, 36));          // darker bottom of the face
             p.HLine(1, 110, 9, Outline);
-            p.Rect(1, 10, 110, 10, C(185, 130, 85));    // top surface
-            p.HLine(1, 110, 19, C(215, 165, 115));      // highlight
+            p.Rect(1, 10, 110, 16, C(185, 130, 85));    // top surface
+            p.HLine(1, 110, 25, C(215, 165, 115));      // highlight
             for (int x = 22; x < 111; x += 22) p.VLine(x, 1, 8, C(95, 60, 40));
-            // bell
-            p.Circle(107.5f, 15, 2.2f, C(240, 200, 60));
-            p.Rect(105, 12, 6, 1, Outline);
+            // bell at the left end (the customers' line starts there and runs right)
+            p.Circle(4.5f, 19, 2.2f, C(240, 200, 60));
+            p.Rect(2, 16, 6, 1, Outline);
+        });
+    }
+
+    /// <summary>The Pickup counter: shorter (5 units), a green band on the front face, its own bell at the left end.</summary>
+    private static Sprite CounterPickup()
+    {
+        return Make(80, 28, 16, p =>
+        {
+            p.Box(0, 0, 80, 28, C(150, 95, 60), Outline);
+            p.Rect(1, 1, 78, 8, C(115, 70, 45));        // front face
+            p.HLine(1, 78, 1, C(92, 56, 36));
+            p.Rect(1, 4, 78, 2, C(90, 160, 95));        // green band = pickup
+            p.HLine(1, 78, 9, Outline);
+            p.Rect(1, 10, 78, 16, C(185, 130, 85));     // top surface
+            p.HLine(1, 78, 25, C(215, 165, 115));
+            for (int x = 20; x < 79; x += 20) p.VLine(x, 1, 8, C(95, 60, 40));
+            p.Circle(4.5f, 19, 2.2f, C(240, 200, 60));
+            p.Rect(2, 16, 6, 1, Outline);
         });
     }
 

@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>
 /// Hired staff (TA feedback "金錢使用方式: 雇用員工"). Bought in the shop (B), paid a wage every 30 s.
 ///  - Runner : empties finished machines onto the workshop tables, and carries packed clothes
-///             (finished, no defect) to the front counter and hands them over.
+///             (finished, no defect) to the Pickup counter and hands them over.
 ///  - Folder : helps at the Fold table and the Stain Remover at half speed.
 /// Assistants never fix mistakes and never put clothes INTO machines: the player keeps the decisions.
 /// </summary>
@@ -45,6 +45,13 @@ public class Assistant : MonoBehaviour
         sr = gameObject.AddComponent<SpriteRenderer>();
         sr.sprite = PixelArt.Get("assistant");
         sr.sortingOrder = 10;
+        Crowd.Register(gameObject);
+        // a body, so the player bumps into staff instead of walking through them
+        var rb = gameObject.AddComponent<Rigidbody2D>();
+        rb.bodyType = RigidbodyType2D.Kinematic;
+        var col = gameObject.AddComponent<CircleCollider2D>();
+        col.radius = 0.3f;
+        col.offset = new Vector2(0f, -0.15f);
         Fx.AddShadow(transform, new Vector2(0f, -0.55f), 0.8f, 9);
         label = WorldText.Create(transform, new Vector2(0f, 0.75f), "", 0.22f, new Color(0.7f, 0.95f, 1f), 31);
     }
@@ -114,7 +121,7 @@ public class Assistant : MonoBehaviour
             carrying = c;
             c.AttachTo(transform, 12);
             c.transform.localPosition = new Vector3(0.3f, 0f, 0f);
-            c.transform.localScale = Vector3.one * 0.6f;
+            c.transform.localScale = Vector3.one * ClothBase.Size;
             if (to == null || (!(to is CounterStation) && !to.HasFreeSlot())) to = FreeTable();
             return false;
         }
@@ -140,6 +147,8 @@ public class Assistant : MonoBehaviour
         {
             if (c2.IsFinished && !c2.NeedsRepair && c2.Order != null && OrderManager.Instance != null)
             {
+                if (!OrderManager.Instance.CanDeliver(c2)) { carrying = c2; return true; } // counter full: wait
+
                 c2.transform.SetParent(null);
                 OrderManager.Instance.Deliver(c2, counter.transform.position);
             }
@@ -157,7 +166,7 @@ public class Assistant : MonoBehaviour
 
     private void FindJob()
     {
-        // 1. packed clothes waiting in the workshop -> hand them over at the counter
+        // 1. packed clothes waiting in the workshop -> hand them over at the Pickup counter
         foreach (var st in game.Stations)
         {
             if (st == null || st.Room != Room.Back || st is MachineStation) continue;
@@ -166,7 +175,7 @@ public class Assistant : MonoBehaviour
                 if (c.IsFinished && !c.NeedsRepair && c.Order != null && !c.Order.Closed)
                 {
                     from = st;
-                    to = game.Counter;
+                    to = game.PickupCounter;
                     return;
                 }
             }
@@ -222,6 +231,7 @@ public class Assistant : MonoBehaviour
             return false;
         }
         Vector2 next = Vector2.MoveTowards(pos, goal, speed * PuddleStation.SpeedAt(pos) * Time.deltaTime);
+        next = Crowd.Avoid(transform, next, goal);
         lastMove = next - pos;
         if (anim == null && Mathf.Abs(lastMove.x) > 0.001f) sr.flipX = lastMove.x < 0f;
         transform.position = next;

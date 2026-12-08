@@ -9,12 +9,35 @@ public class DryingRackStation : Station
     [SerializeField] private float duration = 10f;
 
     public override bool KidCanReach => true;
+    // the rack stands still; clothes hang from its top bar (team art) instead of the rack swaying
+    public override bool Animating => false;
+
+    private SpriteRenderer[] pins;
 
     public void Init(float dryDuration)
     {
         duration = dryDuration;
-        AddSlot(new Vector2(-0.6f, 0.05f), new Vector2(-0.6f, 0.8f), 0.9f);
-        AddSlot(new Vector2(0.6f, 0.05f), new Vector2(0.6f, 0.8f), 0.9f);
+        var pinSprites = ThirdPartyArt.RackPins();
+        if (pinSprites == null)
+        {
+            AddSlot(new Vector2(-0.6f, 0.05f), new Vector2(-0.6f, 0.8f), 0.9f);
+            AddSlot(new Vector2(0.6f, 0.05f), new Vector2(0.6f, 0.8f), 0.9f);
+            return;
+        }
+        // hanging: the cloth's top edge at the bar (a cloth is Size units tall, its pivot in the middle),
+        // a clothespin drawn over it
+        pins = new SpriteRenderer[pinSprites.Length];
+        for (int i = 0; i < pinSprites.Length; i++)
+        {
+            var hang = ThirdPartyArt.RackHang(i);
+            AddSlot(new Vector2(hang.x, hang.y - ClothBase.Size * 0.5f), new Vector2(hang.x, 1.15f), 0.8f);
+            var pin = new GameObject("Clothespin" + i).AddComponent<SpriteRenderer>();
+            pin.transform.SetParent(transform, false);
+            pin.transform.localPosition = ThirdPartyArt.RackPinPos(i);
+            pin.sprite = pinSprites[i];
+            pin.sortingOrder = 9; // over the cloth (5) and its stain / stars (6-8)
+            pins[i] = pin;
+        }
     }
 
     protected override Slot PreferredTakeSlot()

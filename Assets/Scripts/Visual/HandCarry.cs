@@ -47,7 +47,7 @@ public class HandCarry : MonoBehaviour
     }
 
     /// <param name="sorting">sets the item's sorting order (a cloth has several renderers)</param>
-    /// <param name="scale">item size when held facing away; front / side views use 80 % of it</param>
+    /// <param name="scale">item size (ClothBase.Size for clothes, so it does not change when picked up)</param>
     public void Carry(Transform t, Action<int> sorting, float scale = 0.7f)
     {
         item = t;
@@ -119,19 +119,19 @@ public class HandCarry : MonoBehaviour
 
         const int front = 12;
         const float px = 1f / 24f;
-        float k = baseScale * 0.6f; // held items are about one unit wide at scale 1
+        float k = baseScale; // the same size as on a table (ClothBase.Size)
         item.localScale = Vector3.one * k;
         switch (dir)
         {
             case 0:
             {
-                // bottom edge at the hips (row 25), hands under both bottom corners
-                float bottom = P(0, 25).y + dy;
+                // bottom edge at the thighs (row 26) so the face stays visible, hands under both bottom corners
+                float bottom = P(0, 26).y + dy;
                 float cx = -(shape.minX + shape.maxX) * 0.5f * k;
                 item.localPosition = new Vector3(cx, bottom - shape.minY * k, 0f);
                 var l = new Vector2(cx + shape.bottomMinX * k + px, bottom);
                 var r = new Vector2(cx + shape.bottomMaxX * k - px, bottom);
-                Hands(true, true, l, r, front + 4);
+                Hands(true, true, l, r, front + 5);
                 setSorting?.Invoke(front);
                 break;
             }
@@ -144,16 +144,16 @@ public class HandCarry : MonoBehaviour
                 var hand = P(16f + s * 5f, 24f) + up;
                 float corner = s > 0 ? shape.bottomMinX : shape.bottomMaxX;
                 item.localPosition = new Vector3(hand.x - s * px - corner * k, hand.y - shape.minY * k, 0f);
-                Hands(dir == 1, dir == 2, hand, hand, front + 4);
+                Hands(dir == 1, dir == 2, hand, hand, front + 5);
                 setSorting?.Invoke(front);
                 break;
             }
             default:
             {
                 // in front of the chest, hidden by the body (smaller so nothing peeks out around the head)
-                item.localScale = Vector3.one * baseScale * 0.5f;
+                item.localScale = Vector3.one * baseScale * 0.8f;
                 float bottom = P(0, 24).y + dy;
-                item.localPosition = new Vector3(0f, bottom - shape.minY * baseScale * 0.5f, 0f);
+                item.localPosition = new Vector3(0f, bottom - shape.minY * baseScale * 0.8f, 0f);
                 Hands(true, true, P(9f, 21f) + up, P(23f, 21f) + up, front - 1);
                 setSorting?.Invoke(5);
                 break;

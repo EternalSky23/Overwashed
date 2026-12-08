@@ -53,6 +53,7 @@ public class Kid : MonoBehaviour
         sr = gameObject.AddComponent<SpriteRenderer>();
         sr.sprite = PixelArt.Get("kid");
         sr.sortingOrder = 11;
+        Crowd.Register(gameObject);
         animator = CharacterAnimator.TryAttach(sr, "Kid", 24f);
         var col = gameObject.AddComponent<CircleCollider2D>();
         col.isTrigger = true;
@@ -140,7 +141,7 @@ public class Kid : MonoBehaviour
     private void MoveTowards(Vector2 p, float s)
     {
         Vector2 pos = transform.position;
-        Vector2 next = Vector2.MoveTowards(pos, p, s * Time.deltaTime);
+        Vector2 next = Crowd.Avoid(transform, Vector2.MoveTowards(pos, p, s * Time.deltaTime), p);
         if (next != pos) lastMove = next - pos;
         if (animator == null && Mathf.Abs(next.x - pos.x) > 0.001f) sr.flipX = next.x < pos.x;
         transform.position = next;

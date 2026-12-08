@@ -28,6 +28,7 @@ public class MachineStation : Station
     public float Duration => duration;
     public bool HasFinishedCloth => slot != null && !slot.IsEmpty && slot.Done && slot.Cloth != null && !slot.Cloth.IsBroken;
     public bool IsRunning => slot != null && !slot.IsEmpty && !slot.Done;
+    public override bool Animating => IsRunning && !IsJammed;
     public ClothBase ClothInside => slot != null && !slot.IsEmpty ? slot.Cloth : null;
 
     private Slot slot;
@@ -37,6 +38,14 @@ public class MachineStation : Station
     private float fixProgress;
     private float smokeTimer;
     private WorldBar fixBar;
+
+    // the cloth seen through the drum window (team machine art only); it tumbles while the machine runs
+    private SpriteRenderer drumCloth;
+    private Vector2 drumCenter;
+    private float drumRadius;
+    private float drumAngle;
+    private Sprite[] blob;
+    private ClothBase blobFor;
 
     public void Init(MachineKind machineKind, float machineDuration, float overdue)
     {
@@ -49,6 +58,44 @@ public class MachineStation : Station
         fixBar = WorldBar.Create(transform, new Vector2(0f, 0.95f), 1.1f);
         fixBar.Show(false);
         basePos = transform.localPosition;
+
+        if (ThirdPartyArt.TryGetDrum(SpriteKey, out drumCenter, out drumRadius, out var glass))
+        {
+            drumCloth = new GameObject("DrumCloth").AddComponent<SpriteRenderer>();
+            drumCloth.transform.SetParent(transform, false);
+            drumCloth.sortingOrder = 2;
+            drumCloth.enabled = false;
+            var g = new GameObject("DrumGlass").AddComponent<SpriteRenderer>();
+            g.transform.SetParent(transform, false);
+            g.sprite = glass;
+            g.sortingOrder = 3;
+        }
+    }
+
+    /// <summary>Show the cloth inside the drum: still when the machine is idle or done, tumbling while it runs.</summary>
+    private void UpdateDrum()
+    {
+        if (drumCloth == null) return;
+        var c = ClothInside;
+        drumCloth.enabled = c != null;
+        if (c == null) { drumAngle = 0f; return; }
+        if (blobFor != c)
+        {
+            // one crumpled bundle in the cloth's own colour (the same look as the original sheet)
+            blobFor = c;
+            var icon = PixelArt.Get(PixelArt.ClothKey(c.Type));
+            blob = ThirdPartyArt.LaundryBlob(ThirdPartyArt.MainColor(icon), ThirdPartyArt.SheetPpu(SpriteKey));
+            if (blob == null) blob = new[] { icon };
+        }
+        drumCloth.color = c.IsBroken ? new Color(0.55f, 0.55f, 0.55f) : Color.white;
+        if (Animating) drumAngle += Time.deltaTime * (kind == MachineKind.Washer ? 260f : 170f);
+        // tumbling: it rides around the drum, rolls over and changes shape every quarter turn;
+        // when the machine stops it lies at the bottom of the drum
+        float a = drumAngle * Mathf.Deg2Rad;
+        drumCloth.sprite = blob[Mathf.FloorToInt(drumAngle / 90f) % blob.Length];
+        drumCloth.transform.localScale = Vector3.one;
+        drumCloth.transform.localPosition = drumCenter + new Vector2(-Mathf.Sin(a), -Mathf.Cos(a)) * drumRadius * 0.32f;
+        drumCloth.transform.localRotation = Quaternion.Euler(0f, 0f, -drumAngle * 0.5f);
     }
 
     public void Upgrade()
@@ -160,9 +207,8 @@ public class MachineStation : Station
     protected override void OnPlaced(Slot s)
     {
         AudioManager.Play(AudioManager.Sfx.MachineStart, 0.6f, 1.5f);
-        // the cloth is "inside" the machine: draw it small behind the door glass
-        s.Item.transform.localScale = Vector3.one * 0.55f;
-        if (s.Cloth != null) s.Cloth.SetSorting(2);
+        // the cloth itself is not drawn inside the machine; the drum window shows it (UpdateDrum)
+        if (s.Cloth != null) s.Cloth.SetHidden(true);
     }
 
     protected override void OnTaken(Slot s)
@@ -175,6 +221,7 @@ public class MachineStation : Station
     {
         base.Update();
         if (slot == null) return;
+        UpdateDrum();
 
         if (IsJammed)
         {

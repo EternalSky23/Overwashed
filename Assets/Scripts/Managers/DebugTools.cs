@@ -161,9 +161,10 @@ public class DebugTools : MonoBehaviour
         yield return new WaitForSeconds(1.2f);
         om.SpawnOrder(ClothType.Suit, false);
         yield return new WaitForSeconds(2.2f);
-        HUD.Banner("LUNCH RUSH!", HUD.Warn);
-        yield return new WaitForSeconds(0.3f);
-        yield return ShotNow("02_front_desk.png");
+        yield return ShotNow("02_front_desk.png"); // three customers in line, the first one rang the bell
+        om.AcceptNext();
+        yield return new WaitForSeconds(0.9f);
+        yield return ShotNow("02b_order_taken.png"); // cloth on the counter, the customer leaves
 
         // ---- workshop ----
         RoomManager.Instance.Transit(p);
@@ -180,6 +181,92 @@ public class DebugTools : MonoBehaviour
         ShopManager.Instance.Buy(0); // runner
         yield return new WaitForSeconds(2.5f);
         yield return ShotNow("03_workshop.png");
+        // one bundle per machine, in the colour of the cloth inside, tumbling
+        om.SpawnOrder(ClothType.TShirt, false, g.WasherB);
+        om.SpawnOrder(ClothType.Shirt, false, g.Dryer);
+        yield return new WaitForSeconds(0.25f);
+        yield return ShotNow("03d_drums_a.png");
+        yield return new WaitForSeconds(0.2f);
+        yield return ShotNow("03d_drums_b.png");
+        // two clothes hanging on the drying rack, held by the clothespins
+        om.SpawnOrder(ClothType.Shirt, true, g.Rack);
+        om.SpawnOrder(ClothType.TShirt, false, g.Rack);
+        yield return new WaitForSeconds(0.3f);
+        yield return ShotNow("03e_rack.png");
+        // hand wash: the sweater lies in the water; scrubbing splashes and builds suds
+        for (int i = 0; i < 5; i++) { g.HandWash.WorkPress(p); yield return new WaitForSeconds(0.08f); }
+        yield return ShotNow("03f_handwash_scrub.png");
+        yield return new WaitForSeconds(0.7f);
+        yield return ShotNow("03f_handwash_calm.png");
+        // ironing: the shirt lies on the board; holding E the iron glides over it
+        var ironed = om.SpawnOrder(ClothType.Shirt, false, g.IronBoard);
+        ironed.Cloth.AddDefect(Defect.Burnt, "test"); // one star lost: its stars must stay an upright row
+        ironed.Cloth.Repair();
+        yield return new WaitForSeconds(2.2f); // let the smoke clear
+        yield return ShotNow("03g_iron_idle.png");
+        g.IronBoard.WorkPress(p);
+        for (float t = 0f; t < 0.9f; t += Time.deltaTime) { g.IronBoard.WorkHold(p, Time.deltaTime); yield return null; }
+        yield return ShotNow("03g_iron_hold.png");
+        g.IronBoard.WorkRelease(p);
+        // fold & pack: the folding stages (the T-shirt from the workshop shot is already on the table)
+        var foldCloth = new List<ClothBase>(g.FoldTable.ClothesHere());
+        if (foldCloth.Count > 0)
+            for (int i = 0; i < 6 && foldCloth[0].NextStep.HasValue && foldCloth[0].NextStep.Value != ProcessStep.Fold; i++)
+                foldCloth[0].TryProcess(foldCloth[0].NextStep.Value); // ready to fold
+        foreach (var (until, name) in new[] { (0.2f, "a"), (0.55f, "b"), (0.88f, "c") })
+        {
+            for (int guard = 0; guard < 400 && g.FoldTable.HasWork && FoldProgress(g) < until; guard++) { g.FoldTable.WorkHold(p, 0.02f); yield return null; }
+            yield return new WaitForSeconds(0.25f);
+            yield return ShotNow("03h_fold_" + name + ".png");
+        }
+        for (int guard = 0; guard < 400 && g.FoldTable.HasWork; guard++) { g.FoldTable.WorkHold(p, 0.02f); yield return null; }
+        yield return new WaitForSeconds(0.3f);
+        yield return ShotNow("03h_fold_done.png");
+
+        // stain remover: the brush scrubs, foam builds up, the stain fades
+        foreach (var c in new List<ClothBase>(g.StainStation.ClothesHere())) { g.StainStation.NpcTake(c); Destroy(c.gameObject); }
+        var stained = om.SpawnOrder(ClothType.TShirt, true, g.StainStation);
+        yield return new WaitForSeconds(0.3f);
+        yield return ShotNow("03i_stain_idle.png");
+        g.StainStation.WorkPress(p);
+        for (int guard = 0; guard < 400 && g.StainStation.HasWork && g.StainStation.WorkProgress < 0.55f; guard++) { g.StainStation.WorkHold(p, 0.01f); yield return null; }
+        yield return ShotNow("03i_stain_scrub.png");
+        for (int guard = 0; guard < 600 && g.StainStation.HasWork; guard++) { g.StainStation.WorkHold(p, 0.01f); yield return null; }
+        yield return new WaitForSeconds(0.8f);
+        yield return ShotNow("03i_stain_done.png");
+
+        // repair bench: the needle sews a line of stitches across the shrunk T-shirt
+        yield return ShotNow("03j_repair_idle.png");
+        for (int guard = 0; guard < 600 && g.RepairBench.HasWork && g.RepairBench.WorkProgress < 0.65f; guard++) { g.RepairBench.WorkHold(p, 0.01f); yield return null; }
+        yield return ShotNow("03j_repair_sew.png");
+        for (int guard = 0; guard < 600 && g.RepairBench.HasWork; guard++) { g.RepairBench.WorkHold(p, 0.01f); yield return null; }
+        yield return new WaitForSeconds(1.2f);
+        yield return ShotNow("03j_repair_done.png");
+        // same cloth size on a table and in the hands
+        var onTable = om.SpawnOrder(ClothType.Shirt, false, g.Tables[0]);
+        var inHand = om.SpawnOrder(ClothType.Shirt, false, g.Tables[1]);
+        g.Tables[1].NpcTake(inHand.Cloth);
+        p.Teleport(g.Tables[0].transform.position + new Vector3(1.3f, 0f, 0f));
+        p.Hold(inHand.Cloth);
+        p.Face(Vector2.down);
+        yield return new WaitForSeconds(0.3f);
+        yield return ShotNow("03b_sizes.png");
+        p.Face(Vector2.left);
+        yield return new WaitForSeconds(0.2f);
+        yield return ShotNow("03c_sizes_side.png");
+        g.Tables[1].ForcePlace(p.Release());
+        // two characters close together: the lower one is drawn in front, and the player can't stand inside the Runner
+        Vector3 spot = g.Tables[0].transform.position + new Vector3(2.4f, -1.4f, 0f);
+        var runner = Assistant.Hire(Assistant.Role.Runner, g, spot);
+        runner.enabled = false; // stands still for the shot
+        p.Teleport(spot + new Vector3(0.25f, -0.35f, 0f));
+        p.Face(Vector2.left);
+        yield return new WaitForSeconds(0.5f);
+        yield return ShotNow("03k_crowd_front.png");
+        p.Teleport(spot + new Vector3(0.25f, 0.35f, 0f));
+        yield return new WaitForSeconds(0.5f);
+        yield return ShotNow("03k_crowd_behind.png");
+        Destroy(runner.gameObject);
 
         HUD.Instance.ToggleOrdersPanel();
         yield return new WaitForSeconds(0.4f);
@@ -194,7 +281,7 @@ public class DebugTools : MonoBehaviour
         RoomManager.Instance.Transit(p);
         yield return new WaitForSeconds(0.8f);
         // behind the counter, facing it: the cloth Space would take is marked
-        p.Teleport(g.Counter.transform.position + new Vector3(0.7f, 1.05f, 0f));
+        p.Teleport(g.Counter.transform.position + new Vector3(0.7f, 1.25f, 0f));
         p.Face(Vector2.down);
         yield return new WaitForSeconds(0.3f);
         yield return ShotNow("05a_counter_pick.png");
@@ -220,6 +307,14 @@ public class DebugTools : MonoBehaviour
         om.Deliver(done.Cloth, g.Counter.transform.position);
         yield return new WaitForSeconds(0.6f);
         yield return ShotNow("05c_waiting_pickup.png");
+        // two customers back before their clothes are ready: they queue at the Pickup counter
+        var early1 = om.SpawnOrder(ClothType.Shirt, false, g.Tables[0]);
+        var early2 = om.SpawnOrder(ClothType.Sweater, false, g.Tables[1]);
+        early1.TimeLeft = 0.01f;
+        yield return new WaitForSeconds(0.8f);
+        early2.TimeLeft = 0.01f;
+        yield return new WaitForSeconds(3.5f);
+        yield return ShotNow("05d_pickup_line.png");
         ev.SpawnKid();
         yield return new WaitForSeconds(3f);
         yield return ShotNow("06_front_later.png");
@@ -298,7 +393,7 @@ public class DebugTools : MonoBehaviour
         Check("Fold finishes T-shirt", c1.IsFinished);
         g.FoldTable.Interact(p);
         int cashBefore = gm.Cash;
-        g.Counter.Interact(p);
+        g.PickupCounter.Interact(p);
         Check("Deliver T-shirt pays $60 (3 stars, on time)", gm.ClothesDelivered == 1 && gm.Cash == cashBefore + 60 && !p.IsHolding && o1.Closed);
 
         // ---- Order 2: stained shirt : stain -> washer -> rack -> iron -> fold ----
@@ -330,8 +425,19 @@ public class DebugTools : MonoBehaviour
         g.FoldTable.Interact(p);
         g.FoldTable.WorkHold(p, 1f);
         g.FoldTable.Interact(p);
-        g.Counter.Interact(p);
+        g.PickupCounter.Interact(p);
         Check("Deliver shirt", gm.ClothesDelivered == 2);
+
+        // ---- the Drop-off counter only holds things: a packed cloth put there is not delivered ----
+        var oPark = om.SpawnOrder(ClothType.TShirt, false, g.FrontTable);
+        oPark.Cloth.TryProcess(ProcessStep.MachineWash); oPark.Cloth.TryProcess(ProcessStep.MachineDry); oPark.Cloth.TryProcess(ProcessStep.Fold);
+        g.FrontTable.Interact(p);
+        g.Counter.Interact(p);
+        Check("Packed cloth on the Drop-off counter is parked, not delivered", !oPark.Closed && oPark.Cloth.CurrentStation == g.Counter && !p.IsHolding);
+        g.Counter.NpcTake(oPark.Cloth);
+        p.Hold(oPark.Cloth);
+        g.PickupCounter.Interact(p);
+        Check("Delivered at the Pickup counter", oPark.Closed && !p.IsHolding);
 
         // ---- Order 3: sweater into the dryer -> defect -> repair bench -> continue ----
         var o3 = om.SpawnOrder(ClothType.Sweater, false, g.Counter);
@@ -396,10 +502,11 @@ public class DebugTools : MonoBehaviour
         o8.Cloth.TryProcess(ProcessStep.MachineWash); o8.Cloth.TryProcess(ProcessStep.MachineDry); o8.Cloth.TryProcess(ProcessStep.Fold);
         o8.TimeLeft = 0.01f;
         yield return null; yield return null;
-        Check("Patience out: customer is late (not gone)", o8.Late && om.ActiveOrders.Contains(o8));
+        Check("Patience out: customer is late (not gone) and queues at the Pickup counter",
+            o8.Late && om.ActiveOrders.Contains(o8) && o8.Customer != null && Customer.PickupLineCount >= 1);
         g.FrontTable.Interact(p);
         cashBefore = gm.Cash;
-        g.Counter.Interact(p);
+        g.PickupCounter.Interact(p);
         Check("Late delivery pays 50%", gm.Cash == cashBefore + 30 && gm.LateDeliveries == 1);
 
         // ---- Late runs out -> customer leaves ----
@@ -456,6 +563,33 @@ public class DebugTools : MonoBehaviour
         yield return WaitUntilDone(() => !rm.InTransit, 5f);
         Check("Door back", rm.Current == startRoom);
 
+        // ---- Queue at the counter -> take the order (E) -> the customer comes back for the clothes ----
+        foreach (var c in new List<ClothBase>(g.Counter.ClothesHere())) { g.Counter.NpcTake(c); Destroy(c.gameObject); }
+        var q = om.SpawnOrder(ClothType.TShirt, false);
+        Check("New customer queues at the counter, no order card yet", q.Queued && Customer.LineCount >= 1);
+        bool took = false;
+        for (int guard = 0; guard < 6 && q.Queued; guard++) // customers from earlier tests (VIP) are in line first
+        {
+            yield return WaitUntilDone(() => Customer.FirstDropOff() != null, 15f);
+            took = om.AcceptNext();
+        }
+        Check("E at the counter takes the order: cloth on the counter, customer leaves",
+            took && !q.Queued && q.Cloth.CurrentStation == g.Counter && q.Customer == null && q.TimeLeft > 0f);
+        q.Cloth.TryProcess(ProcessStep.MachineWash); q.Cloth.TryProcess(ProcessStep.MachineDry); q.Cloth.TryProcess(ProcessStep.Fold);
+        g.Counter.NpcTake(q.Cloth);
+        var qc = q.Cloth;
+        cashBefore = gm.Cash;
+        om.Deliver(qc, g.Counter.transform.position);
+        Check("Delivered before pickup time: paid, waits on the Pickup counter",
+            q.Closed && gm.Cash > cashBefore && qc.AwaitingPickup && qc.CurrentStation == g.PickupCounter && om.Pickups.Contains(q));
+        yield return WaitUntilDone(() => qc == null || !qc.AwaitingPickup, 40f);
+        Check("The customer comes back and takes the ready cloth", qc == null || !qc.AwaitingPickup);
+        var lost = om.SpawnOrder(ClothType.TShirt, false);
+        int lostBefore = gm.CustomersLost;
+        lost.QueueLeft = 0.01f;
+        yield return null; yield return null;
+        Check("Nobody takes the order in time: the customer gives up (no failed order)", lost.Closed && gm.CustomersLost == lostBefore + 1);
+
         // ---- Director spawns by itself when idle ----
         foreach (var o in new List<Order>(om.ActiveOrders)) { o.Closed = true; om.ActiveOrders.Remove(o); }
         om.AutoSpawn = true;
@@ -467,6 +601,8 @@ public class DebugTools : MonoBehaviour
         yield return new WaitForSecondsRealtime(0.5f);
         Application.Quit();
     }
+
+    private static float FoldProgress(GameBootstrap g) => g.FoldTable.WorkProgress;
 
     // ---------------- Cheat keys ----------------
 

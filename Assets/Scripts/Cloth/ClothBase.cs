@@ -96,7 +96,18 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     public virtual bool CanBeStained => true;
 
     private SpriteRenderer bodyRenderer;
+    /// <summary>One size for a cloth everywhere: on stations, on the counter and in someone's hands.</summary>
+    public const float Size = 0.65f;
+
     private SpriteRenderer stainRenderer;
+    private Sprite[] stainFrames;
+
+    /// <summary>Stain removal progress 0..1 (set by the stain remover): the stain sprite fades with it.</summary>
+    public void SetStainFade(float progress)
+    {
+        if (stainFrames == null || stainRenderer == null) return;
+        stainRenderer.sprite = stainFrames[Mathf.Clamp((int)(progress * stainFrames.Length), 0, stainFrames.Length - 1)];
+    }
     private SpriteRenderer brokenRenderer;
     private SpriteRenderer defectRenderer;
     private SpriteRenderer[] starRenderers;
@@ -304,6 +315,8 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
         transform.SetParent(anchor, false);
         transform.localPosition = Vector3.zero;
         SetSorting(sortingOrder);
+        SetHidden(false);
+        SetBadgeTransform(Quaternion.identity, Vector3.one);
     }
 
     public void Detach()
@@ -318,22 +331,40 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
         bodyRenderer = gameObject.AddComponent<SpriteRenderer>();
         bodyRenderer.sprite = PixelArt.Get(PixelArt.ClothKey(Type));
 
-        stainRenderer = CreateLayer("Stain", PixelArt.Get("stain"), Vector2.zero);
+        // team stain sheets: a random kind per cloth, fading over 4 frames while it is being removed
+        var kinds = ThirdPartyArt.StainKeys;
+        stainFrames = ThirdPartyArt.TryGetAnim(kinds[UnityEngine.Random.Range(0, kinds.Length)]);
+        stainRenderer = CreateLayer("Stain", stainFrames != null ? stainFrames[0] : PixelArt.Get("stain"), Vector2.zero);
         brokenRenderer = CreateLayer("Broken", PixelArt.Get("broken"), Vector2.zero);
-        defectRenderer = CreateLayer("Defect", PixelArt.Get("defect"), new Vector2(0.32f, 0.3f));
+        // badges (stars, defect mark) live under their own transform so a station that lays the cloth down
+        // rotated or flattened can keep them upright (SetBadgeTransform)
+        badges = new GameObject("Badges").transform;
+        badges.SetParent(transform, false);
+        defectRenderer = CreateLayer("Defect", PixelArt.Get("defect"), new Vector2(0.32f, 0.3f), badges);
         starRenderers = new SpriteRenderer[MaxStars];
         for (int i = 0; i < MaxStars; i++)
         {
-            starRenderers[i] = CreateLayer("Star" + i, PixelArt.Get("star"), new Vector2(-0.3f + i * 0.3f, 0.62f));
+            starRenderers[i] = CreateLayer("Star" + i, PixelArt.Get("star"), new Vector2(-0.3f + i * 0.3f, 0.62f), badges);
         }
-        transform.localScale = Vector3.one * 0.85f;
+        transform.localScale = Vector3.one * Size;
         SetSorting(5);
     }
 
-    private SpriteRenderer CreateLayer(string name, Sprite sprite, Vector2 offset)
+    private Transform badges;
+
+    /// <summary>Undo a station's rotation / flattening for the stars and defect mark (rot and scale are the
+    /// inverse of what the station applies). Reset whenever the cloth is attached somewhere else.</summary>
+    public void SetBadgeTransform(Quaternion rot, Vector3 scale)
+    {
+        if (badges == null) return;
+        badges.localRotation = rot;
+        badges.localScale = scale;
+    }
+
+    private SpriteRenderer CreateLayer(string name, Sprite sprite, Vector2 offset, Transform parent = null)
     {
         var go = new GameObject(name);
-        go.transform.SetParent(transform, false);
+        go.transform.SetParent(parent != null ? parent : transform, false);
         go.transform.localPosition = offset;
         var r = go.AddComponent<SpriteRenderer>();
         r.sprite = sprite;
@@ -350,9 +381,26 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
         foreach (var s in starRenderers) s.sortingOrder = order + 3;
     }
 
+    private bool hidden;
+
+    /// <summary>Hide the cloth completely (it is inside a closed machine). Placing it anywhere shows it again.</summary>
+    public void SetHidden(bool on)
+    {
+        if (hidden == on) return;
+        hidden = on;
+        RefreshVisual();
+    }
+
     private void RefreshVisual()
     {
         if (bodyRenderer == null) return;
+        bodyRenderer.enabled = !hidden;
+        if (hidden)
+        {
+            stainRenderer.enabled = brokenRenderer.enabled = defectRenderer.enabled = false;
+            foreach (var r in starRenderers) r.enabled = false;
+            return;
+        }
         stainRenderer.enabled = isStained && !IsBroken;
         brokenRenderer.enabled = IsBroken;
         defectRenderer.enabled = NeedsRepair;

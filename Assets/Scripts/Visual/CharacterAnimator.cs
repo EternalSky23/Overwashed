@@ -16,6 +16,8 @@ public class CharacterAnimator : MonoBehaviour
     private Sprite[,] carryFrames;
     private Color? skin;
     private int[,] bobPixels;
+    private Sprite[,] headFrames;
+    private SpriteRenderer head;
 
     /// <summary>Vertical offset (local units) of the body in the current frame: walking frames dip by a pixel.</summary>
     public float BodyBob { get; private set; }
@@ -62,9 +64,45 @@ public class CharacterAnimator : MonoBehaviour
         {
             if (carryFrames == null) carryFrames = BuildCarryFrames();
             sr.sprite = carryFrames[dir, frame];
+            ShowHead(dir != 3, dir, frame); // the held item goes under the chin, the face stays visible
             return;
         }
+        ShowHead(false, 0, 0);
         sr.sprite = frames[dir, frame];
+    }
+
+    /// <summary>
+    /// The head (rows 0-17 of the carry frame) drawn again above the held item, so a big cloth held in front of the
+    /// body covers the chest but not the face.
+    /// </summary>
+    private void ShowHead(bool on, int dir, int frame)
+    {
+        if (!on)
+        {
+            if (head != null) head.enabled = false;
+            return;
+        }
+        if (headFrames == null)
+        {
+            headFrames = new Sprite[4, 6];
+            for (int d = 0; d < 4; d++)
+                for (int f = 0; f < 6; f++)
+                {
+                    var px = Copy(carryFrames[d, f], out _);
+                    if (px == null) return;
+                    for (int row = 18; row < 32; row++)
+                        for (int x = 0; x < 32; x++) Put(px, x, row, new Color32(0, 0, 0, 0));
+                    headFrames[d, f] = ToSprite(px, carryFrames[d, f].pixelsPerUnit);
+                }
+        }
+        if (head == null)
+        {
+            head = new GameObject("CarryHead").AddComponent<SpriteRenderer>();
+            head.transform.SetParent(sr.transform, false);
+        }
+        head.enabled = true;
+        head.sortingOrder = sr.sortingOrder + 6; // above the item and its stain / star layers (body + 2..5), below the hands
+        head.sprite = headFrames[dir, frame];
     }
 
     // ---------------- generated poses ----------------
@@ -264,7 +302,7 @@ public class CharacterAnimator : MonoBehaviour
         new System.Collections.Generic.Dictionary<Texture2D, Texture2D>();
 
     /// <summary>The sheets are imported without Read/Write, so copy them through a RenderTexture once.</summary>
-    private static Texture2D Readable(Texture2D tex)
+    internal static Texture2D Readable(Texture2D tex)
     {
         if (tex == null) return null;
         if (tex.isReadable) return tex;

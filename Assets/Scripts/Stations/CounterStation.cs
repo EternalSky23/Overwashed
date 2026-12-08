@@ -1,21 +1,32 @@
 using UnityEngine;
 
 /// <summary>
-/// Front desk counter: customers drop their clothes here, finished clothes are delivered here.
+/// A front desk counter. There are two:
+///  Drop-off counter (left): customers queue here with their clothes (the first one rings the bell), E takes the
+///   next order and the cloth stays on the counter. The player may also park anything here.
+///  Pickup counter (right, ForPickup): finished clothes are delivered here and wait for their customers; customers
+///   who come back before their clothes are ready queue in front of it.
 /// </summary>
 public class CounterStation : Station
 {
-    public override bool KidCanReach => true;
+    /// <summary>The pickup counter: only takes deliveries.</summary>
+    public bool ForPickup { get; private set; }
+    private float halfWidth = 3.5f;
+
+    public override bool KidCanReach => !ForPickup;
     protected override bool AcceptsDefective => true;
     protected override bool AcceptsBroken => true;
 
-    public void InitRow(int slotCount, float spacing)
+    public void InitRow(int slotCount, float spacing, float width, bool forPickup = false)
     {
-        float left = -(slotCount - 1) * spacing * 0.5f;
+        ForPickup = forPickup;
+        halfWidth = width * 0.5f;
+        // centred on the part right of the bell, in the middle of the counter top
+        float left = -(slotCount - 1) * spacing * 0.5f + 0.25f;
         for (int i = 0; i < slotCount; i++)
         {
             float x = left + i * spacing;
-            AddSlot(new Vector2(x, 0.12f), new Vector2(x, 0.62f), 0.9f);
+            AddSlot(new Vector2(x, 0.28f), new Vector2(x, 1.0f), 0.9f);
         }
     }
 
@@ -30,6 +41,42 @@ public class CounterStation : Station
         return -1;
     }
 
+    /// <summary>Free slot closest to world x, -1 when the counter is full.</summary>
+    public int FreeSlotNear(float x)
+    {
+        int best = -1;
+        float bestD = float.MaxValue;
+        for (int i = 0; i < slots.Count; i++)
+        {
+            if (!slots[i].IsEmpty) continue;
+            float d = Mathf.Abs(slots[i].Anchor.position.x - x);
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        return best;
+    }
+
+    /// <summary>The bell drawn at the left end of the counter sprite.</summary>
+    public Vector2 BellPosition => (Vector2)transform.position + new Vector2(-halfWidth + 0.3f, 0.3f);
+
+    public void RingBell()
+    {
+        AudioManager.Play(AudioManager.Sfx.Bell, 0.9f);
+        FloatingText.Spawn((Vector3)BellPosition + Vector3.up * 0.4f, "DING!", new Color(1f, 0.9f, 0.4f), 0.9f);
+    }
+
+    private WorldText hint;
+
+    // ---- E: take the next order ----
+    public override bool WantsWork(PlayerController player) => !ForPickup && !player.IsHolding && Customer.FirstDropOff() != null;
+
+    public override void WorkPress(PlayerController player)
+    {
+        if (ForPickup) { HUD.Toast("Orders are taken at the Drop-off counter on the left.", HUD.Info); return; }
+        if (player.IsHolding) { HUD.Toast("Put down what you are holding to take an order.", HUD.Info); return; }
+        if (Customer.FirstDropOff() == null) { HUD.Toast("Nobody is waiting to drop off clothes.", HUD.Info); return; }
+        OrderManager.Instance.AcceptNext();
+    }
+
     public bool PlaceAt(int index, IHoldable item)
     {
         if (index < 0 || index >= slots.Count || !slots[index].IsEmpty) return ForcePlace(item);
@@ -39,21 +86,33 @@ public class CounterStation : Station
 
     public override void Interact(PlayerController player)
     {
-        if (player.Held is ClothBase cloth)
+        if (!ForPickup)
         {
-            if (cloth.IsBroken)
-            {
-                HUD.Toast("This one is ruined - throw it in the trash.", HUD.Warn);
-                return;
-            }
-            if (cloth.IsFinished && !cloth.NeedsRepair)
-            {
-                player.Release();
-                OrderManager.Instance.Deliver(cloth, transform.position);
-                return;
-            }
+            // the drop-off counter holds anything; packed clothes are delivered at the pickup counter
+            bool packed = player.Held is ClothBase c && c.IsFinished && !c.NeedsRepair && !c.IsBroken;
+            DefaultPutOrTake(player);
+            if (packed && !player.IsHolding) HUD.Toast("Parked here. Deliver packed clothes at the <b>Pickup</b> counter on the right.", HUD.Info);
+            return;
         }
-        DefaultPutOrTake(player);
+
+        if (!(player.Held is ClothBase cloth))
+        {
+            HUD.Toast(player.IsHolding ? "Only packed clothes go on the Pickup counter." : "These are paid for - their customers are coming for them.", HUD.Info);
+            return;
+        }
+        if (cloth.IsBroken) { HUD.Toast("This one is ruined - throw it in the trash.", HUD.Warn); return; }
+        if (!cloth.IsFinished || cloth.NeedsRepair)
+        {
+            HUD.Toast("Not ready yet - only packed clothes go on the Pickup counter.", HUD.Warn);
+            return;
+        }
+        if (!OrderManager.Instance.CanDeliver(cloth))
+        {
+            HUD.Toast("The Pickup counter is full - wait for a customer to collect.", HUD.Warn);
+            return;
+        }
+        player.Release();
+        OrderManager.Instance.Deliver(cloth, transform.position);
     }
 
     // ---- choose WHICH cloth: the one closest to where the player stands, shown with a marker ----
@@ -95,6 +154,7 @@ public class CounterStation : Station
     private Slot ActionSlot(PlayerController p)
     {
         if (p == null) return null;
+        if (ForPickup) return null; // deliveries pick their own slot, paid clothes cannot be taken
         if (!p.IsHolding) return PreferredTakeSlot();
         if (p.Held is ClothBase c && c.IsFinished && !c.NeedsRepair) return null; // delivering, slot does not matter
         return PreferredFreeSlot() ?? PreferredTakeSlot(); // put down, or swap when full
@@ -105,6 +165,9 @@ public class CounterStation : Station
     protected override void Update()
     {
         base.Update();
+        if (hint == null) hint = WorldText.Create(transform, new Vector2(0f, 1.25f), "", 0.3f, new Color(1f, 0.95f, 0.6f), 31);
+        hint.SetText(!ForPickup && Customer.FirstDropOff() != null ? "E: take order" : "");
+
         if (marker == null)
         {
             // bright corner frame drawn over the chosen cloth (an arrow above it would sit on the player)
@@ -115,7 +178,7 @@ public class CounterStation : Station
         var s = IsHighlighted ? ActionSlot(PlayerController.Instance) : null;
         var cloth = s != null && !s.IsEmpty ? s.Item.transform : null;
         if (pulsed != null && pulsed != cloth && pulsed.parent != null && pulsed.parent.parent == transform)
-            pulsed.localScale = Vector3.one * 0.85f; // back to normal size on the counter
+            pulsed.localScale = Vector3.one * ClothBase.Size; // back to normal size
         pulsed = cloth;
 
         marker.enabled = s != null;
@@ -124,6 +187,6 @@ public class CounterStation : Station
         marker.transform.position = s.Anchor.position;
         marker.transform.localScale = Vector3.one * (1f + 0.06f * t);
         marker.color = s.IsEmpty ? new Color(0.55f, 1f, 0.6f) : new Color(1f, 0.9f, 0.3f);
-        if (cloth != null) cloth.localScale = Vector3.one * (0.95f + 0.05f * t); // the chosen cloth "breathes"
+        if (cloth != null) cloth.localScale = Vector3.one * ClothBase.Size * (1.06f + 0.06f * t); // the chosen cloth "breathes"
     }
 }
