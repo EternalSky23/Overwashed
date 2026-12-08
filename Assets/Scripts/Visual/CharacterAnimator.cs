@@ -15,10 +15,14 @@ public class CharacterAnimator : MonoBehaviour
     private Sprite[] sitFrames;
     private Sprite[,] carryFrames;
     private Color? skin;
+    private int[,] bobPixels;
+
+    /// <summary>Vertical offset (local units) of the body in the current frame: walking frames dip by a pixel.</summary>
+    public float BodyBob { get; private set; }
 
     /// <summary>Seated pose (customers on chairs). Generated from the front idle frames, see BuildSitFrame.</summary>
     public bool Sitting;
-    /// <summary>Holding something in both hands: side views get an arm reaching forward (BuildCarrySide).</summary>
+    /// <summary>Holding something in both hands: arms stop swinging, side views get an arm reaching forward.</summary>
     public bool Carrying;
 
     /// <summary>Adds the animator if the sheet exists, otherwise returns null (keep the placeholder sprite).</summary>
@@ -47,6 +51,8 @@ public class CharacterAnimator : MonoBehaviour
         lastDir = dir;
 
         int frame = moving ? 2 + (int)(time * walkFps) % 4 : (int)(time * idleFps) % 2;
+        if (bobPixels == null) bobPixels = BuildBob();
+        BodyBob = -bobPixels[dir, frame] / frames[dir, frame].pixelsPerUnit;
         if (Sitting && !moving)
         {
             if (sitFrames == null) sitFrames = new[] { BuildSitFrame(frames[0, 0]), BuildSitFrame(frames[0, 1]) };
@@ -130,47 +136,97 @@ public class CharacterAnimator : MonoBehaviour
     }
 
     /// <summary>
-    /// Carrying, facing right: the hanging arm is painted over with the torso and a new arm reaches forward at
-    /// chest height, ending in a hand just past the body (the held item is drawn there by HandCarry).
-    /// The left-facing pose is the mirror image (the sheet's left row is a mirror of the right row too).
+    /// Carrying, facing the camera or away: the arms stop swinging (they are copied from the idle frame) and the
+    /// sprite's own hands are painted over with the sleeve, because HandCarry draws the hands under the item.
+    /// Arms are columns 9-11 / 20-22, rows 19-24 in both the front and the back view.
+    /// </summary>
+    private Sprite BuildCarryFrontBack(Sprite src, Sprite idle)
+    {
+        var px = Copy(src, out var get);
+        if (px == null) return null;
+        Copy(idle, out var idleGet);
+        Color32 skin = SkinColor();
+        foreach (int x in new[] { 9, 10, 11, 20, 21, 22 })
+        {
+            Color32 sleeve = idleGet(x < 16 ? 10 : 21, 20);
+            for (int row = 19; row <= 24; row++)
+            {
+                Color32 c = idleGet(x, row);
+                if (row <= 23 && Same(c, skin)) c = sleeve;
+                Put(px, x, row, c);
+            }
+        }
+        return ToSprite(px, src.pixelsPerUnit);
+    }
+
+    /// <summary>
+    /// Carrying, facing right: the swinging arm is removed (torso copied from the idle frame without the arm) and
+    /// one arm reaches diagonally from the shoulder (15-16, 19) to the front of the body (19, 22), where HandCarry
+    /// puts the hand under the item. The left-facing pose is the mirror image.
     /// </summary>
     private Sprite BuildCarrySide(Sprite src, Sprite idle)
     {
         var px = Copy(src, out var get);
         if (px == null) return null;
         Copy(idle, out var idleGet);
-        Color32 outline = get(12, 21);
-        Color32 sleeve = idleGet(15, 20);
         Color32 skin = SkinColor();
-        // hide the hanging / swinging arm behind a plain torso
+        Color32 sleeve = idleGet(15, 20);
+        // torso without the arm
         for (int row = 19; row <= 23; row++)
-        {
-            Color32 torso = idleGet(13, row);
-            for (int x = 13; x <= 18; x++) Put(px, x, row, torso);
-        }
-        // forward arm (rows 20-21) crossing the body edge at column 19
-        for (int x = 14; x <= 20; x++) { Put(px, x, 20, sleeve); Put(px, x, 21, Darker(sleeve, 0.85f)); }
-        for (int x = 19; x <= 22; x++) { Put(px, x, 19, outline); Put(px, x, 22, outline); }
-        Put(px, 21, 20, skin); Put(px, 22, 20, skin);
-        Put(px, 21, 21, Darker(skin, 0.85f)); Put(px, 22, 21, Darker(skin, 0.85f));
-        Put(px, 23, 20, outline); Put(px, 23, 21, outline);
+            for (int x = 12; x <= 19; x++)
+                Put(px, x, row, x >= 13 && x <= 17 ? idleGet(13, row) : idleGet(x, row));
+        // a hand swinging below the belt in some walk frames -> trousers
+        Color32 pants = idleGet(13, 24);
+        for (int row = 24; row <= 25; row++)
+            for (int x = 11; x <= 20; x++)
+                if (Same(get(x, row), skin)) Put(px, x, row, pants);
+        // arm reaching forward and down
+        Color32 shade = Darker(sleeve, 0.85f);
+        Put(px, 15, 19, sleeve); Put(px, 16, 19, sleeve);
+        Put(px, 16, 20, sleeve); Put(px, 17, 20, shade);
+        Put(px, 17, 21, sleeve); Put(px, 18, 21, shade);
+        Put(px, 18, 22, sleeve); Put(px, 19, 22, shade);
         return ToSprite(px, src.pixelsPerUnit);
     }
+
+    private static bool Same(Color32 a, Color32 b) => a.a > 0 && Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 12;
 
     private Sprite[,] BuildCarryFrames()
     {
         var c = new Sprite[4, 6];
         for (int f = 0; f < 6; f++)
         {
-            c[0, f] = frames[0, f]; // front / back: the item covers the arms (HandCarry draws the hands)
-            c[3, f] = frames[3, f];
+            c[0, f] = BuildCarryFrontBack(frames[0, f], frames[0, 0]);
+            c[3, f] = BuildCarryFrontBack(frames[3, f], frames[3, 0]);
             var right = BuildCarrySide(frames[2, f], frames[2, 0]);
-            if (right == null) return frames;
+            if (right == null || c[0, f] == null || c[3, f] == null) return frames;
             c[2, f] = right;
             var px = Copy(right, out _);
             c[1, f] = ToSprite(px, right.pixelsPerUnit, true);
         }
         return c;
+    }
+
+    /// <summary>How far the head is below its idle position in each frame (pixels), so held items bob with it.</summary>
+    private int[,] BuildBob()
+    {
+        var b = new int[4, 6];
+        for (int d = 0; d < 4; d++)
+        {
+            int top0 = TopRow(frames[d, 0]);
+            for (int f = 0; f < 6; f++) b[d, f] = Mathf.Max(0, TopRow(frames[d, f]) - top0);
+        }
+        return b;
+    }
+
+    private static int TopRow(Sprite s)
+    {
+        var px = Copy(s, out var get);
+        if (px == null) return 0;
+        for (int row = 0; row < 32; row++)
+            for (int x = 0; x < 32; x++)
+                if (get(x, row).a > 0) return row;
+        return 0;
     }
 
     /// <summary>Skin colour of the character (most common colour on the face of the first frame).</summary>

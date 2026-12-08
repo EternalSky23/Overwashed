@@ -3,11 +3,12 @@ using UnityEngine;
 
 /// <summary>
 /// Carry pose for characters holding something in both hands (the player and the customers).
-///  - facing the camera: the item is held in front of the belly, a hand on each side of it
-///  - facing left / right: the character sprite switches to a pose with the arm reaching forward
-///    (CharacterAnimator.Carrying) and the item hangs from that hand in front of the body
-///  - facing away: the item is in front of them, so it peeks out on both sides behind the body
-/// The item bobs while walking. Hands use the character's skin colour.
+/// The hands are always under the item's bottom corners, so it rests on them:
+///  - facing the camera: the item is in front of the belly, a hand under each bottom corner
+///  - facing left / right: CharacterAnimator draws one arm reaching forward; the item's near bottom corner rests
+///    on that hand in front of the body
+///  - facing away: the item is in front of the chest, hidden by the body; the hands show at the sides
+/// Item and hands follow the body's walking bob (CharacterAnimator.BodyBob). Hands use the skin colour.
 /// </summary>
 public class HandCarry : MonoBehaviour
 {
@@ -17,6 +18,11 @@ public class HandCarry : MonoBehaviour
     private SpriteRenderer handL, handR;
     private CharacterAnimator anim;
     private float bob;
+    private Shape shape;
+
+    /// <summary>Opaque area of the item's sprite in its local units (pivot at the centre).</summary>
+    private struct Shape { public float minX, maxX, minY, bottomMinX, bottomMaxX; }
+    private static readonly System.Collections.Generic.Dictionary<Sprite, Shape> shapes = new System.Collections.Generic.Dictionary<Sprite, Shape>();
 
     public bool IsCarrying => item != null;
     public Transform Item => item;
@@ -49,7 +55,39 @@ public class HandCarry : MonoBehaviour
         baseScale = scale;
         item.SetParent(transform, false);
         item.localRotation = Quaternion.identity;
+        var sr = t.GetComponent<SpriteRenderer>();
+        shape = ShapeOf(sr != null ? sr.sprite : null);
     }
+
+    private static Shape ShapeOf(Sprite sp)
+    {
+        var whole = new Shape { minX = -0.5f, maxX = 0.5f, minY = -0.5f, bottomMinX = -0.4f, bottomMaxX = 0.4f };
+        if (sp == null) return whole;
+        if (shapes.TryGetValue(sp, out var cached)) return cached;
+        var tex = sp.texture;
+        if (tex == null || !tex.isReadable) return shapes[sp] = whole;
+        var r = sp.rect;
+        int w = (int)r.width, h = (int)r.height, x0 = (int)r.x, y0 = (int)r.y;
+        int minX = w, maxX = -1, minY = h, bMin = w, bMax = -1;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                if (tex.GetPixel(x0 + x, y0 + y).a < 0.5f) continue;
+                minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x);
+                if (y < minY) { minY = y; bMin = x; bMax = x; }
+                else if (y == minY) { bMin = Mathf.Min(bMin, x); bMax = Mathf.Max(bMax, x); }
+            }
+        if (maxX < 0) return shapes[sp] = whole;
+        float ppu = sp.pixelsPerUnit, px = sp.pivot.x, py = sp.pivot.y;
+        return shapes[sp] = new Shape
+        {
+            minX = (minX - px) / ppu, maxX = (maxX + 1 - px) / ppu, minY = (minY - py) / ppu,
+            bottomMinX = (bMin - px) / ppu, bottomMaxX = (bMax + 1 - px) / ppu,
+        };
+    }
+
+    /// <summary>A point on the character's 32 px frame (pixel edges, rows from the top) in local units.</summary>
+    private static Vector2 P(float col, float row) => new Vector2((col - 16f) / 24f, (16f - row) / 24f);
 
     /// <summary>Stop carrying (the item was put down or destroyed elsewhere).</summary>
     public void Drop()
@@ -70,40 +108,56 @@ public class HandCarry : MonoBehaviour
             if (handL.enabled) handL.enabled = handR.enabled = false;
             return;
         }
-        bob = moving ? bob + Time.deltaTime * 14f : 0f;
-        float dy = moving ? Mathf.Abs(Mathf.Sin(bob)) * 0.035f : 0f;
+        float dy;
+        if (anim != null) dy = anim.BodyBob;
+        else { bob = moving ? bob + Time.deltaTime * 14f : 0f; dy = moving ? -Mathf.Abs(Mathf.Sin(bob)) * 0.04f : 0f; }
+        var up = new Vector2(0f, dy);
 
         int dir; // 0 down, 1 left, 2 right, 3 up (same as CharacterAnimator)
         if (Mathf.Abs(facing.x) > Mathf.Abs(facing.y)) dir = facing.x < 0f ? 1 : 2;
         else dir = facing.y > 0f ? 3 : 0;
 
         const int front = 12;
-        float small = baseScale * 0.8f;
-        float half = small * 0.5f; // held items are about one unit wide at scale 1
+        const float px = 1f / 24f;
+        float k = baseScale * 0.6f; // held items are about one unit wide at scale 1
+        item.localScale = Vector3.one * k;
         switch (dir)
         {
             case 0:
-                item.localScale = Vector3.one * small;
-                item.localPosition = new Vector3(0f, -0.28f + dy, 0f);
-                Hands(true, true, new Vector2(-half + 0.02f, -0.3f + dy), new Vector2(half - 0.02f, -0.3f + dy), front + 4);
+            {
+                // bottom edge at the hips (row 25), hands under both bottom corners
+                float bottom = P(0, 25).y + dy;
+                float cx = -(shape.minX + shape.maxX) * 0.5f * k;
+                item.localPosition = new Vector3(cx, bottom - shape.minY * k, 0f);
+                var l = new Vector2(cx + shape.bottomMinX * k + px, bottom);
+                var r = new Vector2(cx + shape.bottomMaxX * k - px, bottom);
+                Hands(true, true, l, r, front + 4);
                 setSorting?.Invoke(front);
                 break;
+            }
             case 1:
             case 2:
-                // the generated side pose has its hand at pixel (22, 20.5) of the 32 px frame
+            {
+                // the arm drawn by CharacterAnimator ends at (19, 22); the hand is just in front of it and the
+                // item's near bottom corner rests on it
                 float s = dir == 2 ? 1f : -1f;
-                item.localScale = Vector3.one * small;
-                item.localPosition = new Vector3(s * (0.25f + half * 0.85f), -0.24f + dy, 0f);
-                var hand = new Vector2(s * 0.25f, -0.19f + dy);
+                var hand = P(16f + s * 5f, 24f) + up;
+                float corner = s > 0 ? shape.bottomMinX : shape.bottomMaxX;
+                item.localPosition = new Vector3(hand.x - s * px - corner * k, hand.y - shape.minY * k, 0f);
                 Hands(dir == 1, dir == 2, hand, hand, front + 4);
                 setSorting?.Invoke(front);
                 break;
+            }
             default:
-                item.localScale = Vector3.one * baseScale;
-                item.localPosition = new Vector3(0f, -0.12f + dy, 0f);
-                Hands(false, false, Vector2.zero, Vector2.zero, 0);
+            {
+                // in front of the chest, hidden by the body (smaller so nothing peeks out around the head)
+                item.localScale = Vector3.one * baseScale * 0.5f;
+                float bottom = P(0, 24).y + dy;
+                item.localPosition = new Vector3(0f, bottom - shape.minY * baseScale * 0.5f, 0f);
+                Hands(true, true, P(9f, 21f) + up, P(23f, 21f) + up, front - 1);
                 setSorting?.Invoke(5);
                 break;
+            }
         }
     }
 

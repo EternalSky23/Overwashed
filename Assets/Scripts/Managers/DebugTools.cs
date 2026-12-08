@@ -205,6 +205,13 @@ public class DebugTools : MonoBehaviour
         p.Face(Vector2.right);
         yield return new WaitForSeconds(0.2f);
         yield return ShotNow("05b_player_holding.png");
+        foreach (var (d, n) in new[] { (Vector2.down, "down"), (Vector2.left, "left"), (Vector2.up, "up") })
+        {
+            p.Face(d);
+            yield return new WaitForSeconds(0.2f);
+            yield return ShotNow("05b_hold_" + n + ".png");
+        }
+        p.Face(Vector2.right);
         if (p.IsHolding) g.Counter.ForcePlace(p.Release());
         // a finished suit is delivered: it waits on the counter until its customer comes for it
         var done = om.SpawnOrder(ClothType.Suit, false, g.Counter);
