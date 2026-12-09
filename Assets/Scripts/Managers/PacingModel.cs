@@ -24,7 +24,7 @@ using UnityEngine;
 public static class PacingModel
 {
     private static readonly Dictionary<ProcessStep, Vector2> stationPos = new Dictionary<ProcessStep, Vector2>();
-    private static Vector2 counterPos = new Vector2(-40f, -0.5f);
+    private static Vector2 counterPos = RoomManager.Front(0f, -0.5f);
 
     public struct Estimate
     {
@@ -46,7 +46,7 @@ public static class PacingModel
             case ProcessStep.StainRemoval: return B.stainRemoveTime;
             case ProcessStep.HandWash: return (1f / Mathf.Max(0.01f, B.scrubPerPress)) / Mathf.Max(1f, B.assumedPressesPerSecond);
             case ProcessStep.Iron: return B.ironFillTime * (B.ironZoneMin + B.ironZoneMax) * 0.5f;
-            case ProcessStep.Fold: return B.foldTime;
+            case ProcessStep.Fold: return B.foldTime + B.returnBagTime; // fold, then bag
         }
         return 0f;
     }

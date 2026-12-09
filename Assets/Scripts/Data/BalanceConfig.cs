@@ -55,8 +55,19 @@ public class BalanceConfig : ScriptableObject
     public float minSpawnGap = 6f;
     [Tooltip("Seconds a customer waits in line for the player to take the order before leaving.")]
     public float queuePatience = 25f;
-    [Tooltip("Seconds a returning customer waits at the counter when the cloth is not ready (late).")]
+    [Tooltip("Seconds a returning customer waits patiently when the cloth is not ready (late). After that they are " +
+             "furious but still wait for their clothes (nobody leaves without them).")]
     public float pickupWait = 18f;
+    [Range(0f, 1f), Tooltip("Pay for a cloth handed over after the customer got furious.")]
+    public float furiousMultiplier = 0.25f;
+
+    [Header("Returns (nothing is thrown away: every cloth goes back to its customer)")]
+    [Tooltip("Handing a cloth back unfinished: the customer is refunded this x the cloth's compensation.")]
+    public float returnCompensation = 0.5f;
+    [Tooltip("Handing a ruined cloth back: the customer is paid this x the cloth's compensation.")]
+    public float ruinedCompensation = 1.5f;
+    [Tooltip("Pack station: seconds of E to bag a ruined / unfinished cloth for return (no folding). A finished one is folded (foldTime) and then bagged (this).")]
+    public float returnBagTime = 0.5f;
     [Tooltip("A cloth delivered early: its customer comes back within this many seconds.")]
     public float readyNotice = 8f;
     [Tooltip("The first customer in line rings the counter bell again every N seconds.")]

@@ -3,9 +3,9 @@ using UnityEngine;
 
 /// <summary>
 /// Hired staff (TA feedback "金錢使用方式: 雇用員工"). Bought in the shop (B), paid a wage every 30 s.
-///  - Runner : empties finished machines onto the workshop tables, and carries packed clothes
-///             (finished, no defect) to the Pickup counter and hands them over.
-///  - Folder : helps at the Fold table and the Stain Remover at half speed.
+///  - Runner : empties finished machines onto the workshop tables, brings ruined clothes to the Pack station, and carries bagged clothes
+///             (green, or return bags) to the Pickup counter and hands them over.
+///  - Folder : helps at the Pack station (folds, bags ruined clothes) and the Stain Remover at half speed.
 /// Assistants never fix mistakes and never put clothes INTO machines: the player keeps the decisions.
 /// </summary>
 public class Assistant : MonoBehaviour
@@ -49,15 +49,18 @@ public class Assistant : MonoBehaviour
         // a body, so the player bumps into staff instead of walking through them
         var rb = gameObject.AddComponent<Rigidbody2D>();
         rb.bodyType = RigidbodyType2D.Kinematic;
-        var col = gameObject.AddComponent<CircleCollider2D>();
+        var col = body = gameObject.AddComponent<CircleCollider2D>();
         col.radius = 0.3f;
         col.offset = new Vector2(0f, -0.15f);
         Fx.AddShadow(transform, new Vector2(0f, -0.55f), 0.8f, 9);
         label = WorldText.Create(transform, new Vector2(0f, 0.75f), "", 0.22f, new Color(0.7f, 0.95f, 1f), 31);
     }
 
+    private CircleCollider2D body;
+
     private void Update()
     {
+        if (body != null) body.enabled = !RoomManager.NearDoorway(transform.position); // the player passes in the doorway
         if (GameManager.Instance == null || !GameManager.Instance.IsRunning) { Animate(false); return; }
         bool moving = Kind == Role.Runner ? RunnerUpdate() : FolderUpdate();
         Animate(moving);
@@ -112,7 +115,7 @@ public class Assistant : MonoBehaviour
             {
                 foreach (var cl in from.ClothesHere())
                 {
-                    if (cl.IsFinished && !cl.NeedsRepair && cl.Order != null) { c = cl; break; }
+                    if (ReadyToHandBack(cl) || (to == game.FoldTable && NeedsBag(cl))) { c = cl; break; }
                 }
                 if (c != null) c = from.NpcTake(c) as ClothBase;
             }
@@ -129,8 +132,8 @@ public class Assistant : MonoBehaviour
         if (carrying == null) return false;
         if ((carrying as Object) == null) { carrying = null; to = null; return false; }
 
-        // order gone while carrying: the cloth is useless now
-        if (carrying.IsBroken) to = game.Trash;
+        // ruined while carrying: it goes back to its customer too, bagged at the Pack station first
+        if (NeedsBag(carrying) && to != game.FoldTable) to = game.FoldTable.HasFreeSlot() ? game.FoldTable : FreeTable();
         if (to == null) to = FreeTable();
         if (to == null) return false; // wait until a table is free
 
@@ -139,13 +142,9 @@ public class Assistant : MonoBehaviour
 
         var c2 = carrying;
         carrying = null;
-        if (to is TrashStation)
+        if (to is CounterStation counter)
         {
-            Destroy(c2.gameObject);
-        }
-        else if (to is CounterStation counter)
-        {
-            if (c2.IsFinished && !c2.NeedsRepair && c2.Order != null && OrderManager.Instance != null)
+            if (ReadyToHandBack(c2) && OrderManager.Instance != null)
             {
                 if (!OrderManager.Instance.CanDeliver(c2)) { carrying = c2; return true; } // counter full: wait
 
@@ -172,7 +171,7 @@ public class Assistant : MonoBehaviour
             if (st == null || st.Room != Room.Back || st is MachineStation) continue;
             foreach (var c in st.ClothesHere())
             {
-                if (c.IsFinished && !c.NeedsRepair && c.Order != null && !c.Order.Closed)
+                if (ReadyToHandBack(c))
                 {
                     from = st;
                     to = game.PickupCounter;
@@ -180,7 +179,22 @@ public class Assistant : MonoBehaviour
                 }
             }
         }
-        // 2. finished machines -> table
+        // 2. ruined clothes lying in the workshop -> the Pack station, to be bagged for their customers
+        if (game.FoldTable.HasFreeSlot())
+        {
+            foreach (var st in game.Stations)
+            {
+                if (st == null || st.Room != Room.Back || st is MachineStation || st == game.FoldTable) continue;
+                foreach (var c in st.ClothesHere())
+                {
+                    if (!NeedsBag(c)) continue;
+                    from = st;
+                    to = game.FoldTable;
+                    return;
+                }
+            }
+        }
+        // 3. finished machines -> table
         var table = FreeTable();
         if (table == null) return;
         foreach (var st in game.Stations)
@@ -193,6 +207,15 @@ public class Assistant : MonoBehaviour
             }
         }
     }
+
+    /// <summary>In its bag from the Pack station: green (done) or a return bag. Either way it goes to the Pickup
+    /// counter for its customer. (Giving one back unfinished is the player's call, never the Runner's.)</summary>
+    private static bool ReadyToHandBack(ClothBase c)
+        => c != null && c.Order != null && !c.Order.Closed && (c.ReturnBagged || (c.IsFinished && !c.NeedsRepair && !c.IsBroken));
+
+    /// <summary>Ruined and not bagged yet: it goes to the Pack station first.</summary>
+    private static bool NeedsBag(ClothBase c)
+        => c != null && c.IsBroken && !c.ReturnBagged && c.Order != null && !c.Order.Closed;
 
     private Station FreeTable()
     {
@@ -215,23 +238,25 @@ public class Assistant : MonoBehaviour
         return p + new Vector2(0f, -size.y * 0.5f - 0.45f);
     }
 
+    private readonly NavPath nav = new NavPath();
+
     /// <summary>Walk to p, using the door when p is in the other room. Returns true while moving.</summary>
     private bool WalkTo(Vector2 p)
     {
-        var here = RoomManager.RoomOf(transform.position);
-        Vector2 goal = RoomManager.RoomOf(p) == here ? p : RoomManager.DoorOf(here);
         Vector2 pos = transform.position;
-        if (Vector2.Distance(pos, goal) < 0.06f)
+        Vector2 goal = RoomManager.ViaRoomDoor(pos, p, out bool lane);
+        if (lane)
         {
-            if (goal != p)
-            {
-                transform.position = RoomManager.ArriveOf(RoomManager.Other(here));
-                return true;
-            }
-            return false;
+            // straight through the doorway between the rooms
+            Vector2 through = Vector2.MoveTowards(pos, goal, speed * Time.deltaTime);
+            lastMove = through - pos;
+            transform.position = through;
+            return true;
         }
-        Vector2 next = Vector2.MoveTowards(pos, goal, speed * PuddleStation.SpeedAt(pos) * Time.deltaTime);
-        next = Crowd.Avoid(transform, next, goal);
+        if (Vector2.Distance(pos, goal) < 0.06f) return false;
+        Vector2 step = nav.Next(pos, goal); // around stations, not through them
+        Vector2 next = Vector2.MoveTowards(pos, step, speed * PuddleStation.SpeedAt(pos) * Time.deltaTime);
+        if (!RoomManager.NearDoorway(pos)) next = Crowd.Avoid(transform, next, goal);
         lastMove = next - pos;
         if (anim == null && Mathf.Abs(lastMove.x) > 0.001f) sr.flipX = lastMove.x < 0f;
         transform.position = next;

@@ -16,7 +16,7 @@ public class UpgradeKit : MonoBehaviour, IHoldable
     {
         sr = gameObject.AddComponent<SpriteRenderer>();
         sr.sprite = PixelArt.Get("kit");
-        sr.sortingOrder = 4;
+        sr.sortingOrder = -45; // lies on the floor: under everyone standing (Crowd uses -40 and up)
         var col = gameObject.AddComponent<CircleCollider2D>();
         col.isTrigger = true;
         col.radius = 0.45f;

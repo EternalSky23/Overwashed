@@ -12,7 +12,6 @@ public class CharacterAnimator : MonoBehaviour
     private Sprite[,] frames;
     private float time;
     private int lastDir;
-    private Sprite[] sitFrames;
     private Sprite[,] carryFrames;
     private Color? skin;
     private int[,] bobPixels;
@@ -22,8 +21,6 @@ public class CharacterAnimator : MonoBehaviour
     /// <summary>Vertical offset (local units) of the body in the current frame: walking frames dip by a pixel.</summary>
     public float BodyBob { get; private set; }
 
-    /// <summary>Seated pose (customers on chairs). Generated from the front idle frames, see BuildSitFrame.</summary>
-    public bool Sitting;
     /// <summary>Holding something in both hands: arms stop swinging, side views get an arm reaching forward.</summary>
     public bool Carrying;
 
@@ -55,11 +52,6 @@ public class CharacterAnimator : MonoBehaviour
         int frame = moving ? 2 + (int)(time * walkFps) % 4 : (int)(time * idleFps) % 2;
         if (bobPixels == null) bobPixels = BuildBob();
         BodyBob = -bobPixels[dir, frame] / frames[dir, frame].pixelsPerUnit;
-        if (Sitting && !moving)
-        {
-            if (sitFrames == null) sitFrames = new[] { BuildSitFrame(frames[0, 0]), BuildSitFrame(frames[0, 1]) };
-            if (sitFrames[frame] != null) { sr.sprite = sitFrames[frame]; return; }
-        }
         if (Carrying)
         {
             if (carryFrames == null) carryFrames = BuildCarryFrames();
@@ -144,34 +136,6 @@ public class CharacterAnimator : MonoBehaviour
     }
 
     private static Color32 Darker(Color32 c, float f) => new Color32((byte)(c.r * f), (byte)(c.g * f), (byte)(c.b * f), c.a);
-
-    /// <summary>
-    /// Seated (front view): the forearms bend forward so the hands rest on the knees, and the thighs become a
-    /// wide "lap" pointing at the camera (rows 24-25). Shins and shoes stay where they are, so the feet are on the
-    /// floor and the chair's seat shows on both sides of the lap.
-    /// </summary>
-    private Sprite BuildSitFrame(Sprite src)
-    {
-        var px = Copy(src, out var get);
-        if (px == null) return null;
-        Color32 outline = get(9, 21);
-        Color32 pants = get(12, 25);
-        Color32 skin = SkinColor();
-        // hanging forearms -> sleeves only (the hands move to the lap)
-        for (int row = 21; row <= 23; row++)
-        {
-            Put(px, 10, row, get(10, 20)); Put(px, 11, row, get(11, 20));
-            Put(px, 20, row, get(20, 20)); Put(px, 21, row, get(21, 20));
-        }
-        // lap: thighs seen from the front
-        for (int row = 24; row <= 25; row++)
-            for (int x = 9; x <= 22; x++)
-                Put(px, x, row, x == 9 || x == 22 ? outline : row == 25 && (x == 15 || x == 16) ? Darker(pants, 0.75f) : pants);
-        // hands resting on the knees
-        foreach (int x in new[] { 11, 12, 19, 20 }) { Put(px, x, 24, skin); }
-        foreach (int x in new[] { 11, 12, 19, 20 }) { Put(px, x, 25, Darker(skin, 0.85f)); }
-        return ToSprite(px, src.pixelsPerUnit);
-    }
 
     /// <summary>
     /// Carrying, facing the camera or away: the arms stop swinging (they are copied from the idle frame) and the

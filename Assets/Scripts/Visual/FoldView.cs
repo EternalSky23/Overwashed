@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Folding a cloth on the Fold &amp; Pack table, drawn as real folds: the cloth picture is cut into flaps and
+/// Folding a cloth on the Pack station, drawn as real folds: the cloth picture is cut into flaps and
 /// each flap flips over its fold line onto the rest (its back side, a little darker, shows once it has turned).
 ///  Fold 1: the left side (with the sleeve) over to the right.
 ///  Fold 2: the right side over to the left.

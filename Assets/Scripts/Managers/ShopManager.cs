@@ -53,7 +53,7 @@ public class ShopManager : MonoBehaviour
         items.Add(new Item
         {
             Name = "Hire a Folder",
-            Desc = "Helps at the Fold table and Stain Remover (half speed).",
+            Desc = "Helps at the Pack station (folds, bags ruined clothes) and the Stain Remover (half speed).",
             Price = () => B.folderHire,
             Available = () => !HasStaff(Assistant.Role.Folder),
             State = () => HasStaff(Assistant.Role.Folder) ? "HIRED" : $"wage ${B.wagePer30s}/30s",

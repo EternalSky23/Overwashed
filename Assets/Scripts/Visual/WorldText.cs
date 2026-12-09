@@ -25,6 +25,7 @@ public class WorldText : MonoBehaviour
         wt.shadow = MakeMesh(go.transform, new Vector2(0.03f, -0.03f), height, new Color(0f, 0f, 0f, 0.75f), sortingOrder);
         wt.main = MakeMesh(go.transform, Vector2.zero, height, color, sortingOrder + 1);
         wt.SetText(text);
+        WorldOverlay.Detach(go.transform, parent, localPos);
         return wt;
     }
 

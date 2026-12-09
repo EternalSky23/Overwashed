@@ -2,9 +2,15 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 小孩搗亂: runs to a cloth that is NOT inside a machine (counter, tables, rack, work tables)
-/// and stains it. The cloth goes back to the first step of its procedure.
+/// 小孩搗亂: smears ONE cloth that is not inside a machine, then runs out through the street entrance.
+/// The cloth goes back to the first step of its procedure. Its round:
+///   1. coming in, it looks at the front desk (the Drop-off counter and the shelf behind it): a cloth there -> smear it;
+///   2. otherwise it goes into the workshop and looks at the rack, Repair Bench, Stain Remover, Pack station and
+///      every table, one after another, always the nearest one it hasn't looked at yet: a cloth there -> smear it;
+///   3. nothing anywhere: back to the front desk for one more look; still nothing -> it leaves.
 /// Press Space near the kid (or click it) to shoo them away.
+/// The kid walks around stations (NavPath) but crawls under the low rails between the counters: slowly and ducked,
+/// so that is a good moment to catch them.
 /// </summary>
 public class Kid : MonoBehaviour
 {
@@ -12,27 +18,47 @@ public class Kid : MonoBehaviour
 
     [SerializeField] private float speed = 2.4f;
     [SerializeField] private float fleeSpeed = 5f;
-    [SerializeField] private float giveUpTime = 18f;
+    /// <summary>Safety net: leaves after this long whatever happens.</summary>
+    [SerializeField] private float giveUpTime = 120f;
+    /// <summary>Stands at a station this long, looking for a cloth.</summary>
+    private const float LookTime = 0.5f;
 
-    private enum Mode { Seeking, Fleeing }
+    private enum Mode { FrontFirst, Tour, FrontLast, Smear, Fleeing }
 
-    private Mode mode = Mode.Seeking;
+    private Mode mode = Mode.FrontFirst;
+    /// <summary>Where to go on when the cloth it was after is gone (taken by the player).</summary>
+    private Mode resumeMode;
     private Vector2 door;
     private List<Station> stations;
     private ClothBase targetCloth;
-    private Vector2 wanderPoint;
+    /// <summary>Workshop stations not looked at yet, and the one it is going to now.</summary>
+    private readonly List<Station> toVisit = new List<Station>();
+    private Station visiting;
+    private float lookTimer;
+    private bool walked;
     private float lifeTime;
-    private float retargetTimer;
+
+    /// <summary>For the tests: the stations looked at, in order.</summary>
+    public readonly List<Station> Visited = new List<Station>();
+    public bool HasLeftForGood => mode == Mode.Fleeing;
     private SpriteRenderer sr;
     private float anim;
     private CharacterAnimator animator;
     private Vector2 lastMove = Vector2.down;
 
+    /// <summary>A kid up to mischief (not running off) in that room.</summary>
+    public static bool AnyIn(Room room)
+    {
+        foreach (var k in All)
+            if (k != null && k.mode != Mode.Fleeing && RoomManager.RoomOf(k.transform.position) == room) return true;
+        return false;
+    }
+
     public static Kid FindNear(Vector2 pos, float radius)
     {
         foreach (var k in All)
         {
-            if (k != null && k.mode == Mode.Seeking && Vector2.Distance(pos, k.transform.position) <= radius) return k;
+            if (k != null && k.mode != Mode.Fleeing && Vector2.Distance(pos, k.transform.position) <= radius) return k;
         }
         return null;
     }
@@ -41,7 +67,6 @@ public class Kid : MonoBehaviour
     {
         door = doorPos;
         stations = allStations;
-        wanderPoint = doorPos + new Vector2(3f, 3f);
         // the kid can be anywhere: tell the player which room
         HUD.Toast(RoomManager.Instance != null && RoomManager.Instance.Current != Room.Front
             ? "A kid ran into the FRONT DESK! Go shoo them away!" : "A kid ran into the shop! Shoo them away (Space / click)!", HUD.Warn);
@@ -50,7 +75,10 @@ public class Kid : MonoBehaviour
     private void Awake()
     {
         All.Add(this);
-        sr = gameObject.AddComponent<SpriteRenderer>();
+        // the picture is a child, so ducking can squash it down to the floor (feet stay put)
+        body = new GameObject("Body").transform;
+        body.SetParent(transform, false);
+        sr = body.gameObject.AddComponent<SpriteRenderer>();
         sr.sprite = PixelArt.Get("kid");
         sr.sortingOrder = 11;
         Crowd.Register(gameObject);
@@ -73,92 +101,229 @@ public class Kid : MonoBehaviour
 
         lifeTime += Time.deltaTime;
         anim += Time.deltaTime * 16f;
-        if (animator != null) animator.Set(lastMove, true);
-        else sr.transform.localScale = new Vector3(1f, 1f + Mathf.Abs(Mathf.Sin(anim)) * 0.1f, 1f);
+        if (animator != null) animator.Set(lastMove, walked);
+        walked = false;
+        UpdateDuck();
 
         if (mode == Mode.Fleeing)
         {
-            Vector2 exit = door + Vector2.down * 1.0f;
-            if (WalkTo(exit, fleeSpeed) && Vector2.Distance(transform.position, exit) < 0.2f) Destroy(gameObject);
+            // out through the street entrance, then gone
+            Vector2 exit = RoomManager.Street;
+            WalkTo(exit, fleeSpeed);
+            if (Vector2.Distance(transform.position, exit) < 0.2f) Destroy(gameObject);
             return;
         }
+        if (lifeTime > giveUpTime) { mode = Mode.Fleeing; return; }
 
-        if (lifeTime > giveUpTime)
+        Vector2 pos = transform.position;
+        switch (mode)
         {
-            mode = Mode.Fleeing;
-            return;
-        }
+            case Mode.FrontFirst:
+            case Mode.FrontLast:
+                // look over the front desk (coming back from the workshop: once it is in there)
+                if (RoomManager.RoomOf(pos) != Room.Front) { WalkTo(RoomManager.FrontArrive, speed); break; }
+                var front = NearestCloth(st => RoomManager.RoomOf(st.transform.position) == Room.Front);
+                if (front != null) GoSmear(front);
+                else if (mode == Mode.FrontFirst) StartTour();
+                else mode = Mode.Fleeing; // nothing anywhere: off it goes
+                break;
 
-        retargetTimer -= Time.deltaTime;
-        if (!IsValidTarget(targetCloth) || retargetTimer <= 0f)
-        {
-            targetCloth = PickTarget();
-            retargetTimer = 1f;
-        }
+            case Mode.Tour:
+                if (visiting == null)
+                {
+                    visiting = NearestUnvisited(pos);
+                    lookTimer = 0f;
+                    if (visiting == null) { mode = Mode.FrontLast; break; } // looked everywhere: back to the front
+                }
+                if (!AtStation(visiting)) { WalkTo(LookSpot(visiting), speed); break; }
+                lookTimer += Time.deltaTime; // stands there and looks
+                if (lookTimer < LookTime) break;
+                Visited.Add(visiting);
+                toVisit.Remove(visiting);
+                var here = visiting;
+                visiting = null;
+                var c = NearestCloth(st => st == here);
+                if (c != null) GoSmear(c);
+                break;
 
-        if (targetCloth == null)
-        {
-            // nothing to mess with: wander around
-            WalkTo(wanderPoint, speed);
-            if (Vector2.Distance(transform.position, wanderPoint) < 0.3f)
-            {
-                var b = RoomManager.BoundsOf(RoomManager.RoomOf(transform.position));
-                wanderPoint = new Vector2(Random.Range(b.xMin + 2f, b.xMax - 2f), Random.Range(b.yMin + 1.5f, b.yMin + 5f));
-            }
-            return;
+            case Mode.Smear:
+                if (!IsValidTarget(targetCloth)) { mode = resumeMode; break; } // the player took it: carry on looking
+                Vector2 tp = targetCloth.transform.position;
+                WalkTo(tp, speed);
+                if (CanReach(targetCloth))
+                {
+                    targetCloth.MakeDirty();
+                    HUD.Toast($"The kid smeared the {targetCloth.DisplayName}! Remove the stain and start over.", HUD.Bad);
+                    FloatingText.Spawn(tp + Vector2.up * 0.5f, "SPLAT!", new Color(0.6f, 0.4f, 0.2f));
+                    mode = Mode.Fleeing; // only one cloth, then straight out
+                }
+                break;
         }
+    }
 
-        Vector2 tp = targetCloth.transform.position;
-        WalkTo(tp, speed);
-        if (Vector2.Distance(transform.position, tp) < 0.7f)
+    private void GoSmear(ClothBase c)
+    {
+        targetCloth = c;
+        resumeMode = mode;
+        mode = Mode.Smear;
+    }
+
+    private void StartTour()
+    {
+        toVisit.Clear();
+        foreach (var st in stations)
+            if (st != null && st.KidCanReach && RoomManager.RoomOf(st.transform.position) == Room.Back) toVisit.Add(st);
+        visiting = null;
+        mode = Mode.Tour;
+    }
+
+    /// <summary>The workshop station nearest to p that it hasn't looked at yet.</summary>
+    private Station NearestUnvisited(Vector2 p)
+    {
+        toVisit.RemoveAll(st => st == null);
+        Station best = null;
+        float bd = float.MaxValue;
+        // from the front desk the way into the workshop is its door: measure from where it will come in
+        Vector2 from = RoomManager.RoomOf(p) == Room.Back ? p : RoomManager.BackArrive;
+        foreach (var st in toVisit)
         {
-            targetCloth.MakeDirty();
-            HUD.Toast($"The kid smeared the {targetCloth.DisplayName}! Remove the stain and start over.", HUD.Bad);
-            FloatingText.Spawn(tp + Vector2.up * 0.5f, "SPLAT!", new Color(0.6f, 0.4f, 0.2f));
-            mode = Mode.Fleeing;
+            float d = Vector2.Distance(from, st.transform.position);
+            if (d < bd) { bd = d; best = st; }
         }
+        return best;
+    }
+
+    /// <summary>Standing right at the station (feet next to its edge).</summary>
+    private bool AtStation(Station st)
+    {
+        if (st == null || st.Collider == null) return true;
+        Vector2 feet = (Vector2)transform.position + Vector2.down * 0.15f;
+        return Vector2.Distance(st.Collider.ClosestPoint(feet), feet) < 0.5f;
+    }
+
+    /// <summary>A free spot next to the station to look at it from: in front, at a side or behind, nearest first.</summary>
+    private Vector2 LookSpot(Station st)
+    {
+        var b = st.Collider != null ? st.Collider.bounds : new Bounds(st.transform.position, Vector3.one);
+        Vector2 pos = transform.position;
+        Vector2[] spots =
+        {
+            new Vector2(b.center.x, b.min.y - 0.25f), new Vector2(b.min.x - 0.45f, b.center.y + 0.15f),
+            new Vector2(b.max.x + 0.45f, b.center.y + 0.15f), new Vector2(b.center.x, b.max.y + 0.5f),
+        };
+        Vector2 best = st.transform.position;
+        float bd = float.MaxValue;
+        foreach (var s in spots)
+        {
+            if (!NavPath.Free(s, true)) continue;
+            float d = Vector2.Distance(pos, s);
+            if (d < bd) { bd = d; best = s; }
+        }
+        return best;
+    }
+
+    /// <summary>Close enough to smear it: next to the cloth, or standing right at the station it lies on (the kid
+    /// walks around stations now, so it stops at the edge of a table instead of on top of it).</summary>
+    private bool CanReach(ClothBase cloth)
+    {
+        Vector2 pos = transform.position;
+        if (Vector2.Distance(pos, cloth.transform.position) < 0.7f) return true;
+        var st = cloth.CurrentStation;
+        if (st == null || st.Collider == null) return false;
+        Vector2 feet = pos + Vector2.down * 0.15f;
+        return Vector2.Distance(st.Collider.ClosestPoint(feet), feet) < 0.45f;
     }
 
     /// <summary>Walk to p; when p is in the other room, go through the door first. True when in p's room.</summary>
     private bool WalkTo(Vector2 p, float s)
     {
-        var here = RoomManager.RoomOf(transform.position);
-        if (RoomManager.RoomOf(p) == here)
+        Vector2 pos = transform.position;
+        Vector2 goal = RoomManager.ViaRoomDoor(pos, p, out bool lane);
+        if (lane)
         {
-            MoveTowards(p, s);
-            return true;
+            // straight through the doorway between the rooms
+            Vector2 next = Vector2.MoveTowards(pos, goal, s * Time.deltaTime);
+            if (next != pos) { lastMove = next - pos; walked = true; }
+            transform.position = next;
+            return false;
         }
-        Vector2 doorPos = RoomManager.DoorOf(here);
-        MoveTowards(doorPos, s);
-        if (Vector2.Distance(transform.position, doorPos) < 0.15f)
-        {
-            transform.position = RoomManager.ArriveOf(RoomManager.Other(here));
-            wanderPoint = transform.position;
-        }
-        return false;
+        MoveTowards(goal, s);
+        return goal == p;
     }
+
+    private readonly NavPath nav = new NavPath(true); // may crawl under the rails
+    private Transform body;
+    private float duck;
+    private float crawlTime;
+    /// <summary>Feet below the kid's position (the picture is squashed towards them).</summary>
+    private const float FeetY = -0.45f;
+    /// <summary>Starts ducking this far before the rail, so it ducks under it instead of bumping into it.</summary>
+    private const float DuckAhead = 0.35f;
+
+    /// <summary>Getting down on all fours near a rail: lower and wider, feet on the floor; while under it, a little
+    /// crawling shuffle. Drawn behind the rail's bars meanwhile (Crowd).</summary>
+    private void UpdateDuck()
+    {
+        Vector2 pos = transform.position;
+        bool near = NavPath.UnderRail(pos, DuckAhead);
+        bool under = NavPath.UnderRail(pos);
+        duck = Mathf.MoveTowards(duck, near ? 1f : 0f, Time.deltaTime * 5f);
+        Crowd.SetCrawling(gameObject, near && duck > 0.3f);
+
+        float bounce = animator == null ? Mathf.Abs(Mathf.Sin(anim)) * 0.1f : 0f;
+        float sy = (1f + bounce) * (1f - 0.45f * duck);
+        float sx = 1f + 0.15f * duck;
+        crawlTime = under ? crawlTime + Time.deltaTime : 0f;
+        float rock = under ? Mathf.Sin(crawlTime * 11f) * 6f : 0f;   // hands and knees: rocking side to side
+        float hop = under ? Mathf.Abs(Mathf.Sin(crawlTime * 11f)) * 0.03f : 0f;
+        body.localScale = new Vector3(sx, sy, 1f);
+        body.localPosition = new Vector3(0f, FeetY * (1f - sy) + hop, 0f);
+        body.localRotation = Quaternion.Euler(0f, 0f, rock);
+    }
+    /// <summary>Crawling under a rail is slow.</summary>
+    private const float CrawlSpeed = 0.35f;
 
     private void MoveTowards(Vector2 p, float s)
     {
         Vector2 pos = transform.position;
-        Vector2 next = Crowd.Avoid(transform, Vector2.MoveTowards(pos, p, s * Time.deltaTime), p);
-        if (next != pos) lastMove = next - pos;
+        Vector2 via = RoomManager.ViaEntrance(pos, p, out bool lane); // in and out through the door, not the wall
+        Vector2 step = lane ? via : ThroughGap(pos, via, nav.Next(pos, via)); // around stations, under ropes
+        if (NavPath.UnderRail(pos)) s *= CrawlSpeed;
+        Vector2 next = Vector2.MoveTowards(pos, step, s * Time.deltaTime);
+        if (!lane && !RoomManager.NearDoorway(next)) next = Crowd.Avoid(transform, next, p);
+        if (next != pos) { lastMove = next - pos; walked = true; }
         if (animator == null && Mathf.Abs(next.x - pos.x) > 0.001f) sr.flipX = next.x < pos.x;
         transform.position = next;
     }
 
-    private bool IsValidTarget(ClothBase c)
+    /// <summary>Crossing a rope line: first line up with the middle of the gap between two posts, then duck
+    /// straight through it (not past a post at an angle).</summary>
+    private static Vector2 ThroughGap(Vector2 pos, Vector2 target, Vector2 step)
     {
-        return c != null && !c.IsBroken && !c.IsStained && !c.AwaitingPickup && c.CurrentStation != null && c.CurrentStation.KidCanReach;
+        var rope = NavPath.RopeNear(pos, 0.8f);
+        if (rope == null || rope.gaps.Count == 0) return step;
+        float line = rope.transform.position.y + 0.15f;   // the kid's centre with its feet on the rope line
+        float side = Mathf.Sign(pos.y - line);
+        if (Mathf.Sign(step.y - line) == side && Mathf.Sign(target.y - line) == side) return step; // not crossing
+        float gx = rope.NearestGap(pos.x);
+        bool under = Mathf.Abs(pos.y - line) < 0.45f;
+        if (!under && Mathf.Abs(pos.x - gx) > 0.06f) return new Vector2(gx, line + side * 0.7f); // line up first
+        return new Vector2(gx, line - side * 0.8f);                                              // then straight through
     }
 
-    private ClothBase PickTarget()
+    private bool IsValidTarget(ClothBase c)
+    {
+        return c != null && !c.IsBroken && !c.IsStained && !c.AwaitingPickup && !c.ReturnBagged && c.CurrentStation != null && c.CurrentStation.KidCanReach;
+    }
+
+    /// <summary>The nearest cloth it could smear on the stations that pass 'where'.</summary>
+    private ClothBase NearestCloth(System.Predicate<Station> where)
     {
         ClothBase best = null;
         float bestDist = float.MaxValue;
         foreach (var st in stations)
         {
-            if (st == null || !st.KidCanReach) continue;
+            if (st == null || !st.KidCanReach || !where(st)) continue;
             foreach (var c in st.ClothesHere())
             {
                 if (!IsValidTarget(c)) continue;

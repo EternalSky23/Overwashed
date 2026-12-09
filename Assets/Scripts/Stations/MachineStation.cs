@@ -16,6 +16,8 @@ public enum MachineKind
 /// </summary>
 public class MachineStation : Station
 {
+    protected override bool ClothLiesFlat => false; // hanging / in the water / inside the machine
+
     [SerializeField] private MachineKind kind;
     [SerializeField] private float duration = 8f;
     [SerializeField] private float overdueLimit = 20f;

@@ -195,25 +195,33 @@ public static class ThirdPartyArt
     // frame px (from the top-left), measured on the sheet: the two pins, the bar rows
     private static readonly RectInt[] RackPinRects = { new RectInt(43, 28, 16, 28), new RectInt(78, 28, 16, 28) };
     private const int RackBarTop = 39, RackBarBottom = 49, RackBarSample = 68;
+    /// <summary>The sheet's rack holds two clothes; it is made longer by repeating a plain column of its bars
+    /// (between the posts, both bars are the same from x 34 to 95) so it holds RackSlots.</summary>
+    public const int RackSlots = 4;
+    private const int RackExtra = 92, RackStretchAt = 64;
+    /// <summary>Hanging spots (px in the stretched frame): x of the first pin, the step, the y of a cloth's top edge.</summary>
+    private const float RackFirstHang = 46f, RackHangStep = 44f, RackHangTop = 41f;
     private static Sprite[] rackPins;
-    /// <summary>Hanging spots: x of each pin (frame px) and the y where a cloth's top edge goes.</summary>
-    private static readonly float[] RackHangX = { 44f, 84f };
-    private const float RackHangTop = 41f;
     private static Vector2 rackOrigin;
     private static float rackPpu;
 
-    /// <summary>Clothespin sprites (pivot at their centre), or null without the team rack.</summary>
+    /// <summary>Clothespin sprites (pivot at their centre; use [i % length]), or null without the team rack.</summary>
     public static Sprite[] RackPins() => TryGetAnim("rack") != null ? rackPins : null;
+
+    /// <summary>Width of the (stretched) rack art in units, or 0 without the team rack.</summary>
+    public static float RackWidth() => TryGetAnim("rack") != null ? (116f + RackExtra) / rackPpu : 0f;
+
+    private static float RackHangX(int i) => RackFirstHang + i * RackHangStep;
 
     /// <summary>Where cloth i hangs (local units from the rack pivot): x of the pin and y of the cloth's top edge.</summary>
     public static Vector2 RackHang(int i) =>
-        new Vector2((RackHangX[i] - rackOrigin.x) / rackPpu, -(RackHangTop - rackOrigin.y) / rackPpu);
+        new Vector2((RackHangX(i) - rackOrigin.x) / rackPpu, -(RackHangTop - rackOrigin.y) / rackPpu);
 
     /// <summary>Centre of pin i (local units) when it holds cloth i.</summary>
     public static Vector2 RackPinPos(int i)
     {
-        var r = RackPinRects[i];
-        return new Vector2((RackHangX[i] - rackOrigin.x) / rackPpu, -(r.y + r.height * 0.5f - rackOrigin.y) / rackPpu);
+        var r = RackPinRects[i % RackPinRects.Length];
+        return new Vector2((RackHangX(i) - rackOrigin.x) / rackPpu, -(r.y + r.height * 0.5f - rackOrigin.y) / rackPpu);
     }
 
     private static Sprite RackWithoutPins(Texture2D tex, Vector2 pivot, float ppu, (float cx, float cy) origin)
@@ -222,7 +230,7 @@ public static class ThirdPartyArt
         var px = src.GetPixels(0, src.height - 128, 128, 128);
         Color Get(int x, int fy) => px[(127 - fy) * 128 + x];
         void Put(Color[] a, int w, int x, int fy, Color c) => a[(127 - fy) * w + x] = c;
-        rackOrigin = new Vector2(origin.cx, origin.cy);
+        rackOrigin = new Vector2(origin.cx + RackExtra * 0.5f, origin.cy); // the stretch is centred
         rackPpu = ppu;
         rackPins = new Sprite[RackPinRects.Length];
         for (int i = 0; i < RackPinRects.Length; i++)
@@ -244,10 +252,20 @@ public static class ThirdPartyArt
             pt.Apply();
             rackPins[i] = Sprite.Create(pt, new Rect(0, 0, r.width, r.height), new Vector2(0.5f, 0.5f), ppu, 0, SpriteMeshType.FullRect);
         }
-        var t = new Texture2D(128, 128, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-        t.SetPixels(px);
+        // longer: left part, then the plain bar column repeated, then the right part
+        int w = 128 + RackExtra;
+        var wide = new Color[w * 128];
+        for (int fy = 0; fy < 128; fy++)
+            for (int x = 0; x < w; x++)
+            {
+                int sx = x < RackStretchAt ? x : x < RackStretchAt + RackExtra ? RackBarSample : x - RackExtra;
+                Put(wide, w, x, fy, Get(sx, fy));
+            }
+        var t = new Texture2D(w, 128, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        t.SetPixels(wide);
         t.Apply();
-        return Sprite.Create(t, new Rect(0, 0, 128, 128), pivot, ppu, 0, SpriteMeshType.FullRect);
+        var wpivot = new Vector2(rackOrigin.x / w, pivot.y);
+        return Sprite.Create(t, new Rect(0, 0, w, 128), wpivot, ppu, 0, SpriteMeshType.FullRect);
     }
 
     private static bool IsBarPixel(Color c, Color bar) =>

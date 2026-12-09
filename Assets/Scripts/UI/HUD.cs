@@ -242,7 +242,7 @@ public class HUD : MonoBehaviour
         timeText.color = gm.GameTime < 30f && Mathf.Repeat(Time.unscaledTime, 1f) < 0.5f ? Bad : Color.white;
         cashText.text = $"$ {gm.Cash}";
         scoreText.text = $"Score {gm.Score}";
-        statsText.text = $"Delivered <color=#7CF080>{gm.ClothesDelivered}</color>   Ruined <color=#FF7A70>{gm.ClothesRuined}</color>   Left <color=#FFCC60>{gm.OrdersExpired}</color>";
+        statsText.text = $"Delivered <color=#7CF080>{gm.ClothesDelivered}</color>   Ruined <color=#FF7A70>{gm.ClothesRuined}</color>   Left <color=#FFCC60>{gm.CustomersLost}</color>";
 
         UpdatePhase();
         UpdateRoomInfo();
@@ -316,7 +316,7 @@ public class HUD : MonoBehaviour
         if (waitingDrop > 0) parts.Add($"<color=#FFE070>{waitingDrop} in line to drop off</color>");
         if (late > 0) parts.Add($"<color=#FF7A70>{late} at Pickup, waiting for their clothes</color>");
         if (ready > 0) parts.Add($"{ready} cloth{(ready > 1 ? "es" : "")} on the Drop-off counter");
-        if (Kid.FindNear(RoomManager.FrontBounds.center, 30f) != null) parts.Add("<color=#FF7A70>KID at the front desk!</color>");
+        if (Kid.AnyIn(Room.Front)) parts.Add("<color=#FF7A70>KID at the front desk!</color>");
         if (parts.Count == 0) return "";
         return "FRONT DESK: " + string.Join("  ·  ", parts);
     }
@@ -412,8 +412,9 @@ public class HUD : MonoBehaviour
     private static string StepsText(ClothBase cloth)
     {
         var sb = new StringBuilder();
+        if (cloth.ReturnBagged) return "<color=#B0702A><b>BAGGED TO RETURN</b></color> → <b>Pickup</b>";
         if (cloth.NeedsRepair) return $"<color=#C04020><b>{ClothBase.DefectName(cloth.CurrentDefect)}!</b></color> → <b>Repair Bench</b>";
-        if (cloth.IsBroken) return "<color=#C04020><b>RUINED</b></color> - throw it away";
+        if (cloth.IsBroken) return "<color=#C04020><b>RUINED</b></color> → bag it at <b>Pack</b>";
         if (cloth.IsStained) sb.Append("<color=#B0702A><b>STAIN!</b></color> → ");
         var proc = cloth.GetProcedure();
         for (int i = 0; i < proc.Length; i++)
@@ -424,7 +425,7 @@ public class HUD : MonoBehaviour
             else if (i == cloth.StepIndex && !cloth.IsStained) sb.Append($"<color=#C04020><b>{name}</b></color>");
             else sb.Append($"<color=#8A8A95>{name}</color>");
         }
-        if (cloth.IsFinished) return "<color=#3A9A4A><b>READY - bring it to the Pickup counter!</b></color>";
+        if (cloth.IsFinished) return "<color=#3A9A4A><b>PACKED - bring it to the Pickup counter!</b></color>";
         return sb.ToString();
     }
 
@@ -513,7 +514,7 @@ public class HUD : MonoBehaviour
         resultText.text =
             $"Clothes delivered:  <color=#7CF080>{gm.ClothesDelivered}</color>   (late: {gm.LateDeliveries})\n" +
             $"Repairs made:  <color=#C8A0FF>{gm.Repairs}</color>     Clothes ruined:  <color=#FF7A70>{gm.ClothesRuined}</color>\n" +
-            $"Customers who left angry:  <color=#FFCC60>{gm.OrdersExpired}</color>     gave up in line:  <color=#FFCC60>{gm.CustomersLost}</color>\n" +
+            $"Handed back unfinished:  <color=#FFCC60>{gm.ClothesReturned}</color>     gave up in line:  <color=#FFCC60>{gm.CustomersLost}</color>\n" +
             $"Money spent in the shop / on staff:  ${gm.MoneySpent}\n" +
             $"<size=28><color=#AFC0D8>{pace}</color></size>\n" +
             $"Cash:  <color=#FFE066>${gm.Cash}</color>\n" +

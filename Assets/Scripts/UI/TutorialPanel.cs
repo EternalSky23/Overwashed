@@ -40,7 +40,7 @@ public class TutorialPanel : MonoBehaviour
             Body = "Customers queue at the <b>Drop-off</b> counter in the FRONT DESK and ring the <b>bell</b> - <b>DING</b> means someone at a counter needs you. " +
                    "Press <b>E</b> there to take the order: the cloth stays on the counter and the customer leaves.\n" +
                    "The machines are in the <b>WORKSHOP</b> behind the <b>door</b>. The order card (top right, <b>Tab</b> = full list) shows when the customer <b>comes back</b>. " +
-                   "Put the packed cloth on the <b>Pickup</b> counter (right) to get paid - customers back too early queue there.",
+                   "Every cloth leaves the workshop through the <b>Pack</b> station (by the door). Put the bagged cloth on the <b>Pickup</b> counter (right) to get paid - customers back too early queue there.",
             Icons = new[] { "counter_h", "counter_pickup", "door" },
             IconCaptions = new[] { "Drop-off", "Pickup", "Workshop" },
         },
@@ -55,10 +55,13 @@ public class TutorialPanel : MonoBehaviour
             Body = "Every cloth has <color=#FFD040>★★★</color>. A mistake (wrong station, stain not removed, machine not emptied, iron burnt) " +
                    "costs <b>one star</b> and a <b>defect</b>.\n" +
                    "Fix it at the <b>Repair Bench</b> (hold E), then <b>continue where you were</b>. " +
-                   "Fewer stars = less money. Lose all three and the cloth is ruined (Trash).\n" +
-                   "Not ready when the customer comes back? They wait a little, but pay only half.",
-            Icons = new[] { "star", "defect", "repair", "trash" },
-            IconCaptions = new[] { "Stars", "Defect", "Repair Bench", "Trash" },
+                   "Fewer stars = less money. Lose all three and the cloth is <b>ruined</b>.\n" +
+                   "Everything is bagged at the <b>Pack</b> station: done = folded into a <color=#5FC070>green</color> bag. Nothing is thrown away: " +
+                   "a ruined cloth is just bagged (quick) in a <color=#E06060>red</color> bag (customer paid <b>1.5x</b>). Can't finish one? " +
+                   "Hold E on it at Pack to bag it unfinished in a <color=#E0B040>yellow</color> bag (<b>0.5x</b> refund).\n" +
+                   "Not ready when the customer comes back? They wait, but pay only half (a quarter once furious).",
+            Icons = new[] { "star", "defect", "repair", "bag_ruined" },
+            IconCaptions = new[] { "Stars", "Defect", "Repair Bench", "Red bag: ruined" },
         },
         new Page
         {
@@ -207,7 +210,7 @@ public class TutorialPanel : MonoBehaviour
             case ProcessStep.AirDry: return "Drying Rack";
             case ProcessStep.HandWash: return "Hand Wash";
             case ProcessStep.Iron: return "Iron";
-            case ProcessStep.Fold: return "Fold & Pack";
+            case ProcessStep.Fold: return "Pack";
             case ProcessStep.StainRemoval: return "Stain Remover";
         }
         return step.ToString();
@@ -301,11 +304,11 @@ public class TutorialPanel : MonoBehaviour
         Chip(root, 922, y1, 260, 64, ChipGood, "Continue at the same step", 20);
 
         float y2 = y1 - 76f;
-        Chip(root, 0, y2, 430, chipH, ChipBad, "Last star lost · customer left angry", 19);
+        Chip(root, 0, y2, 430, chipH, ChipBad, "Last star lost", 19);
         Arrow(root, 430, y2, chipH, red);
-        Chip(root, 464, y2, 190, chipH, ChipBad, "<b>RUINED</b> <size=17>-comp.</size>", 21);
+        Chip(root, 464, y2, 190, chipH, ChipBad, "<b>RUINED</b>", 21);
         Arrow(root, 654, y2, chipH, red);
-        Chip(root, 688, y2, 200, chipH, ChipGray, "Trash");
+        Chip(root, 688, y2, 200, chipH, ChipGray, "Pickup  <size=17>-1.5x comp.</size>", 19);
 
         float y3 = y2 - 62f;
         Chip(root, 0, y3, 430, chipH, ChipWarn, "Kid smears it", 20);

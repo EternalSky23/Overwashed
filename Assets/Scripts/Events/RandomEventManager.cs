@@ -106,7 +106,7 @@ public class RandomEventManager : MonoBehaviour
     public Kid SpawnKid()
     {
         var go = new GameObject("Kid");
-        go.transform.position = entrance + Vector2.down * 0.6f;
+        go.transform.position = RoomManager.Street; // runs in through the entrance
         var kid = go.AddComponent<Kid>();
         kid.Init(entrance, stations);
         AudioManager.Play(AudioManager.Sfx.Kid, 0.9f, 2f);

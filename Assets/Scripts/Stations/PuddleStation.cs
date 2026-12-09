@@ -21,6 +21,7 @@ public class PuddleStation : Station
         p.Setup("Soap spill", "puddle", new Vector2(1.6f, 0.8f));
         p.body.sortingOrder = -50;
         p.Collider.isTrigger = true; // walkable
+        Crowd.UnregisterProp(go); // flat on the floor: under everyone
         var shadow = go.transform.Find("Shadow");
         if (shadow != null) Destroy(shadow.gameObject); // flat on the floor
         p.bar = WorldBar.Create(go.transform, new Vector2(0f, 0.6f), 1.1f);

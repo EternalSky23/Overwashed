@@ -26,6 +26,7 @@ public class WorldBar : MonoBehaviour
         bar.fillRenderer = MakeQuad(go.transform, "Fill", Color.white, 27);
         bar.fill = bar.fillRenderer.transform;
         bar.SetValue(0f, Color.white);
+        WorldOverlay.Detach(go.transform, parent, localPos);
         return bar;
     }
 

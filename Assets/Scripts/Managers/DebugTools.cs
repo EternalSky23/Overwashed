@@ -153,6 +153,42 @@ public class DebugTools : MonoBehaviour
         ev.AutoEvents = false;
         var p = PlayerController.Instance;
 
+        // ---- walking up through the doorway: the camera slides from the front desk to the workshop ----
+        p.Teleport(RoomManager.FrontArrive + Vector2.down * 0.5f);
+        RoomManager.Instance.ShowRoom(Room.Front);
+        PlayerController.ScriptedMove = Vector2.up;
+        for (float t = 0f; t < 3f && !RoomManager.Instance.InTransit; t += Time.deltaTime) yield return null;
+        yield return new WaitForSecondsRealtime(RoomManager.SlideTime * 0.4f);
+        yield return ShotNow("01s_slide_mid.png");
+        yield return new WaitForSecondsRealtime(RoomManager.SlideTime);
+        PlayerController.ScriptedMove = null;
+        yield return ShotNow("01s_slide_end.png");
+        p.Teleport(RoomManager.FrontArrive + new Vector2(2f, -1f));
+        RoomManager.Instance.ShowRoom(Room.Front);
+        yield return ShotNow("01s_front.png");
+        // the swing door: pushed open going up, swinging out towards you coming down
+        p.Teleport(RoomManager.FrontArrive + Vector2.down * 0.6f);
+        PlayerController.ScriptedMove = Vector2.up;
+        for (float t = 0f; t < 2f && g.SwingDoor.Angle < 0.6f; t += Time.deltaTime) yield return null;
+        PlayerController.ScriptedMove = null;
+        yield return ShotNow("01t_door_in.png");
+        yield return new WaitForSeconds(0.25f);
+        yield return ShotNow("01t_door_in_b.png");
+        p.Teleport(RoomManager.BackArrive);
+        RoomManager.Instance.ShowRoom(Room.Back);
+        PlayerController.ScriptedMove = Vector2.down;
+        for (float t = 0f; t < 3f && RoomManager.RoomOf(p.transform.position) != Room.Front; t += Time.deltaTime) yield return null;
+        yield return new WaitForSeconds(0.1f);
+        PlayerController.ScriptedMove = null;
+        RoomManager.Instance.ShowRoom(Room.Front);
+        yield return ShotNow("01t_door_out.png");
+        p.Teleport(RoomManager.FrontArrive + new Vector2(3f, -1.5f));
+        for (int i = 0; i < 3; i++)
+        {
+            yield return new WaitForSeconds(0.12f);
+            yield return ShotNow($"01t_door_spring_{i}.png");
+        }
+
         // ---- front desk: customers walking in ----
         om.SpawnOrder(ClothType.TShirt, true);
         yield return new WaitForSeconds(1.2f);
@@ -188,11 +224,16 @@ public class DebugTools : MonoBehaviour
         yield return ShotNow("03d_drums_a.png");
         yield return new WaitForSeconds(0.2f);
         yield return ShotNow("03d_drums_b.png");
-        // two clothes hanging on the drying rack, held by the clothespins
+        // the long drying rack: three clothes on four hangers; the boss below it frames the one Space would take
         om.SpawnOrder(ClothType.Shirt, true, g.Rack);
         om.SpawnOrder(ClothType.TShirt, false, g.Rack);
+        om.SpawnOrder(ClothType.Sweater, false, g.Rack);
+        Vector3 bossAt = p.transform.position;
+        p.Teleport(g.Rack.transform.position + new Vector3(ThirdPartyArt.RackHang(1).x, -1.35f, 0f));
+        p.Face(Vector2.up);
         yield return new WaitForSeconds(0.3f);
         yield return ShotNow("03e_rack.png");
+        p.Teleport(bossAt);
         // hand wash: the sweater lies in the water; scrubbing splashes and builds suds
         for (int i = 0; i < 5; i++) { g.HandWash.WorkPress(p); yield return new WaitForSeconds(0.08f); }
         yield return ShotNow("03f_handwash_scrub.png");
@@ -213,7 +254,7 @@ public class DebugTools : MonoBehaviour
         if (foldCloth.Count > 0)
             for (int i = 0; i < 6 && foldCloth[0].NextStep.HasValue && foldCloth[0].NextStep.Value != ProcessStep.Fold; i++)
                 foldCloth[0].TryProcess(foldCloth[0].NextStep.Value); // ready to fold
-        foreach (var (until, name) in new[] { (0.2f, "a"), (0.55f, "b"), (0.88f, "c") })
+        foreach (var (until, name) in new[] { (0.15f, "a"), (0.4f, "b"), (0.58f, "c"), (0.75f, "d_bag"), (0.93f, "e_tie") })
         {
             for (int guard = 0; guard < 400 && g.FoldTable.HasWork && FoldProgress(g) < until; guard++) { g.FoldTable.WorkHold(p, 0.02f); yield return null; }
             yield return new WaitForSeconds(0.25f);
@@ -222,6 +263,19 @@ public class DebugTools : MonoBehaviour
         for (int guard = 0; guard < 400 && g.FoldTable.HasWork; guard++) { g.FoldTable.WorkHold(p, 0.02f); yield return null; }
         yield return new WaitForSeconds(0.3f);
         yield return ShotNow("03h_fold_done.png");
+        // a ruined cloth is only bagged (red bag), no folding
+        foreach (var c in new List<ClothBase>(g.FoldTable.ClothesHere())) { g.FoldTable.NpcTake(c); Destroy(c.gameObject); }
+        var ruinedShot = om.SpawnOrder(ClothType.TShirt, false, g.FoldTable);
+        ruinedShot.Cloth.AddDefect(Defect.Faded, "t"); ruinedShot.Cloth.Repair(); ruinedShot.Cloth.AddDefect(Defect.Faded, "t"); ruinedShot.Cloth.Repair(); ruinedShot.Cloth.AddDefect(Defect.Faded, "t");
+        yield return new WaitForSeconds(3f); // the smoke and the "RUINED" text clear
+        foreach (var (until, name) in new[] { (0.4f, "a"), (0.85f, "b") })
+        {
+            for (int guard = 0; guard < 400 && g.FoldTable.HasWork && FoldProgress(g) < until; guard++) { g.FoldTable.WorkHold(p, 0.01f); yield return null; }
+            yield return ShotNow("03h_return_bag_" + name + ".png");
+        }
+        for (int guard = 0; guard < 400 && g.FoldTable.HasWork; guard++) { g.FoldTable.WorkHold(p, 0.02f); yield return null; }
+        yield return new WaitForSeconds(0.3f);
+        yield return ShotNow("03h_return_bag_done.png");
 
         // stain remover: the brush scrubs, foam builds up, the stain fades
         foreach (var c in new List<ClothBase>(g.StainStation.ClothesHere())) { g.StainStation.NpcTake(c); Destroy(c.gameObject); }
@@ -267,6 +321,27 @@ public class DebugTools : MonoBehaviour
         yield return new WaitForSeconds(0.5f);
         yield return ShotNow("03k_crowd_behind.png");
         Destroy(runner.gameObject);
+        // next to a table (stays in front, head not cut) and straight behind it (the table hides the legs)
+        Vector3 table = g.Tables[2].transform.position;
+        p.Teleport(table + new Vector3(-1.0f, 0.15f, 0f));
+        p.Face(Vector2.right);
+        yield return new WaitForSeconds(0.3f);
+        yield return ShotNow("03l_table_side.png");
+        p.Teleport(table + new Vector3(0f, 0.9f, 0f));
+        p.Face(Vector2.down);
+        yield return new WaitForSeconds(0.3f);
+        yield return ShotNow("03l_table_behind.png");
+        // a kid in the workshop walks around the tables to a cloth instead of over them
+        p.Teleport(g.Tables[2].transform.position + new Vector3(1.6f, -1.6f, 0f));
+        RoomManager.Instance.ShowRoom(Room.Back);
+        var shotKid = RandomEventManager.Instance.SpawnKid();
+        shotKid.transform.position = g.Tables[0].transform.position + new Vector3(-1.4f, 0.1f, 0f);
+        for (int i = 0; i < 4; i++)
+        {
+            yield return new WaitForSeconds(0.45f);
+            yield return ShotNow($"03m_kid_path_{i}.png");
+        }
+        if (shotKid != null) Destroy(shotKid.gameObject);
 
         HUD.Instance.ToggleOrdersPanel();
         yield return new WaitForSeconds(0.4f);
@@ -285,6 +360,16 @@ public class DebugTools : MonoBehaviour
         p.Face(Vector2.down);
         yield return new WaitForSeconds(0.3f);
         yield return ShotNow("05a_counter_pick.png");
+        // behind the rail between the counters, and at the Pickup counter's end (behind the rail, beside the counter)
+        Vector3 pick = g.PickupCounter.transform.position;
+        p.Teleport(new Vector2(pick.x - 4f, 0.12f));
+        yield return new WaitForSeconds(0.3f);
+        yield return ShotNow("05e_behind_rail.png");
+        p.Teleport(new Vector2(pick.x - 2.5f - 0.4f, 0.12f));
+        p.Face(Vector2.right);
+        yield return new WaitForSeconds(0.3f);
+        yield return ShotNow("05e_counter_end.png");
+        p.Teleport(g.Counter.transform.position + new Vector3(0.7f, 1.25f, 0f));
         // the player picks the marked cloth up (both hands)
         p.Face(Vector2.down);
         var picked = g.Counter.NpcTake(new List<ClothBase>(g.Counter.ClothesHere())[0]);
@@ -315,6 +400,71 @@ public class DebugTools : MonoBehaviour
         early2.TimeLeft = 0.01f;
         yield return new WaitForSeconds(3.5f);
         yield return ShotNow("05d_pickup_line.png");
+        // nothing is thrown away: a ruined suit and an unfinished T-shirt go back in return bags, with what they cost
+        var ruinedSuit = om.SpawnOrder(ClothType.Suit, false, g.Tables[2]);
+        ruinedSuit.Cloth.Break("test");
+        g.Tables[2].NpcTake(ruinedSuit.Cloth);
+        om.Deliver(ruinedSuit.Cloth, g.PickupCounter.transform.position);
+        var given = om.SpawnOrder(ClothType.TShirt, false, g.Tables[2]);
+        given.Cloth.TryProcess(ProcessStep.MachineWash);
+        g.Tables[2].NpcTake(given.Cloth);
+        om.Deliver(given.Cloth, g.PickupCounter.transform.position);
+        yield return new WaitForSeconds(0.5f);
+        yield return ShotNow("05f_return_bags.png");
+        // a kid crawls under the rail to get at a cloth behind the counters
+        foreach (var c in new List<ClothBase>(g.Counter.ClothesHere())) { g.Counter.NpcTake(c); Destroy(c.gameObject); }
+        om.SpawnOrder(ClothType.Shirt, false, g.FrontTable);
+        var crawlKid = ev.SpawnKid();
+        for (float t = 0f; t < 15f && crawlKid != null && !NavPath.UnderRail(crawlKid.transform.position, 0.35f); t += Time.deltaTime) yield return null;
+        yield return new WaitForSeconds(0.12f);
+        yield return ShotNow("05g_kid_duck.png");
+        for (float t = 0f; t < 5f && crawlKid != null && !NavPath.UnderRail(crawlKid.transform.position); t += Time.deltaTime) yield return null;
+        yield return new WaitForSeconds(0.3f);
+        yield return ShotNow("05g_kid_crawl.png");
+        yield return new WaitForSeconds(0.6f);
+        yield return ShotNow("05g_kid_crawl_b.png");
+        if (crawlKid != null) Destroy(crawlKid.gameObject);
+        // the street entrance's glass door: slides open when someone is near, closes behind them
+        Vector2 doorWas = p.transform.position;
+        p.Teleport(RoomManager.Entrance + new Vector2(0.9f, 1.4f));
+        yield return new WaitForSeconds(0.12f);
+        yield return ShotNow("05h_door_half.png");
+        yield return new WaitForSeconds(0.5f);
+        yield return ShotNow("05h_door_open.png");
+        p.Teleport(doorWas);
+        yield return new WaitForSeconds(1f);
+        yield return ShotNow("05h_door_closed.png");
+        // a customer walks in through the entrance (the door opens for them)
+        var walkIn = om.SpawnOrder(ClothType.Shirt, false);
+        for (float t = 0f; t < 6f && (walkIn.Customer == null || walkIn.Customer.transform.position.y < RoomManager.FrontBounds.yMin - 0.1f); t += Time.deltaTime)
+            yield return null;
+        yield return ShotNow("05i_customer_door_a.png");
+        yield return new WaitForSeconds(0.35f);
+        yield return ShotNow("05i_customer_door_b.png");
+        // long lines: snakes from the middle of each counter towards the entrance, everyone facing the one ahead
+        var lineOrders = new List<Order>();
+        for (int i = 0; i < 8; i++) lineOrders.Add(om.SpawnOrder(ClothType.TShirt, false));
+        for (int i = 0; i < 7; i++)
+        {
+            var o = om.SpawnOrder(ClothType.Shirt, false, g.FrontTable);
+            Customer.Return(o, g.PickupCounter, null);
+            lineOrders.Add(o);
+        }
+        yield return new WaitForSeconds(7f);
+        // ...and while they wait, one leaves through the line, a kid runs in and the boss walks among them
+        foreach (var o in lineOrders) if (o.Customer != null && o.Customer.InLine) { o.Customer.Leave(false); break; }
+        var lineKid = ev.SpawnKid();
+        p.Teleport(RoomManager.Front(-1.2f, -3.3f));
+        yield return new WaitForSeconds(1.4f);
+        yield return ShotNow("05j_snake_lines.png");
+        if (lineKid != null) Destroy(lineKid.gameObject);
+        foreach (var o in lineOrders)
+        {
+            if (o.Customer != null) Destroy(o.Customer.gameObject);
+            if (o.Cloth != null) Destroy(o.Cloth.gameObject);
+            o.Closed = true;
+            om.ActiveOrders.Remove(o);
+        }
         ev.SpawnKid();
         yield return new WaitForSeconds(3f);
         yield return ShotNow("06_front_later.png");
@@ -350,6 +500,28 @@ public class DebugTools : MonoBehaviour
         StartCoroutine(Playtest(game));
     }
 
+    /// <summary>Count customers / kids that stand below the front room's floor anywhere but in the entrance.</summary>
+    private static IEnumerator WatchEntrance(System.Action<int> report)
+    {
+        var bad = new HashSet<UnityEngine.Object>();
+        while (true)
+        {
+            var r = RoomManager.FrontBounds;
+            foreach (var c in FindObjectsOfType<Customer>()) Look(c, c.transform.position);
+            foreach (var k in FindObjectsOfType<Kid>()) Look(k, k.transform.position);
+            yield return null;
+            void Look(UnityEngine.Object who, Vector2 pos)
+            {
+                if (pos.x < r.xMin || pos.x > r.xMax) return;
+                if (pos.y < r.yMin - 0.05f && Mathf.Abs(pos.x - RoomManager.Entrance.x) > 0.6f && bad.Add(who))
+                {
+                    Debug.Log($"[PLAYTEST] {who.name} outside the room beside the entrance at {pos}");
+                    report(1);
+                }
+            }
+        }
+    }
+
     private IEnumerator Playtest(GameBootstrap g)
     {
         int pass = 0, fail = 0;
@@ -360,6 +532,9 @@ public class DebugTools : MonoBehaviour
         }
 
         yield return null;
+        // all through the playtest: customers and kids only ever cross the bottom wall through the entrance
+        int wallCrossings = 0;
+        StartCoroutine(WatchEntrance(n => wallCrossings += n));
         Time.timeScale = 5f;
         var gm = GameManager.Instance;
         var om = OrderManager.Instance;
@@ -389,7 +564,7 @@ public class DebugTools : MonoBehaviour
         Check("Dryer dries T-shirt", c1.State == ClothState.Dried && p.Held == (IHoldable)c1);
         g.FoldTable.Interact(p);
         g.FoldTable.WorkPress(p);
-        g.FoldTable.WorkHold(p, 1f);
+        g.FoldTable.WorkHold(p, 2f);
         Check("Fold finishes T-shirt", c1.IsFinished);
         g.FoldTable.Interact(p);
         int cashBefore = gm.Cash;
@@ -423,7 +598,7 @@ public class DebugTools : MonoBehaviour
         Check("Iron released in green zone works", c2.StepIndex == 3 && !c2.NeedsRepair);
         g.IronBoard.Interact(p);
         g.FoldTable.Interact(p);
-        g.FoldTable.WorkHold(p, 1f);
+        g.FoldTable.WorkHold(p, 2f);
         g.FoldTable.Interact(p);
         g.PickupCounter.Interact(p);
         Check("Deliver shirt", gm.ClothesDelivered == 2);
@@ -473,22 +648,168 @@ public class DebugTools : MonoBehaviour
         g.WasherA.Interact(p);
         g.RepairBench.Interact(p);
 
-        // ---- Three mistakes ruin a cloth -> trash ----
+        // ---- Three mistakes ruin a cloth: it still goes back to its customer (1.5x compensation) ----
         var o6 = om.SpawnOrder(ClothType.Suit, false, g.Tables[2]);
         var c6 = o6.Cloth;
         int ruinedBefore = gm.ClothesRuined;
+        int cashRuin = gm.Cash;
         c6.AddDefect(Defect.Faded, "t"); c6.Repair(); c6.AddDefect(Defect.Faded, "t"); c6.Repair(); c6.AddDefect(Defect.Faded, "t");
-        Check("Third star lost: ruined, order closed", c6.IsBroken && gm.ClothesRuined == ruinedBefore + 1 && !om.ActiveOrders.Contains(o6));
+        Check("Third star lost: ruined, nothing paid yet, the order stays open",
+            c6.IsBroken && gm.ClothesRuined == ruinedBefore + 1 && om.ActiveOrders.Contains(o6) && gm.Cash == cashRuin);
+        int ruinCharge = Mathf.RoundToInt(c6.Compensate * GameData.Balance.ruinedCompensation);
         g.Tables[2].Interact(p);
-        g.Trash.Interact(p);
-        yield return null;
-        Check("Trash removes ruined suit", c6 == null && !p.IsHolding);
+        g.PickupCounter.Interact(p);
+        Check("Pickup refuses a ruined cloth that is not bagged yet", p.Held == (IHoldable)c6 && !o6.Closed);
+        g.FoldTable.Interact(p);
+        Check("The Pack station takes a ruined cloth", c6.CurrentStation == g.FoldTable && g.FoldTable.ReturnJob);
+        g.FoldTable.WorkPress(p);
+        g.FoldTable.WorkHold(p, GameData.Balance.returnBagTime * 1.05f);
+        Check("Pack: a ruined cloth is only bagged (red bag), quicker than folding",
+            c6.ReturnBagged && c6.IsBroken && !c6.IsFinished && GameData.Balance.returnBagTime < GameData.Balance.foldTime && !o6.Closed);
+        g.FoldTable.Interact(p);
+        g.PickupCounter.Interact(p);
+        Check("The ruined suit goes on the Pickup counter in a return bag",
+            !p.IsHolding && o6.Closed && c6.AwaitingPickup && c6.CurrentStation == g.PickupCounter && c6.ReturnCharge == ruinCharge);
+        int cashBag = gm.Cash;
+        yield return WaitUntilDone(() => c6 == null || !c6.AwaitingPickup, 40f);
+        Check("Its customer collects it and is paid 1.5x compensation", gm.Cash == cashBag - ruinCharge);
 
         // ---- Kid stains a cloth on the counter ----
         var o7 = om.SpawnOrder(ClothType.Suit, false, g.Counter);
-        RandomEventManager.Instance.SpawnKid();
-        yield return WaitUntilDone(() => o7.Cloth.IsStained, 40f);
+        var kid7 = RandomEventManager.Instance.SpawnKid();
+        int insideFrames = 0;
+        bool leftDoor = false; // it walks in through the entrance, which touches the wall
+        for (float t = 0f; t < 40f && !o7.Cloth.IsStained; t += Time.deltaTime)
+        {
+            if (kid7 != null)
+            {
+                bool free = NavPath.Free(kid7.transform.position, true); // under a rail is allowed (crawling)
+                if (free) leftDoor = true;
+                else if (leftDoor) insideFrames++;
+            }
+            yield return null;
+        }
         Check("Kid stains the suit on the counter", o7.Cloth.IsStained && o7.Cloth.StepIndex == 0);
+        Check($"Kid walks around stations, not over them ({insideFrames} frames inside)", insideFrames <= 3);
+
+        // ---- the kid crawls under the rail to reach a cloth behind the counters (slowly, ducked) ----
+        foreach (var c in new List<ClothBase>(g.Counter.ClothesHere())) { g.Counter.NpcTake(c); Destroy(c.gameObject); }
+        foreach (var c in new List<ClothBase>(g.FrontTable.ClothesHere())) { g.FrontTable.NpcTake(c); Destroy(c.gameObject); }
+        var behind = om.SpawnOrder(ClothType.TShirt, false, g.FrontTable);
+        var kidR = RandomEventManager.Instance.SpawnKid();
+        bool crawled = false, crossedWall = false;
+        float minPost = 99f;
+        for (float t = 0f; t < 40f && !behind.Cloth.IsStained; t += Time.deltaTime)
+        {
+            if (kidR != null)
+            {
+                Vector2 kp = kidR.transform.position;
+                if (NavPath.UnderRail(kp))
+                {
+                    crawled = true;
+                    // ducks under the rope between two posts, not brushing past one
+                    foreach (var c in Physics2D.OverlapCircleAll(kp, 1.5f))
+                        if (c.name == "QueuePost") minPost = Mathf.Min(minPost, Mathf.Abs(c.bounds.center.x - kp.x));
+                    // (the middle of a gap is 0.7 from both posts)
+                }
+                // its feet inside a counter or another station = walked through it
+                foreach (var h in Physics2D.OverlapPointAll(kp + Vector2.down * 0.15f))
+                    if (h.GetComponent<Station>() != null && !h.isTrigger) crossedWall = true;
+            }
+            yield return null;
+        }
+        Debug.Log($"[PLAYTEST] kid crawl: stained {behind.Cloth.IsStained} crawled {crawled} through a station {crossedWall} closest post {minPost:F2}");
+        Check("Kid ducks under the rope between two posts to the cloth behind the counters (not through the counter)",
+            behind.Cloth.IsStained && crawled && !crossedWall && minPost >= 0.5f);
+        // after the splat it runs off: out through the street entrance, not stuck in the doorway
+        for (float t = 0f; t < 20f && kidR != null; t += Time.deltaTime) yield return null;
+        Check("Kid leaves through the street entrance after the splat", kidR == null);
+
+        // the glass door at the entrance opens for someone near and closes again
+        Vector2 standWas = p.transform.position;
+        p.Teleport(RoomManager.Entrance + new Vector2(0.9f, 1.4f));
+        yield return new WaitForSeconds(0.6f);
+        bool opened = g.StreetDoor.IsOpen;
+        p.Teleport(standWas);
+        yield return new WaitForSeconds(1.2f);
+        Check("Entrance glass door opens for someone near and closes again", opened && !g.StreetDoor.IsOpen);
+        if (kidR != null) Destroy(kidR.gameObject);
+        g.FrontTable.NpcTake(behind.Cloth);
+        Destroy(behind.Cloth.gameObject);
+
+        float clockBefore = gm.GameTime; // these take a while: keep the day's clock where it was for the tests after
+        // ---- the kid's round: front desk -> workshop stations nearest first -> front desk -> out; one smear at most ----
+        void ClearKidSpots()
+        {
+            foreach (var st in g.Stations)
+                if (st != null && st.KidCanReach)
+                    foreach (var c in new List<ClothBase>(st.ClothesHere())) { st.NpcTake(c); Destroy(c.gameObject); }
+        }
+        var workshopSpots = new List<Station>();
+        foreach (var st in g.Stations)
+            if (st != null && st.KidCanReach && RoomManager.RoomOf(st.transform.position) == Room.Back) workshopSpots.Add(st);
+
+        // a) nothing to smear anywhere: looks at every workshop spot, nearest first, comes back and leaves
+        ClearKidSpots();
+        var roundKid = RandomEventManager.Instance.SpawnKid();
+        bool backInFront = false;
+        var visitedSnapshot = new List<Station>();
+        for (float t = 0f; t < 90f && roundKid != null; t += Time.deltaTime)
+        {
+            if (roundKid.Visited.Count == workshopSpots.Count && RoomManager.RoomOf(roundKid.transform.position) == Room.Front) backInFront = true;
+            yield return null;
+            if (roundKid == null) break;
+            visitedSnapshot = new List<Station>(roundKid.Visited);
+        }
+        bool nearestFirst = visitedSnapshot.Count == workshopSpots.Count;
+        Vector2 at = RoomManager.BackArrive;
+        var left = new List<Station>(workshopSpots);
+        foreach (var st in visitedSnapshot)
+        {
+            Station best = null; float bd = float.MaxValue;
+            foreach (var o in left) { float d = Vector2.Distance(at, o.transform.position); if (d < bd) { bd = d; best = o; } }
+            // the kid measures from where it stands next to the station: allow a near tie
+            if (best != st && Vector2.Distance(at, st.transform.position) > bd + 1.0f) nearestFirst = false;
+            left.Remove(st);
+            at = st.transform.position;
+        }
+        Debug.Log($"[PLAYTEST] kid round: {string.Join(" > ", visitedSnapshot.ConvertAll(s => s.name))}");
+        Check($"Kid with nothing to smear looks at all {workshopSpots.Count} workshop spots, nearest first, then back to the front desk and out",
+            nearestFirst && backInFront && roundKid == null);
+
+        // b) nothing at the front desk, a cloth on the drying rack and one on a workshop table: smears only one, then leaves
+        ClearKidSpots();
+        var onRack = om.SpawnOrder(ClothType.Shirt, false, g.Rack);
+        var onTable = om.SpawnOrder(ClothType.TShirt, false, g.Tables[0] == g.FrontTable ? g.Tables[1] : g.Tables[0]);
+        var oneKid = RandomEventManager.Instance.SpawnKid();
+        for (float t = 0f; t < 90f && oneKid != null; t += Time.deltaTime) yield return null;
+        int smeared = (onRack.Cloth.IsStained ? 1 : 0) + (onTable.Cloth.IsStained ? 1 : 0);
+        Check($"Kid smears exactly one cloth in the workshop and leaves ({smeared} smeared)", smeared == 1 && oneKid == null);
+
+        // c) a cloth at the front desk: smears it and never goes into the workshop
+        ClearKidSpots();
+        var atFront = om.SpawnOrder(ClothType.Shirt, false, g.FrontTable);
+        var inBack = om.SpawnOrder(ClothType.TShirt, false, g.Rack);
+        var frontKid = RandomEventManager.Instance.SpawnKid();
+        bool wentBack = false;
+        for (float t = 0f; t < 60f && frontKid != null; t += Time.deltaTime)
+        {
+            if (RoomManager.RoomOf(frontKid.transform.position) == Room.Back) wentBack = true;
+            yield return null;
+        }
+        Check("Kid smears the front desk cloth first and leaves without going into the workshop",
+            atFront.Cloth.IsStained && !inBack.Cloth.IsStained && !wentBack && frontKid == null);
+        foreach (var o in new[] { onRack, onTable, atFront, inBack })
+        {
+            if (o.Cloth != null)
+            {
+                if (o.Cloth.CurrentStation != null) o.Cloth.CurrentStation.NpcTake(o.Cloth);
+                Destroy(o.Cloth.gameObject);
+            }
+            o.Closed = true;
+            om.ActiveOrders.Remove(o);
+        }
+        gm.GameTime = clockBefore;
 
         // ---- Upgrade kit ----
         var kit = RandomEventManager.Instance.SpawnKit();
@@ -509,12 +830,34 @@ public class DebugTools : MonoBehaviour
         g.PickupCounter.Interact(p);
         Check("Late delivery pays 50%", gm.Cash == cashBefore + 30 && gm.LateDeliveries == 1);
 
-        // ---- Late runs out -> customer leaves ----
+        // ---- Late runs out -> the customer is furious, but still waits (pays a quarter) ----
         var o9 = om.SpawnOrder(ClothType.TShirt, false, g.Rack);
         o9.Late = true;
         o9.TimeLeft = 0.01f;
         yield return null; yield return null;
-        Check("Customer leaves after the grace time", gm.OrdersExpired >= 1 && o9.Cloth.IsBroken && o9.Expired);
+        Check("Late runs out: furious, but the order stays open (nobody leaves without their clothes)",
+            o9.Furious && om.ActiveOrders.Contains(o9) && !o9.Cloth.IsBroken
+            && OrderManager.Payout(o9, o9.Cloth, out _) == Mathf.RoundToInt(o9.Cloth.Profit * GameData.Balance.furiousMultiplier));
+
+        // ---- Give one back unfinished: bag it at the Pack station (yellow bag), then Pickup, 0.5x refund ----
+        var oR = om.SpawnOrder(ClothType.TShirt, false, g.FrontTable);
+        var cR = oR.Cloth;
+        g.FrontTable.Interact(p);
+        g.PickupCounter.Interact(p);
+        g.PickupCounter.Interact(p);
+        Check("Unfinished cloth at Pickup is refused until it is bagged", p.Held == (IHoldable)cR && !oR.Closed);
+        g.FoldTable.Interact(p);
+        g.FoldTable.WorkPress(p);
+        g.FoldTable.WorkHold(p, GameData.Balance.returnBagTime * 0.5f);
+        Check("Pack: half a hold does not bag it yet (letting go stops)", !cR.ReturnBagged && g.FoldTable.WorkProgress > 0f && cR.StepIndex == 0 && !cR.NeedsRepair);
+        g.FoldTable.WorkHold(p, GameData.Balance.returnBagTime * 0.6f);
+        Check("Pack: holding on bags it unfinished (yellow bag, not folded, no defect)",
+            cR.ReturnBagged && !cR.IsFinished && !cR.NeedsRepair && cR.Stars == 3);
+        g.FoldTable.Interact(p);
+        g.PickupCounter.Interact(p);
+        Check("The bagged return goes on the Pickup counter (0.5x refund when collected)",
+            !p.IsHolding && oR.Closed && cR.AwaitingPickup && gm.ClothesReturned == 1
+            && cR.ReturnCharge == Mathf.RoundToInt(cR.Compensate * GameData.Balance.returnCompensation));
 
         // ---- Machine jam ----
         var jammed = RandomEventManager.Instance.JamMachine();
@@ -552,6 +895,32 @@ public class DebugTools : MonoBehaviour
         yield return WaitUntilDone(() => o11.Closed, 60f);
         Check("Runner delivers a packed suit at the front counter", o11.Closed && gm.ClothesDelivered == delivered + 1);
 
+        // ---- Folder bags ruined clothes at the Pack station (the Runner brings them), never unfinished ones ----
+        Check("Shop: hire folder", shop.Buy(1) && shop.Staff.Count == 2);
+        var oU = om.SpawnOrder(ClothType.TShirt, false, g.FoldTable);
+        yield return new WaitForSeconds(4f);
+        Check("Folder does not bag an unfinished cloth (the player's call)", !oU.Cloth.ReturnBagged && !oU.Closed);
+        if (p.IsHolding && p.Release() is Component heldBefore) Destroy(heldBefore.gameObject);
+        g.FoldTable.WorkHold(p, GameData.Balance.returnBagTime * 1.1f); // the player gives it back instead
+        g.FoldTable.Interact(p);
+        g.PickupCounter.Interact(p);
+        Check("...and the player can bag it and hand it back", oU.Closed && !p.IsHolding);
+        Station freeTable = null;
+        foreach (var t in g.Tables) if (t != null && t.Room == Room.Back && t.HasFreeSlot()) { freeTable = t; break; }
+        var oB = om.SpawnOrder(ClothType.Shirt, false, freeTable);
+        oB.Cloth.AddDefect(Defect.Faded, "t"); oB.Cloth.Repair(); oB.Cloth.AddDefect(Defect.Faded, "t"); oB.Cloth.Repair(); oB.Cloth.AddDefect(Defect.Faded, "t");
+        bool sawBagged = false;
+        for (float t = 0f; t < 60f && !oB.Closed; t += Time.deltaTime)
+        {
+            if (oB.Cloth != null && oB.Cloth.ReturnBagged && oB.Cloth.CurrentStation == g.FoldTable) sawBagged = true;
+            yield return null;
+        }
+        if (!oB.Closed)
+            Debug.Log($"[PLAYTEST] ruined shirt: at {(oB.Cloth != null && oB.Cloth.CurrentStation != null ? oB.Cloth.CurrentStation.name : "-")} " +
+                      $"pos {(oB.Cloth != null ? (Vector2)oB.Cloth.transform.position : Vector2.zero)} broken {oB.Cloth?.IsBroken} bagged {oB.Cloth?.ReturnBagged} " +
+                      $"packFree {g.FoldTable.HasFreeSlot()} staff {string.Join(",", ShopManager.Instance.Staff.ConvertAll(a => a.Kind + "@" + (Vector2)a.transform.position))}");
+        Check("Runner brings a ruined shirt to Pack, the Folder bags it, the Runner hands it back", sawBagged && oB.Closed);
+
         // ---- Rooms ----
         var rm = RoomManager.Instance;
         rm.ShowRoom(RoomManager.RoomOf(p.transform.position)); // tests above teleport the player directly
@@ -562,6 +931,116 @@ public class DebugTools : MonoBehaviour
         rm.Transit(p);
         yield return WaitUntilDone(() => !rm.InTransit, 5f);
         Check("Door back", rm.Current == startRoom);
+
+        // the player really walks through the opening between the rooms (no teleport) and the camera slides after them
+        float swingMin = 0f, swingMax = 0f;
+        int doorLayerBad = 0;
+        void LogDoorLayer(Transform who)
+        {
+            var wg = who.GetComponent<UnityEngine.Rendering.SortingGroup>();
+            Debug.Log($"[PLAYTEST] {who.name} at the door drawn wrong: at {(Vector2)who.position} feet {who.position.y - 0.5f:0.000} "
+                + $"door line {g.SwingDoor.FloorY:0.000} order {wg?.sortingOrder} frame order {g.SwingDoor.FrameOrder} "
+                + $"angle {g.SwingDoor.Angle:0.00} wrong pairs {Crowd.WrongPairs(out string wex)} {wex}");
+        }
+        IEnumerator WalkThrough(Vector2 dir, Room to, System.Action<bool> done)
+        {
+            float maxStep = 0f;
+            bool sliding = false;
+            swingMin = 0f; swingMax = 0f;
+            Vector2 last = p.transform.position;
+            PlayerController.ScriptedMove = dir;
+            for (float t = 0f; t < 4f && RoomManager.RoomOf(p.transform.position) != to; t += Time.deltaTime)
+            {
+                yield return new WaitForEndOfFrame(); // the crowd sorts in LateUpdate
+                maxStep = Mathf.Max(maxStep, Vector2.Distance(last, p.transform.position) - Time.deltaTime * 8f);
+                last = p.transform.position;
+                sliding |= rm.InTransit && rm.Current == to;
+                swingMin = Mathf.Min(swingMin, g.SwingDoor.Angle); swingMax = Mathf.Max(swingMax, g.SwingDoor.Angle);
+                if (!g.SwingDoor.LayeredRightFor(p.transform)) { doorLayerBad++; LogDoorLayer(p.transform); }
+            }
+            sliding |= rm.InTransit && rm.Current == to;
+            for (float t = 0f; t < 0.4f; t += Time.deltaTime)
+            {
+                yield return new WaitForEndOfFrame(); // the crowd sorts in LateUpdate
+                maxStep = Mathf.Max(maxStep, Vector2.Distance(last, p.transform.position) - Time.deltaTime * 8f);
+                last = p.transform.position;
+                sliding |= rm.InTransit && rm.Current == to;
+                swingMin = Mathf.Min(swingMin, g.SwingDoor.Angle); swingMax = Mathf.Max(swingMax, g.SwingDoor.Angle);
+                if (!g.SwingDoor.LayeredRightFor(p.transform)) { doorLayerBad++; LogDoorLayer(p.transform); }
+            }
+            PlayerController.ScriptedMove = null;
+            yield return WaitUntilDone(() => !rm.InTransit, 3f);
+            Debug.Log($"[PLAYTEST] walk to {to}: at {(Vector2)p.transform.position} in {RoomManager.RoomOf(p.transform.position)}, camera {rm.Current}, slid {sliding}, biggest jump beyond walking {maxStep:0.00}");
+            done(RoomManager.RoomOf(p.transform.position) == to && rm.Current == to && maxStep < 0.5f && sliding);
+        }
+        // staff keep walking through this doorway: out of the way for this test (they get their own turn above)
+        var staff = new List<GameObject>();
+        foreach (var a in FindObjectsOfType<Assistant>()) { staff.Add(a.gameObject); a.gameObject.SetActive(false); }
+        p.Teleport(RoomManager.FrontArrive);
+        rm.ShowRoom(Room.Front);
+        bool upOk = false, downOk = false;
+        yield return WalkThrough(Vector2.up, Room.Back, ok => upOk = ok);
+        Check("Player walks up through the doorway into the workshop, the camera slides up", upOk);
+        float upMin = swingMin, upMax = swingMax;
+        yield return WalkThrough(Vector2.down, Room.Front, ok => downOk = ok);
+        Check("Player walks down through the doorway to the front desk, the camera slides down", downOk);
+        Debug.Log($"[PLAYTEST] swing door: going up {upMin:0.00}..{upMax:0.00}, coming down {swingMin:0.00}..{swingMax:0.00}");
+        Check("Swing door opens away (into the workshop) going up and towards you coming down", upMax > 0.8f && swingMin < -0.8f);
+        p.Teleport(RoomManager.FrontArrive + new Vector2(3f, -1.5f));
+        yield return new WaitForSeconds(2f);
+        Check("Swing door springs back shut when nobody is in it", Mathf.Abs(g.SwingDoor.Angle) < 0.1f);
+        // walking straight up / down from beside the door (not lined up with it): drawn to the middle, never stuck
+        // on the corner of the wall or half behind a door post
+        string offLog = "";
+        bool offOk = true;
+        foreach (var (startX, dir, to) in new[] { (-1.1f, 1f, Room.Back), (0.9f, 1f, Room.Back), (-0.9f, -1f, Room.Front), (1.1f, -1f, Room.Front) })
+        {
+            Vector2 start = (dir > 0f ? RoomManager.FrontArrive : RoomManager.BackArrive) + new Vector2(startX, 0f);
+            p.Teleport(start);
+            yield return new WaitForFixedUpdate();
+            PlayerController.ScriptedMove = new Vector2(0f, dir);
+            float xAtLine = 99f, tookT = 99f, lineY = g.SwingDoor.FloorY + 0.5f;
+            for (float t = 0f; t < 3f; t += Time.deltaTime)
+            {
+                yield return new WaitForEndOfFrame();
+                Vector2 now = p.transform.position;
+                if (xAtLine > 98f && (dir > 0f ? now.y > lineY : now.y < lineY)) xAtLine = now.x;
+                if (!g.SwingDoor.LayeredRightFor(p.transform)) { doorLayerBad++; LogDoorLayer(p.transform); }
+                if (dir > 0f ? now.y > RoomManager.BackBounds.yMin + 0.8f : now.y < lineY - 0.3f) { tookT = t; break; }
+            }
+            PlayerController.ScriptedMove = null;
+            offLog += $" from x {startX:0.0} {(dir > 0f ? "up" : "down")}: {tookT:0.00}s, x at the door line {xAtLine:0.00};";
+            offOk &= tookT < 3f && Mathf.Abs(xAtLine) < 0.3f;
+        }
+        Debug.Log("[PLAYTEST] door assist:" + offLog);
+        Check("Walking straight up / down from beside the door: pulled to the middle of the opening, never stuck", offOk);
+        Check($"Boss walking through the swing door: behind its frame once past the door line, over it in front ({doorLayerBad} bad frames)",
+            doorLayerBad == 0);
+
+        // a kid going into the workshop and back out (nothing to smear) passes the door the same way
+        foreach (var st in g.Stations)
+            if (st != null && st.KidCanReach)
+                foreach (var c in new List<ClothBase>(st.ClothesHere())) { st.NpcTake(c); Destroy(c.gameObject); }
+        float kidClock = gm.GameTime;
+        var doorKid = RandomEventManager.Instance.SpawnKid();
+        int kidBad = 0, kidInDoor = 0;
+        for (float t = 0f; t < 90f && doorKid != null; t += Time.deltaTime)
+        {
+            yield return new WaitForEndOfFrame();
+            if (doorKid == null) break;
+            if (RoomManager.NearDoorway(doorKid.transform.position)) kidInDoor++;
+            if (!g.SwingDoor.LayeredRightFor(doorKid.transform))
+            {
+                kidBad++;
+                var kg = doorKid.GetComponent<UnityEngine.Rendering.SortingGroup>();
+                Debug.Log($"[PLAYTEST] kid at the door drawn wrong: at {(Vector2)doorKid.transform.position} feet {doorKid.transform.position.y - 0.5f:0.00} "
+                    + $"door line {g.SwingDoor.FloorY:0.00} kid order {kg?.sortingOrder} frame order {g.SwingDoor.FrameOrder} wrong pairs {Crowd.WrongPairs(out string wex)} {wex}");
+            }
+        }
+        gm.GameTime = kidClock;
+        Check($"Kid walking through the swing door is layered right against its frame ({kidInDoor} frames at the door, {kidBad} bad)",
+            kidInDoor > 0 && kidBad == 0);
+        foreach (var s in staff) if (s != null) s.SetActive(true);
 
         // ---- Queue at the counter -> take the order (E) -> the customer comes back for the clothes ----
         foreach (var c in new List<ClothBase>(g.Counter.ClothesHere())) { g.Counter.NpcTake(c); Destroy(c.gameObject); }
@@ -595,6 +1074,45 @@ public class DebugTools : MonoBehaviour
         om.AutoSpawn = true;
         yield return WaitUntilDone(() => om.ActiveOrders.Count > 0, 20f);
         Check("Director sends a customer when the shop is idle", om.ActiveOrders.Count > 0);
+
+        Check($"Customers and kids walk in and out through the entrance, not the wall ({wallCrossings} times beside it)", wallCrossings == 0);
+
+        // ---- a busy front desk: long lines, people coming in and leaving, a kid running through, the boss
+        // walking among them: every overlapping pair must be drawn in the right order, every frame ----
+        Time.timeScale = 2f;
+        var busy = new List<Order>();
+        for (int i = 0; i < 9; i++) busy.Add(om.SpawnOrder(ClothType.TShirt, false));
+        for (int i = 0; i < 7; i++)
+        {
+            var o = om.SpawnOrder(ClothType.Shirt, false, g.FrontTable);
+            Customer.Return(o, g.PickupCounter, null);
+            busy.Add(o);
+        }
+        var busyKid = RandomEventManager.Instance.SpawnKid();
+        Crowd.ResetPeak();
+        int wrong = 0, frames = 0;
+        string firstWrong = null;
+        for (float t = 0f; t < 14f; t += Time.deltaTime)
+        {
+            // every few seconds someone gives up / is served and walks out through the others
+            if (frames % 200 == 100)
+                foreach (var o in busy) if (o.Customer != null && o.Customer.InLine) { o.Customer.Leave(false); break; }
+            p.Teleport(RoomManager.Front(-2f + Mathf.PingPong(t * 1.5f, 7f), -3.2f)); // the boss walks among them
+            yield return new WaitForEndOfFrame();
+            int w = Crowd.WrongPairs(out string ex);
+            if (w > 0) { wrong += w; if (firstWrong == null) firstWrong = ex; }
+            frames++;
+        }
+        Debug.Log($"[PLAYTEST] busy front desk: {frames} frames, deepest chain {Crowd.PeakLevel} levels, {wrong} wrong pairs{(firstWrong != null ? " e.g. " + firstWrong : "")}");
+        Check("Busy front desk: everyone drawn in the right front/back order", wrong == 0);
+        if (busyKid != null) Destroy(busyKid.gameObject);
+        foreach (var o in busy)
+        {
+            if (o.Customer != null) Destroy(o.Customer.gameObject);
+            if (o.Cloth != null) Destroy(o.Cloth.gameObject);
+            o.Closed = true;
+            om.ActiveOrders.Remove(o);
+        }
 
         Time.timeScale = 1f;
         Debug.Log($"[PLAYTEST] DONE pass={pass} fail={fail} cash={gm.Cash} score={gm.Score}");

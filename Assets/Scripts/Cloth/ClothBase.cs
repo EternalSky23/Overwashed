@@ -148,7 +148,7 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
 
     public void SetStained(bool stained)
     {
-        isStained = stained && CanBeStained;
+        isStained = stained && CanBeStained && !ReturnBagged;
         RefreshVisual();
         OnChanged?.Invoke(this);
     }
@@ -159,7 +159,7 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     /// </summary>
     public bool TryProcess(ProcessStep step)
     {
-        if (IsBroken || NeedsRepair) return false;
+        if (IsBroken || NeedsRepair || ReturnBagged) return false;
 
         if (step == ProcessStep.StainRemoval)
         {
@@ -278,10 +278,7 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
         this.clothState = state;
         if (this.clothState == ClothState.Broken)
         {
-            if (GameManager.Instance != null)
-            {
-                GameManager.Instance.ModifyCash(-compensate);
-            }
+            // no money yet: the customer is paid compensation when they collect it (OrderManager.Return)
             RefreshVisual();
             OnChanged?.Invoke(this);
             OnBroken?.Invoke(this);
@@ -295,6 +292,63 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     /// <summary>Called when a finished cloth is handed back to the customer. Amount is computed by OrderManager.</summary>
     /// <summary>Paid for and waiting on the counter for its customer (nobody else may take it).</summary>
     public bool AwaitingPickup { get; set; }
+
+    /// <summary>Handed back as it is (ruined or unfinished), in a return bag: the customer is paid this much when
+    /// they collect it. 0 = a normal delivery.</summary>
+    public int ReturnCharge { get; private set; }
+    private SpriteRenderer bagRenderer;
+    private bool returned;
+
+    /// <summary>Which bag it is in: green when done (packed), yellow handed back unfinished, red ruined; none while
+    /// it is still being worked on.</summary>
+    private string BagKey => returned || ReturnBagged ? (IsBroken ? "bag_ruined" : "bag_unfinished") : IsFinished ? "bag_done" : null;
+
+    /// <summary>Bagged at the Pack station to go back as it is (ruined, or unfinished by the player's choice). Nothing
+    /// more is done to it: it goes to the Pickup counter, where its customer is paid compensation.</summary>
+    public bool ReturnBagged { get; private set; }
+
+    /// <summary>Does this cloth go back in a return bag (ruined, damaged, or not done yet) rather than a green one?</summary>
+    public bool IsReturnCase => IsBroken || NeedsRepair || !IsFinished;
+
+    private bool bagging;
+
+    /// <summary>The bag is going on at the Pack station: the red X goes, the red bag says it.</summary>
+    public void SetBagging(bool on)
+    {
+        if (bagging == on) return;
+        bagging = on;
+        RefreshVisual();
+    }
+
+    public void BagForReturn()
+    {
+        ReturnBagged = true;
+        RefreshVisual();
+        OnChanged?.Invoke(this);
+    }
+    private WorldText chargeTag;
+
+    public void MarkReturned(int charge)
+    {
+        ReturnCharge = charge;
+        returned = true;
+        RefreshVisual();
+    }
+
+    /// <summary>The red "-$X" over a return bag waiting on the counter (what its customer will be paid).</summary>
+    public void ShowChargeTag()
+    {
+        if (ReturnCharge <= 0 || chargeTag != null) return;
+        chargeTag = WorldText.Create(transform, new Vector2(0f, 0.66f), $"-${ReturnCharge}", 0.26f, HUD.Bad, 30);
+    }
+
+    public void ClearChargeTag()
+    {
+        if (chargeTag != null) Destroy(chargeTag.gameObject);
+        chargeTag = null;
+    }
+
+    private void OnDestroy() => ClearChargeTag();
 
     public void Deliver(int cash, int score)
     {
@@ -314,8 +368,10 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     {
         transform.SetParent(anchor, false);
         transform.localPosition = Vector3.zero;
+        resting = false;
         SetSorting(sortingOrder);
         SetHidden(false);
+        RefreshVisual();
         SetBadgeTransform(Quaternion.identity, Vector3.one);
     }
 
@@ -346,8 +402,23 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
         {
             starRenderers[i] = CreateLayer("Star" + i, PixelArt.Get("star"), new Vector2(-0.3f + i * 0.3f, 0.62f), badges);
         }
+        // while it lies on a counter / table: a tight shadow of its own outline, a pixel down and right, so it
+        // looks laid down on the surface (a round shadow under it would make it look like it stands up)
+        restShadow = CreateLayer("RestShadow", bodyRenderer.sprite, new Vector2(1.2f / 16f, -1.6f / 16f));
+        restShadow.color = new Color(0.12f, 0.07f, 0.04f, 0.32f);
+        restShadow.enabled = false;
         transform.localScale = Vector3.one * Size;
         SetSorting(5);
+    }
+
+    private SpriteRenderer restShadow;
+    private bool resting;
+
+    /// <summary>Lying on a surface (a counter, a table, a work bench): show the contact shadow under it.</summary>
+    public void SetResting(bool on)
+    {
+        resting = on;
+        RefreshVisual();
     }
 
     private Transform badges;
@@ -375,10 +446,12 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     {
         if (bodyRenderer == null) return;
         bodyRenderer.sortingOrder = order;
+        if (restShadow != null) restShadow.sortingOrder = order - 1;
         stainRenderer.sortingOrder = order + 1;
         brokenRenderer.sortingOrder = order + 2;
         defectRenderer.sortingOrder = order + 3;
-        foreach (var s in starRenderers) s.sortingOrder = order + 3;
+        foreach (var s in starRenderers) s.sortingOrder = order + 4; // over the bag
+        if (bagRenderer != null) bagRenderer.sortingOrder = order + 3;
     }
 
     private bool hidden;
@@ -395,16 +468,30 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     {
         if (bodyRenderer == null) return;
         bodyRenderer.enabled = !hidden;
+        if (restShadow != null) restShadow.enabled = resting && !hidden;
         if (hidden)
         {
             stainRenderer.enabled = brokenRenderer.enabled = defectRenderer.enabled = false;
             foreach (var r in starRenderers) r.enabled = false;
+            if (bagRenderer != null) bagRenderer.enabled = false;
             return;
         }
-        stainRenderer.enabled = isStained && !IsBroken;
-        brokenRenderer.enabled = IsBroken;
-        defectRenderer.enabled = NeedsRepair;
-        bool showStars = stars < MaxStars && !IsBroken;
+        bool inReturnBag = returned || ReturnBagged || bagging;
+        stainRenderer.enabled = isStained && !IsBroken && !inReturnBag;
+        brokenRenderer.enabled = IsBroken && !inReturnBag; // in its red bag the colour says it
+        defectRenderer.enabled = NeedsRepair && !inReturnBag;
+        string bag = BagKey;
+        if (bag != null && bagRenderer == null)
+        {
+            bagRenderer = CreateLayer("Bag", PixelArt.Get(bag), Vector2.zero);
+            bagRenderer.sortingOrder = bodyRenderer.sortingOrder + 3;
+        }
+        if (bagRenderer != null)
+        {
+            bagRenderer.enabled = bag != null;
+            if (bag != null) bagRenderer.sprite = PixelArt.Get(bag);
+        }
+        bool showStars = stars < MaxStars && !IsBroken && !inReturnBag;
         for (int i = 0; i < starRenderers.Length; i++)
         {
             starRenderers[i].enabled = showStars;
@@ -413,5 +500,7 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
         bodyRenderer.color = IsBroken ? new Color(0.55f, 0.55f, 0.55f) : NeedsRepair ? new Color(0.85f, 0.8f, 0.75f) : Color.white;
         if (IsFinished) bodyRenderer.sprite = PixelArt.Get(PixelArt.ClothKey(Type) + "_folded");
         else bodyRenderer.sprite = PixelArt.Get(PixelArt.ClothKey(Type));
+        // the shadow follows the outline of what is on top: the bag when it is in one
+        if (restShadow != null) restShadow.sprite = bag != null ? bagRenderer.sprite : bodyRenderer.sprite;
     }
 }

@@ -18,9 +18,9 @@ public class GameManager : MonoBehaviour
     // Round statistics (shown on the result panel)
     public int ClothesDelivered = 0;
     public int ClothesRuined = 0;
-    public int OrdersExpired = 0;
     public int CustomersLost = 0; // left the line before the order was taken
     public int LateDeliveries = 0;
+    public int ClothesReturned = 0; // handed back unfinished
     public int Repairs = 0;
     public int MoneySpent = 0;
 
@@ -67,9 +67,9 @@ public class GameManager : MonoBehaviour
         Score = 0;
         ClothesDelivered = 0;
         ClothesRuined = 0;
-        OrdersExpired = 0;
         CustomersLost = 0;
         LateDeliveries = 0;
+        ClothesReturned = 0;
         Repairs = 0;
         MoneySpent = 0;
         IsRunning = true;

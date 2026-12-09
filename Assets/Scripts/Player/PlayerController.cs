@@ -22,6 +22,8 @@ public class PlayerController : MonoBehaviour
     private SpriteRenderer sr;
     private HandCarry hands;
     private Vector2 moveInput;
+    /// <summary>Tests / screenshots: walk this way instead of reading the keyboard.</summary>
+    public static Vector2? ScriptedMove;
     private Vector2 facing = Vector2.down;
 
     private Station target;
@@ -74,8 +76,7 @@ public class PlayerController : MonoBehaviour
         if (Instance == this) Instance = null;
     }
 
-    private bool CanAct => GameManager.Instance != null && GameManager.Instance.IsRunning && Time.timeScale > 0f
-        && (RoomManager.Instance == null || !RoomManager.Instance.InTransit);
+    private bool CanAct => GameManager.Instance != null && GameManager.Instance.IsRunning && Time.timeScale > 0f;
 
     private void Update()
     {
@@ -86,7 +87,7 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        moveInput = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+        moveInput = ScriptedMove ?? new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
         if (moveInput.sqrMagnitude > 1f) moveInput.Normalize();
         if (moveInput.sqrMagnitude > 0.01f)
         {
@@ -143,7 +144,21 @@ public class PlayerController : MonoBehaviour
 
     private void FixedUpdate()
     {
-        rb.velocity = moveInput * moveSpeed * SpeedMultiplier;
+        rb.velocity = (moveInput + DoorAssist()) * moveSpeed * SpeedMultiplier;
+    }
+
+    /// <summary>
+    /// Walking up or down near the opening between the rooms: drift towards its middle, so you don't snag on the
+    /// corner of the wall beside it (or end up half behind a door post).
+    /// </summary>
+    private Vector2 DoorAssist()
+    {
+        Vector2 p = rb.position;
+        float dx = RoomManager.FrontDoor.x - p.x;
+        if (Mathf.Abs(moveInput.y) < 0.3f || Mathf.Abs(dx) > 1.4f) return Vector2.zero;
+        if (p.y < RoomManager.FrontDoor.y - 1.0f || p.y > RoomManager.BackDoor.y + 0.5f) return Vector2.zero;
+        if (Mathf.Abs(dx) < 0.03f) return Vector2.zero;
+        return new Vector2(Mathf.Clamp(dx * 5f, -1f, 1f) * Mathf.Abs(moveInput.y), 0f);
     }
 
     // ---------------- Holding ----------------

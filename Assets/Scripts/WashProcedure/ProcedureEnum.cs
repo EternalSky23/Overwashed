@@ -70,7 +70,7 @@ public static class ProcessStepUtil
             case ProcessStep.MachineDry: return "Dryer";
             case ProcessStep.AirDry: return "Rack";
             case ProcessStep.Iron: return "Iron";
-            case ProcessStep.Fold: return "Fold";
+            case ProcessStep.Fold: return "Pack";
         }
         return step.ToString();
     }

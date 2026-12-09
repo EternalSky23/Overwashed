@@ -4,11 +4,15 @@ using UnityEngine;
 /// A front desk counter. There are two:
 ///  Drop-off counter (left): customers queue here with their clothes (the first one rings the bell), E takes the
 ///   next order and the cloth stays on the counter. The player may also park anything here.
-///  Pickup counter (right, ForPickup): finished clothes are delivered here and wait for their customers; customers
-///   who come back before their clothes are ready queue in front of it.
+///  Pickup counter (right, ForPickup): every cloth goes back to its customer here, bagged at the Pack station:
+///   green (done, paid), or a red / yellow return bag (ruined / given back unfinished; the customer is paid
+///   compensation when collecting).
+///   Customers who come back before their clothes are ready queue in front of it.
 /// </summary>
 public class CounterStation : Station
 {
+    protected override float ClothSquash => 0.78f; // lying flat on the top
+
     /// <summary>The pickup counter: only takes deliveries.</summary>
     public bool ForPickup { get; private set; }
     private float halfWidth = 3.5f;
@@ -67,12 +71,13 @@ public class CounterStation : Station
     private WorldText hint;
 
     // ---- E: take the next order ----
-    public override bool WantsWork(PlayerController player) => !ForPickup && !player.IsHolding && Customer.FirstDropOff() != null;
+    // taking an order is talking to the customer: the cloth goes on the counter, not into the boss's hands, so it
+    // works while holding something too
+    public override bool WantsWork(PlayerController player) => !ForPickup && Customer.FirstDropOff() != null;
 
     public override void WorkPress(PlayerController player)
     {
         if (ForPickup) { HUD.Toast("Orders are taken at the Drop-off counter on the left.", HUD.Info); return; }
-        if (player.IsHolding) { HUD.Toast("Put down what you are holding to take an order.", HUD.Info); return; }
         if (Customer.FirstDropOff() == null) { HUD.Toast("Nobody is waiting to drop off clothes.", HUD.Info); return; }
         OrderManager.Instance.AcceptNext();
     }
@@ -97,13 +102,7 @@ public class CounterStation : Station
 
         if (!(player.Held is ClothBase cloth))
         {
-            HUD.Toast(player.IsHolding ? "Only packed clothes go on the Pickup counter." : "These are paid for - their customers are coming for them.", HUD.Info);
-            return;
-        }
-        if (cloth.IsBroken) { HUD.Toast("This one is ruined - throw it in the trash.", HUD.Warn); return; }
-        if (!cloth.IsFinished || cloth.NeedsRepair)
-        {
-            HUD.Toast("Not ready yet - only packed clothes go on the Pickup counter.", HUD.Warn);
+            HUD.Toast(player.IsHolding ? "Only customers' clothes go on the Pickup counter." : "These are waiting for their customers - they are coming for them.", HUD.Info);
             return;
         }
         if (!OrderManager.Instance.CanDeliver(cloth))
@@ -111,30 +110,24 @@ public class CounterStation : Station
             HUD.Toast("The Pickup counter is full - wait for a customer to collect.", HUD.Warn);
             return;
         }
+        // everything leaves in a bag from the Pack station: a green one (done) or a return bag
+        if (cloth.IsReturnCase && !cloth.ReturnBagged && cloth.Order != null && !cloth.Order.Closed)
+        {
+            HUD.Toast(cloth.IsBroken
+                ? $"Bag the ruined {cloth.DisplayName} at the <b>Pack</b> station first."
+                : $"The {cloth.DisplayName} is not finished. To give it back as it is, bag it at the <b>Pack</b> station (refund ${OrderManager.ReturnCharge(cloth)}).", HUD.Warn);
+            return;
+        }
         player.Release();
         OrderManager.Instance.Deliver(cloth, transform.position);
     }
 
-    // ---- choose WHICH cloth: the one closest to where the player stands, shown with a marker ----
+    // ---- choose WHICH cloth: the one closest to where the player stands, shown with a marker (Station) ----
 
-    private SpriteRenderer marker;
+    /// <summary>Paid for / handed back: its customer is coming for it, nobody else may take it.</summary>
+    private static bool Reserved(Slot s) => s.Cloth != null && s.Cloth.AwaitingPickup;
 
-    private static Vector2? PlayerPoint => PlayerController.Instance != null ? PlayerController.Instance.Probe : (Vector2?)null;
-
-    private Slot Nearest(bool filled)
-    {
-        Slot best = null;
-        float bestD = float.MaxValue;
-        var pp = PlayerPoint;
-        foreach (var s in slots)
-        {
-            if (s.IsEmpty == filled) continue;
-            if (filled && s.Cloth != null && s.Cloth.AwaitingPickup) continue; // paid for, the customer is coming for it
-            float d = pp.HasValue ? Mathf.Abs(s.Anchor.position.x - pp.Value.x) : 0f;
-            if (d < bestD) { bestD = d; best = s; }
-        }
-        return best;
-    }
+    private Slot Nearest(bool filled) => NearestToPlayer(filled, filled ? Reserved : (System.Predicate<Slot>)null);
 
     /// <summary>A delivered cloth stays on the counter until its customer walks over and takes it.</summary>
     public bool PlaceForPickup(ClothBase cloth)
@@ -160,33 +153,12 @@ public class CounterStation : Station
         return PreferredFreeSlot() ?? PreferredTakeSlot(); // put down, or swap when full
     }
 
-    private Transform pulsed;
-
     protected override void Update()
     {
         base.Update();
         if (hint == null) hint = WorldText.Create(transform, new Vector2(0f, 1.25f), "", 0.3f, new Color(1f, 0.95f, 0.6f), 31);
         hint.SetText(!ForPickup && Customer.FirstDropOff() != null ? "E: take order" : "");
 
-        if (marker == null)
-        {
-            // bright corner frame drawn over the chosen cloth (an arrow above it would sit on the player)
-            marker = new GameObject("PickFrame").AddComponent<SpriteRenderer>();
-            marker.sprite = PixelArt.Get("select_frame");
-            marker.sortingOrder = 9;
-        }
-        var s = IsHighlighted ? ActionSlot(PlayerController.Instance) : null;
-        var cloth = s != null && !s.IsEmpty ? s.Item.transform : null;
-        if (pulsed != null && pulsed != cloth && pulsed.parent != null && pulsed.parent.parent == transform)
-            pulsed.localScale = Vector3.one * ClothBase.Size; // back to normal size
-        pulsed = cloth;
-
-        marker.enabled = s != null;
-        if (s == null) return;
-        float t = Mathf.Sin(Time.time * 7f);
-        marker.transform.position = s.Anchor.position;
-        marker.transform.localScale = Vector3.one * (1f + 0.06f * t);
-        marker.color = s.IsEmpty ? new Color(0.55f, 1f, 0.6f) : new Color(1f, 0.9f, 0.3f);
-        if (cloth != null) cloth.localScale = Vector3.one * ClothBase.Size * (1.06f + 0.06f * t); // the chosen cloth "breathes"
+        ShowPickMarker(IsHighlighted ? ActionSlot(PlayerController.Instance) : null);
     }
 }

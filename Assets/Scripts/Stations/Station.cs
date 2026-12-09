@@ -62,9 +62,10 @@ public abstract class Station : MonoBehaviour
 
         Collider = gameObject.AddComponent<BoxCollider2D>();
         Collider.size = size;
+        Crowd.RegisterProp(body, Collider);
 
         // drop shadow = cheap depth
-        Fx.AddShadow(transform, new Vector2(0.08f, -size.y * 0.5f + 0.02f), size.x * 1.05f);
+        Shadow = Fx.AddShadow(transform, new Vector2(0.08f, -size.y * 0.5f + 0.02f), size.x * 1.05f).transform;
 
         WorldText.Create(transform, new Vector2(0f, -size.y * 0.5f - 0.22f), displayTitle, 0.28f, new Color(1f, 1f, 1f, 0.9f), 30);
     }
@@ -150,7 +151,8 @@ public abstract class Station : MonoBehaviour
         if (item is UpgradeKit) return AcceptsKit ? null : "Use the upgrade kit on a machine (Space).";
         if (item is ClothBase c)
         {
-            if (c.IsBroken && !AcceptsBroken) return $"This {c.DisplayName} is ruined - throw it in the Trash.";
+            if (c.ReturnBagged && !AcceptsBroken) return $"The {c.DisplayName} is bagged to go back - take it to the Pickup counter.";
+            if (c.IsBroken && !AcceptsBroken) return $"This {c.DisplayName} is ruined - bag it at the Pack station for its customer.";
             if (c.NeedsRepair && !AcceptsDefective)
                 return $"The {c.DisplayName} is {DefectText(c)} - fix it at the Repair Bench first!";
             return null;
@@ -203,7 +205,56 @@ public abstract class Station : MonoBehaviour
     }
 
     protected virtual Slot PreferredTakeSlot() => FirstFilledSlot();
+
+    /// <summary>The drop shadow under the station (an open frame like the rack wants a flatter one).</summary>
+    protected Transform Shadow { get; private set; }
+
+    // ---- several slots in a row (counter, drying rack): Space acts on the one nearest the player, shown with a
+    // pulsing corner frame ----
+
+    private SpriteRenderer pickMarker;
+
+    /// <summary>Filled (or free) slot nearest to where the player stands / faces; skip = slots not to offer.</summary>
+    protected Slot NearestToPlayer(bool filled, System.Predicate<Slot> skip = null)
+    {
+        Slot best = null;
+        float bestD = float.MaxValue;
+        var p = PlayerController.Instance;
+        foreach (var s in slots)
+        {
+            if (s.IsEmpty == filled) continue;
+            if (skip != null && skip(s)) continue;
+            float d = p != null ? Mathf.Abs(s.Anchor.position.x - p.Probe.x) : 0f;
+            if (d < bestD) { bestD = d; best = s; }
+        }
+        return best;
+    }
+
+    /// <summary>Frame the slot Space would act on (null = none). Call every frame from Update.</summary>
+    protected void ShowPickMarker(Slot s)
+    {
+        if (pickMarker == null)
+        {
+            // bright corner frame drawn over the chosen cloth (an arrow above it would sit on the player);
+            // a child, so it is drawn with the station (its SortingGroup), above the clothes on it
+            pickMarker = new GameObject("PickFrame").AddComponent<SpriteRenderer>();
+            pickMarker.transform.SetParent(transform, false);
+            pickMarker.sprite = PixelArt.Get("select_frame");
+            pickMarker.sortingOrder = 20;
+        }
+        pickMarker.enabled = s != null;
+        if (s == null) return;
+        float t = Mathf.Sin(Time.time * 7f);
+        pickMarker.transform.position = s.Anchor.position;
+        pickMarker.transform.localScale = Vector3.one * (1f + 0.06f * t);
+        pickMarker.color = s.IsEmpty ? new Color(0.55f, 1f, 0.6f) : new Color(1f, 0.9f, 0.3f);
+    }
     protected virtual Slot PreferredFreeSlot() => FreeSlot();
+
+    /// <summary>A cloth put here lies on a surface (gets a contact shadow); not on a rack, in water or in a machine.</summary>
+    protected virtual bool ClothLiesFlat => true;
+    /// <summary>Vertical squash of a cloth lying here (1 = as drawn).</summary>
+    protected virtual float ClothSquash => 1f;
 
     public void Place(IHoldable item, Slot slot)
     {
@@ -211,7 +262,13 @@ public abstract class Station : MonoBehaviour
         slot.ResetWork();
         item.CurrentStation = this;
         item.AttachTo(slot.Anchor, 5);
-        if (item is ClothBase c) c.transform.localScale = Vector3.one * ClothBase.Size;
+        if (item is ClothBase c)
+        {
+            // laid down on a counter / table: a little flatter, as something lying flat looks from the 3/4 view
+            c.transform.localScale = new Vector3(ClothBase.Size, ClothBase.Size * ClothSquash, 1f);
+            c.SetBadgeTransform(Quaternion.identity, new Vector3(1f, 1f / ClothSquash, 1f));
+            c.SetResting(ClothLiesFlat);
+        }
         OnPlaced(slot);
     }
 

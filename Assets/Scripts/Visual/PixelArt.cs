@@ -111,8 +111,13 @@ public static class PixelArt
 
     private static Sprite Build(string key)
     {
+        if (key.StartsWith("swing_door_front_")) return SwingDoor(int.Parse(key.Substring("swing_door_front_".Length)), true);
+        if (key.StartsWith("swing_door_")) return SwingDoor(int.Parse(key.Substring("swing_door_".Length)), false);
+        if (key.StartsWith("entrance_door_")) return EntranceDoor(int.Parse(key.Substring("entrance_door_".Length)));
         switch (key)
         {
+            case "corridor": return Corridor();
+            case "doormat": return DoorMat();
             case "white": return Make(4, 4, 4, p => p.Rect(0, 0, 4, 4, C(255, 255, 255)));
             case "player": return Player(C(60, 140, 200), C(90, 60, 40));
             case "kid": return Kid();
@@ -132,7 +137,11 @@ public static class PixelArt
             case "fold": return FoldTable();
             case "counter": return Counter();
             case "table": return Table();
-            case "trash": return Trash();
+            // plastic bags: green = done, yellow = handed back unfinished, red = ruined
+            case "bag_done": return Bag(C(200, 240, 200, 115), C(70, 150, 85, 240), C(50, 130, 70));
+            case "return_bag":
+            case "bag_unfinished": return Bag(C(250, 236, 170, 120), C(200, 160, 40, 240), C(215, 160, 20));
+            case "bag_ruined": return Bag(C(250, 200, 200, 120), C(190, 70, 70, 240), C(190, 40, 40));
             case "kit": return Kit();
             case "bolt": return Bolt();
             case "cloth_tshirt": return TShirt(C(220, 70, 70), false);
@@ -154,11 +163,7 @@ public static class PixelArt
             case "repair": return RepairBench();
             case "counter_h": return CounterH();
             case "counter_pickup": return CounterPickup();
-            case "chair": return Chair();
-            case "chair_back": return ChairBack();
-            case "chair_front": return ChairFront();
             case "hand": return Make(4, 4, 24, p => { p.Rect(1, 0, 2, 4, Outline); p.Rect(0, 1, 4, 2, Outline); p.Rect(1, 1, 2, 2, C(255, 255, 255)); });
-            case "door_back": return DoorBack();
             case "select_frame": return Make(22, 22, 16, p =>
             {
                 // four white corner brackets with a dark outline (tinted yellow / green in code)
@@ -175,25 +180,33 @@ public static class PixelArt
                 Corner(1, 20, 1, -1);
                 Corner(20, 20, -1, -1);
             });
-            case "doorway": return Doorway();
-            case "rail": return Make(16, 9, 16, p =>
+            case "stanchion": return Make(8, 15, 16, p =>
             {
-                // top rail (lit) + front face (shaded) + a post at each end
-                p.Rect(1, 0, 2, 4, Outline);
-                p.Rect(13, 0, 2, 4, Outline);
-                p.Box(0, 3, 16, 6, C(150, 95, 60), Outline);
-                p.Rect(1, 4, 14, 2, C(112, 70, 44));
-                p.HLine(1, 14, 6, Outline);
-                p.HLine(1, 14, 7, C(195, 140, 95));
+                // brass queue post: round base, thin pole, ball cap (the rope hangs from just under the cap)
+                Color32 brass = C(220, 172, 62), dark = C(158, 112, 36), lit = C(252, 228, 140);
+                p.Box(0, 0, 8, 3, dark, Outline);
+                p.HLine(1, 6, 1, brass);
+                p.HLine(2, 5, 2, lit);
+                p.Rect(2, 3, 4, 9, Outline);
+                p.Rect(3, 3, 2, 9, brass);
+                p.VLine(3, 3, 11, lit);
+                p.Box(1, 11, 6, 4, brass, Outline);
+                p.Rect(2, 12, 4, 1, dark);
+                p.Set(2, 13, lit);
+            });
+            case "rope": return Make(16, 6, 16, p =>
+            {
+                // red velvet rope sagging between two posts (stretched sideways to the gap)
+                for (int x = 0; x < 16; x++)
+                {
+                    int y = Mathf.RoundToInt(4f - 3f * Mathf.Sin(Mathf.PI * x / 15f));
+                    p.Set(x, y - 1, C(96, 14, 26));
+                    p.Set(x, y, C(192, 34, 48));
+                    if (y + 1 < 6) p.Set(x, y + 1, C(236, 96, 100));
+                }
             });
             case "door": return DoorSprite();
-            case "doormat": return Make(16, 8, 16, p =>
-            {
-                p.Box(0, 0, 16, 8, C(120, 80, 60), Outline);
-                p.Rect(1, 1, 14, 1, C(90, 58, 42));
-                for (int x = 2; x < 15; x += 2) p.VLine(x, 2, 5, C(140, 96, 72));
-                p.HLine(1, 14, 6, C(150, 105, 80));
-            });
+
             case "plant": return Plant();
             case "coffee": return Coffee();
             case "puddle": return Puddle();
@@ -469,14 +482,30 @@ public static class PixelArt
         });
     }
 
-    private static Sprite Trash()
+    /// <summary>Clear plastic bag sealed with red tape, drawn over a cloth handed back as it is (ruined or
+    /// unfinished). 20 px around the 16 px cloth (centred: x 2..17, y 3..18), so the whole cloth is inside,
+    /// sleeves included, and two bags side by side on the counter don't touch.</summary>
+    /// <summary>A see-through plastic bag around a cloth, tied at the neck; film / edge / tie colours say what it is.</summary>
+    private static Sprite Bag(Color32 film, Color32 edge, Color32 red)
     {
-        return Make(16, 18, 16, p =>
+        return Make(20, 22, 16, p =>
         {
-            p.Box(2, 0, 12, 14, C(120, 130, 140), Outline);
-            for (int x = 4; x < 13; x += 3) p.VLine(x, 2, 11, C(95, 105, 115));
-            p.Box(1, 13, 14, 3, C(150, 160, 170), Outline);
-            p.Rect(6, 16, 4, 2, Outline);
+            var shine = C(255, 255, 255, 160);
+            p.Rect(1, 1, 18, 18, film);
+            p.HLine(2, 17, 0, edge);
+            p.VLine(0, 1, 17, edge);
+            p.VLine(19, 1, 17, edge);
+            p.Set(1, 1, edge); p.Set(18, 1, edge);
+            // shoulders gathering into the neck
+            p.HLine(1, 6, 18, edge); p.HLine(13, 18, 18, edge);
+            p.Rect(7, 18, 6, 2, film);
+            p.VLine(6, 18, 19, edge); p.VLine(13, 18, 19, edge);
+            // red tie at the neck, two loose ends
+            p.HLine(6, 13, 20, red);
+            p.Set(7, 21, red); p.Set(12, 21, red);
+            // shine on the plastic
+            p.VLine(2, 4, 14, shine);
+            p.Set(3, 15, shine); p.Set(3, 16, shine);
         });
     }
 
@@ -582,19 +611,23 @@ public static class PixelArt
 
     private static Sprite Folded(Color32 col, Color32 dark)
     {
+        // a little stack of folded clothes seen from the 3/4 view: a lit top face and a shaded front side
+        // showing the two folded layers, tied with a ribbon
+        Color32 Shade(Color32 c, float k) => new Color32((byte)(c.r * k), (byte)(c.g * k), (byte)(c.b * k), 255);
+        Color32 Lift(Color32 c, float k) => new Color32((byte)Mathf.Min(255, c.r + (255 - c.r) * k), (byte)Mathf.Min(255, c.g + (255 - c.g) * k), (byte)Mathf.Min(255, c.b + (255 - c.b) * k), 255);
         return Make(16, 16, 16, p =>
         {
-            p.Box(1, 3, 14, 5, col, Outline);
-            p.Box(1, 7, 14, 5, col, Outline);
-            p.HLine(2, 13, 8, dark);
-            // ribbon
-            p.VLine(8, 3, 11, C(250, 230, 120));
-            // check tag
-            p.Box(10, 10, 6, 6, C(80, 200, 100), Outline);
-            p.Set(11, 13, C(255, 255, 255));
-            p.Set(12, 12, C(255, 255, 255));
-            p.Set(13, 13, C(255, 255, 255));
-            p.Set(14, 14, C(255, 255, 255));
+            // lying flat: a big top face and only a thin front edge
+            p.Box(1, 3, 14, 10, col, Outline);
+            p.HLine(2, 13, 4, dark);                              // thin front edge
+            p.HLine(2, 13, 5, Shade(dark, 0.75f));
+            p.Rect(2, 6, 12, 6, col);                             // top face
+            p.HLine(2, 13, 11, Lift(col, 0.35f));                 // lit back edge
+            p.HLine(3, 12, 8, Lift(col, 0.15f));                  // the fold
+            p.VLine(2, 6, 11, Lift(col, 0.2f));
+            // ribbon over the top and the front edge
+            p.VLine(8, 6, 11, C(250, 230, 120));
+            p.VLine(8, 4, 5, C(205, 180, 80));
         });
     }
 
@@ -759,14 +792,93 @@ public static class PixelArt
         });
     }
 
-    private static Sprite Chair()
+
+    /// <summary>Frames of the street entrance's glass sliding door (0 = closed ... EntranceDoorFrames-1 = open).</summary>
+    public const int EntranceDoorFrames = 8;
+
+    /// <summary>
+    /// Street entrance: automatic glass sliding door in the bottom wall, standing on its track.
+    /// Layout (56 px): post | fixed side panel | opening (24 px) | fixed side panel | post. The two moving leaves
+    /// meet in the middle when closed and slide sideways in front of the fixed side panels when open, keeping their
+    /// full width (so it reads as sliding, not shrinking). Brushed aluminium frame, a motion sensor in the lintel
+    /// (amber closed, green open), glass with a lighter top, reflections, a frosted safety band, kick plates and
+    /// pull bars on the meeting edges.
+    /// </summary>
+    private static Sprite EntranceDoor(int frame)
     {
-        return Make(14, 16, 16, p =>
+        float t = frame / (float)(EntranceDoorFrames - 1);
+        int slide = Mathf.RoundToInt(12f * t * t * (3f - 2f * t)); // ease in and out
+        return Make(56, 22, 16, p =>
         {
-            p.Box(1, 6, 12, 9, C(90, 140, 190), Outline);  // back rest
-            p.Box(0, 2, 14, 5, C(120, 170, 215), Outline); // seat
-            p.Rect(1, 0, 2, 2, Outline);
-            p.Rect(11, 0, 2, 2, Outline);
+            Color32 alu = C(168, 178, 190), aluDark = C(112, 120, 136), aluLit = C(222, 230, 238);
+            Color32 glassTop = C(206, 236, 250, 220), glassMid = C(152, 208, 238, 200), glassLow = C(124, 186, 226, 200);
+            Color32 sideTop = C(196, 226, 242, 170), sideLow = C(140, 190, 222, 150);
+            Color32 shine = C(248, 253, 255, 230), frost = C(230, 242, 248, 210);
+
+            // track in the floor, along the whole door
+            p.Rect(3, 0, 50, 4, Outline);
+            p.Rect(4, 1, 48, 2, aluDark);
+            p.HLine(4, 51, 2, alu);
+            p.HLine(4, 51, 3, aluLit);
+            for (int x = 6; x < 51; x += 5) p.Set(x, 1, aluLit); // screws
+
+            // fixed side panels (behind the moving leaves)
+            foreach (int x0 in new[] { 4, 40 })
+            {
+                p.Box(x0, 4, 12, 16, aluDark, Outline);
+                for (int y = 6; y < 18; y++)
+                    for (int x = x0 + 2; x < x0 + 10; x++) p.Set(x, y, y >= 13 ? sideTop : sideLow);
+                p.Rect(x0 + 1, 5, 10, 1, alu);
+                p.Set(x0 + 3, 15, shine);
+                p.Set(x0 + 4, 16, shine);
+            }
+
+            // the moving leaves
+            void Leaf(int x0, bool left)
+            {
+                const int w = 12, y0 = 4, h = 16;
+                for (int y = y0; y < y0 + h; y++)
+                    for (int x = x0; x < x0 + w; x++)
+                    {
+                        bool outerEdge = y == y0 || (left ? x == x0 : x == x0 + w - 1);
+                        bool edge = outerEdge || x == x0 || x == x0 + w - 1 || y == y0 + h - 1;
+                        bool frame = x == x0 + 1 || x == x0 + w - 2 || y == y0 + h - 2 || y <= y0 + 2; // frame, kick plate
+                        Color32 c;
+                        if (edge) c = outerEdge ? Outline : aluDark;
+                        else if (frame) c = y == y0 + 2 ? aluLit : alu;
+                        else c = y >= y0 + h - 5 ? glassTop : y >= y0 + 7 ? glassMid : glassLow;
+                        p.Set(x, y, c);
+                    }
+                for (int i = 0; i < 4; i++) p.Set(x0 + 3 + i, y0 + 7 + i, shine);   // reflections
+                for (int i = 0; i < 2; i++) p.Set(x0 + 3 + i, y0 + 4 + i, shine);
+                for (int x = x0 + 2; x < x0 + w - 2; x++) if ((x - x0) % 3 != 0) p.Set(x, y0 + 9, frost); // safety band
+                int bx = left ? x0 + w - 3 : x0 + 2;                                                     // pull bar
+                for (int y = y0 + 5; y <= y0 + 9; y++) p.Set(bx, y, aluDark);
+                p.Set(bx, y0 + 9, aluLit);
+            }
+            Leaf(16 - slide, true);
+            Leaf(28 + slide, false);
+
+            // lintel with the motion sensor
+            p.HLine(3, 52, 21, Outline);
+            p.HLine(4, 51, 20, aluLit);
+            p.HLine(4, 51, 19, alu);
+            p.Box(25, 18, 6, 4, C(78, 82, 96), Outline);
+            p.HLine(26, 29, 20, C(104, 108, 122));
+            Color32 led = frame > 0 ? C(120, 235, 130) : C(255, 196, 70);
+            p.Set(27, 19, led);
+            p.Set(28, 19, led);
+
+            // posts at both ends
+            foreach (int x in new[] { 0, 52 })
+            {
+                p.Box(x, 0, 4, 22, alu, Outline);
+                p.VLine(x + 1, 1, 20, aluLit);
+                p.VLine(x + 2, 1, 20, alu);
+                p.VLine(x == 0 ? 3 : 52, 4, 18, aluDark);
+                p.HLine(x + 1, x + 2, 1, aluDark);
+                p.HLine(x + 1, x + 2, 20, aluLit);
+            }
         });
     }
 
@@ -781,64 +893,134 @@ public static class PixelArt
         });
     }
 
-    // Chairs are drawn at 24 px per unit, the same pixel size as the characters, so a seated customer's lap
-    // (6 px above the floor) lands on the seat and their shoes stand on the floor between the chair legs.
 
-    /// <summary>Back rest + seat, drawn behind a seated customer.</summary>
-    private static Sprite ChairBack()
-    {
-        return Make(24, 26, 24, p =>
-        {
-            p.Box(4, 8, 16, 18, C(85, 132, 185), Outline);   // back rest (rises behind the head)
-            p.Rect(5, 9, 11, 15, C(102, 152, 202));
-            p.HLine(5, 18, 24, C(150, 195, 235));            // lit top edge
-            p.Rect(16, 9, 3, 15, C(72, 112, 162));           // shaded right side
-            p.Box(0, 5, 24, 4, C(125, 175, 220), Outline);   // seat (visible on both sides of the lap)
-            p.HLine(1, 22, 7, C(165, 205, 240));
-        });
-    }
-
-    /// <summary>Seat edge + legs, drawn behind the customer's shins.</summary>
-    private static Sprite ChairFront()
-    {
-        return Make(24, 26, 24, p =>
-        {
-            p.Rect(1, 0, 3, 4, Outline);
-            p.Rect(20, 0, 3, 4, Outline);
-            p.Rect(2, 1, 1, 2, C(60, 95, 140));
-            p.Rect(21, 1, 1, 2, C(60, 95, 140));
-            p.Box(0, 3, 24, 3, C(70, 112, 165), Outline);
-        });
-    }
 
     /// <summary>Door set in the back wall, with a frame and a step.</summary>
-    private static Sprite DoorBack()
+    /// <summary>Frames of the swing door between the rooms: frame SwingDoorClosed is shut; above it the leaves swing
+    /// away (into the corridor), below it towards the viewer (out into the front desk), the ends fully open.</summary>
+    public const int SwingDoorFrames = 11, SwingDoorClosed = 5;
+    /// <summary>Swing door sprite: pixel rows below the floor line (room for leaves swinging out towards you), height.</summary>
+    public const int SwingDoorFloor = 7, SwingDoorH = 27;
+
+    /// <summary>A café double swing door (half height, as tall as the wall) at the front desk end of the corridor
+    /// through the wall: two teal leaves on spring hinges, each with a brass porthole, a steel kick plate and push
+    /// plate, between two short wooden posts. No header: the corridor is open on top (cutaway view).</summary>
+    /// <param name="front">the layer in front of whoever is in the corridor (posts, leaves swung out towards you);
+    /// otherwise the layer behind them (leaves shut or swung away into the corridor)</param>
+    private static Sprite SwingDoor(int frame, bool front)
     {
-        return Make(20, 32, 16, p =>
+        float a = (frame - SwingDoorClosed) / (float)SwingDoorClosed; // -1 (towards the viewer) .. 1 (away)
+        const int LeafW = 11, LeafH = 16, Floor = SwingDoorFloor;
+
+        // one leaf as seen straight on, x = 0 at its hinge
+        var leaf = new Painter(LeafW, LeafH);
         {
-            p.Box(0, 0, 20, 32, C(95, 62, 42), Outline);     // frame
-            p.Box(3, 2, 14, 29, C(165, 115, 75), Outline);   // door leaf
-            p.Rect(4, 3, 2, 26, C(190, 140, 95));            // lit edge
-            p.Rect(14, 3, 2, 26, C(135, 90, 58));            // shaded edge
-            p.Box(6, 17, 8, 10, C(150, 205, 230), Outline);  // window
-            p.Rect(7, 23, 3, 3, C(205, 235, 250));
-            p.Box(6, 5, 8, 8, C(150, 102, 66), Outline);     // lower panel
-            p.Circle(14.5f, 15f, 1.2f, C(250, 210, 70));     // knob
-            p.Box(0, 0, 20, 2, C(170, 170, 175), Outline);   // step
+            Color32 body = C(86, 146, 148), lit = C(118, 178, 174), dark = C(64, 114, 120);
+            Color32 steel = C(178, 186, 198), steelLit = C(218, 226, 236), steelDark = C(128, 136, 150);
+            leaf.Box(0, 0, LeafW, LeafH, body, Outline);
+            leaf.VLine(1, 1, LeafH - 2, lit);
+            leaf.VLine(LeafW - 2, 1, LeafH - 2, dark);
+            leaf.HLine(1, LeafW - 2, LeafH - 2, lit);
+            leaf.Rect(1, 1, LeafW - 2, 3, steel);                  // kick plate
+            leaf.HLine(1, LeafW - 2, 3, steelLit);
+            leaf.HLine(1, LeafW - 2, 1, steelDark);
+            leaf.Rect(LeafW - 3, 5, 1, 3, steelLit);               // push plate
+            leaf.Circle(5.5f, 10f, 3.3f, Outline);                 // porthole
+            leaf.Circle(5.5f, 10f, 2.7f, C(206, 172, 88));
+            leaf.Circle(5.5f, 10f, 1.9f, C(150, 206, 230));
+            leaf.Set(4, 11, C(236, 248, 255));
+            leaf.Set(5, 10, C(120, 180, 214));
+        }
+
+        return Make(28, SwingDoorH, 16, p =>
+        {
+            if (!front)
+            {
+                p.Rect(3, Floor - 1, 22, 2, C(150, 112, 78));     // threshold
+                p.HLine(3, 24, Floor, C(178, 138, 98));
+            }
+
+            // the two leaves, turned on their hinges: narrower (foreshortened), the free edge rising when it swings
+            // away and dropping when it swings towards you (3/4 view), darker turned away, lighter turned to you
+            if (front == (a < 0f))
+            {
+                float th = Mathf.Abs(a) * 74f * Mathf.Deg2Rad;
+                int w = Mathf.Max(3, Mathf.RoundToInt(LeafW * Mathf.Cos(th)));
+                float lift = a >= 0f ? Mathf.Sin(th) * 3.2f : -Mathf.Sin(th) * 6.5f;
+                float shade = a >= 0f ? 1f - 0.38f * Mathf.Sin(th) : 1f + 0.12f * Mathf.Sin(th);
+                foreach (bool left in new[] { true, false })
+                {
+                    int hinge = left ? 3 : 24;
+                    for (int j = 0; j < w; j++)
+                    {
+                        int sx = Mathf.Min(LeafW - 1, j * LeafW / w);
+                        if (j == w - 1) sx = LeafW - 1; // keep the free edge's outline
+                        int dy = Mathf.RoundToInt(lift * (j + 0.5f) / w);
+                        int x = left ? hinge + j : hinge - j;
+                        for (int sy = 0; sy < LeafH; sy++)
+                        {
+                            var c = leaf.Px[sy * LeafW + sx];
+                            if (c.a == 0) continue;
+                            if (!(c.r == Outline.r && c.g == Outline.g && c.b == Outline.b))
+                                c = new Color32((byte)Mathf.Min(255, c.r * shade), (byte)Mathf.Min(255, c.g * shade), (byte)Mathf.Min(255, c.b * shade), 255);
+                            p.Set(x, Floor + sy + dy, c);
+                        }
+                    }
+                }
+            }
+
+            // short posts with a brass cap (the hinges)
+            if (front)
+                foreach (int x in new[] { 0, 25 })
+                {
+                    p.Box(x, Floor - 1, 3, LeafH + 3, C(110, 74, 50), Outline);
+                    p.VLine(x + 1, Floor, Floor + LeafH, x == 0 ? C(140, 98, 66) : C(92, 60, 40));
+                    p.HLine(x, x + 2, Floor + LeafH + 1, C(206, 172, 88));
+                    p.Set(x + 1, Floor + LeafH + 1, C(240, 214, 130));
+                }
         });
     }
 
-    /// <summary>Opening in the bottom wall (seen from above): dark gap between two door posts.</summary>
-    private static Sprite Doorway()
+    /// <summary>The short corridor through the wall between the rooms (seen from above, open on top): a plank floor
+    /// with the cut wall's shadow along both sides. w x h pixels.</summary>
+    /// <summary>Corridor sprite height in pixels: from the door line up to where the workshop floor starts.</summary>
+    public const int CorridorH = 19;
+
+    private static Sprite Corridor()
     {
-        return Make(32, 10, 16, p =>
+        const int w = 22, h = CorridorH;
+        return Make(w, h, 16, p =>
         {
-            p.Rect(0, 0, 32, 10, C(40, 32, 44));
-            p.Rect(4, 0, 24, 7, C(60, 48, 62));
-            p.Rect(4, 7, 24, 2, C(120, 85, 60));             // threshold
-            p.HLine(4, 27, 9, C(160, 120, 85));
-            p.Box(0, 0, 4, 10, C(110, 75, 52), Outline);     // posts
-            p.Box(28, 0, 4, 10, C(110, 75, 52), Outline);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    bool seam = y % 5 == 4;
+                    Color32 c = seam ? C(118, 86, 62) : ((y / 5 + x / 7) % 2 == 0 ? C(158, 120, 88) : C(150, 113, 82));
+                    p.Set(x, y, c);
+                }
+            // shadow of the wall's cut edges
+            p.VLine(0, 0, h - 1, C(70, 54, 46));
+            p.VLine(w - 1, 0, h - 1, C(70, 54, 46));
+            p.VLine(1, 0, h - 1, C(112, 84, 64));
+            p.VLine(w - 2, 0, h - 1, C(112, 84, 64));
+        });
+    }
+
+    /// <summary>A doormat in the workshop in front of the corridor down to the front desk: coir mat with a border and
+    /// two arrows pointing down.</summary>
+    private static Sprite DoorMat()
+    {
+        return Make(24, 9, 16, p =>
+        {
+            p.Box(0, 0, 24, 9, C(150, 108, 64), Outline);
+            p.Rect(2, 2, 20, 5, C(176, 132, 82));
+            for (int x = 2; x < 22; x += 2) p.Set(x, 4, C(160, 118, 72));
+            foreach (int cx in new[] { 8, 15 })
+            {
+                p.HLine(cx - 2, cx + 2, 5, C(96, 66, 42));
+                p.HLine(cx - 1, cx + 1, 4, C(96, 66, 42));
+                p.Set(cx, 3, C(96, 66, 42));
+            }
         });
     }
 

@@ -7,6 +7,8 @@ using UnityEngine;
 /// </summary>
 public class HandWashStation : Station
 {
+    protected override bool ClothLiesFlat => false; // hanging / in the water / inside the machine
+
     [SerializeField] private float progressPerScrub = 0.1f;
     private Slot slot;
     public override bool Animating => false;

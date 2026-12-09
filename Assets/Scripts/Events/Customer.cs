@@ -7,8 +7,10 @@ using UnityEngine;
 ///  in the line rings its bell (and again every few seconds while nobody comes). The player takes the order with E:
 ///  the cloth goes on the counter and the customer leaves until the pickup time.
 ///  Pickup: comes back at the pickup time (or soon after the cloth is ready). A ready cloth is taken straight from
-///  the Pickup counter; otherwise they queue in front of the Pickup counter, ring its bell and wait a short while
-///  before leaving angry. Whoever's cloth is delivered steps out of that line at once (no first-come rule there).
+///  the Pickup counter; otherwise they queue in front of the Pickup counter, ring its bell and wait - getting
+///  angrier, but they never leave without their clothes. Whoever's cloth is delivered steps out of that line at
+///  once (no first-come rule there). A cloth handed back in a return bag (ruined / unfinished): they are paid its
+///  compensation when they take it, and leave unhappy.
 /// The bell only ever means one thing: someone at that counter needs you.
 /// </summary>
 public class Customer : MonoBehaviour
@@ -19,12 +21,6 @@ public class Customer : MonoBehaviour
     private static readonly List<Customer> DropLine = new List<Customer>();
     /// <summary>Customers back too early, in line in front of the Pickup counter; [0] is at its bell.</summary>
     private static readonly List<Customer> PickLine = new List<Customer>();
-    // decoration (the waiting chairs of the front desk)
-    private static readonly Vector2[] Chairs =
-    {
-        new Vector2(-44.9f, -4.0f), new Vector2(-46.2f, -4.0f), new Vector2(-47.5f, -4.0f),
-        new Vector2(-35.1f, -4.0f), new Vector2(-33.8f, -4.0f), new Vector2(-32.5f, -4.0f),
-    };
 
     private enum Mode { InLine, Collect, Leave }
 
@@ -46,6 +42,8 @@ public class Customer : MonoBehaviour
     private float bellTimer;
     private string packageKey;
     private ClothBase pickup;
+    /// <summary>Compensation this customer is paid when collecting (a return bag), 0 = a normal pickup.</summary>
+    private int refund;
 
     private static BalanceConfig B => GameData.Balance;
 
@@ -71,7 +69,7 @@ public class Customer : MonoBehaviour
     private static Customer Create(Order order, CounterStation counterStation)
     {
         var go = new GameObject("Customer");
-        go.transform.position = RoomManager.Entrance;
+        go.transform.position = RoomManager.Street; // walks in through the entrance
         var c = go.AddComponent<Customer>();
         c.Order = order;
         c.counter = counterStation;
@@ -128,6 +126,8 @@ public class Customer : MonoBehaviour
     public static bool SomeoneAtCounter => DropLine.Count > 0 && DropLine[0].AtSpot;
 
     private int LineIndex => line != null ? line.IndexOf(this) : -1;
+    /// <summary>Standing (or walking up) in a line.</summary>
+    public bool InLine => mode == Mode.InLine;
     private bool AtSpot => mode == Mode.InLine && Vector2.Distance(transform.position, Spot(LineIndex)) < 0.1f;
 
     private void JoinLine(List<Customer> l)
@@ -143,13 +143,30 @@ public class Customer : MonoBehaviour
         line = null;
     }
 
-    /// <summary>Line spots: a horizontal line in front of the counter, the first one under its bell at the left
-    /// end, the rest going right. Everyone faces the front of the line, so the cloth they hold is seen from the side.</summary>
+    // the snake line: rows per column, distance between people in a column and between columns
+    private const int LineRows = 3;
+    private const float LineStepY = 0.95f, LineStepX = 1.05f;
+
+    /// <summary>
+    /// Line spots: a snake, like a queue between ropes. The first one stands in front of the middle of the counter;
+    /// the line goes down that column, up the next one, down the next... each column a step nearer the entrance,
+    /// so newcomers join at the end next to the door.
+    /// </summary>
     private Vector2 Spot(int index)
     {
-        Vector2 bell = counter != null ? counter.BellPosition : new Vector2(-43f, -0.2f);
-        Vector2 front = new Vector2(bell.x + 0.5f, counter != null ? counter.transform.position.y - 2.2f : -2.7f);
-        return front + new Vector2(1.3f * index, 0f);
+        Vector2 c = counter != null ? (Vector2)counter.transform.position : RoomManager.Front(-3.6f, -0.5f);
+        float toDoor = Mathf.Sign(RoomManager.Entrance.x - c.x);
+        float top = c.y - 2.1f;
+        // walk the snake, leaving out spots in front of the entrance door (the way in stays clear)
+        for (int k = 0, found = 0; ; k++)
+        {
+            int col = k / LineRows, row = k % LineRows;
+            if (col % 2 == 1) row = LineRows - 1 - row; // odd columns are walked upwards
+            var p = new Vector2(c.x + toDoor * LineStepX * col, top - LineStepY * row);
+            bool byDoor = Mathf.Abs(p.x - RoomManager.Entrance.x) < 2.1f && p.y < top - LineStepY * 1.5f;
+            if (byDoor && k < 60) continue;
+            if (found++ == index) return p;
+        }
     }
 
     /// <summary>The order was taken: the cloth goes on the counter and the customer leaves until pickup.</summary>
@@ -179,8 +196,8 @@ public class Customer : MonoBehaviour
                 moving = MoveTo(Spot(index));
                 if (!moving)
                 {
-                    // the first one faces the counter, the others the front of the line (cloth seen from the side)
-                    lastMove = index == 0 ? Vector2.up : Vector2.left;
+                    // the first one faces the counter, the others the one ahead of them in the snake
+                    lastMove = index == 0 ? Vector2.up : (Spot(index - 1) - Spot(index)).normalized;
                     if (index == 0) Bell();
                 }
                 break;
@@ -194,16 +211,12 @@ public class Customer : MonoBehaviour
                 }
                 break;
             case Mode.Leave:
-                moving = MoveTo(RoomManager.Entrance + Vector2.down * 0.6f);
+                moving = MoveTo(RoomManager.Street); // out through the entrance
                 if (!moving) Destroy(gameObject);
                 break;
         }
 
-        if (anim != null)
-        {
-            anim.Sitting = false;
-            anim.Set(lastMove, moving);
-        }
+        if (anim != null) anim.Set(lastMove, moving);
         hands.Tick(lastMove, moving);
         UpdatePatience();
     }
@@ -226,7 +239,7 @@ public class Customer : MonoBehaviour
         bool show = Order != null && mode == Mode.InLine && !Order.Closed;
         patienceBar.Show(show);
         if (!show) { mood.enabled = false; return; }
-        float t = Order.Queued ? Order.QueueLeft / B.queuePatience : Order.TimeLeft / B.pickupWait;
+        float t = Order.Queued ? Order.QueueLeft / B.queuePatience : Order.Furious ? 0f : Order.TimeLeft / B.pickupWait;
         t = Mathf.Clamp01(t);
         mood.enabled = t < 0.35f;
         patienceBar.SetValue(t, t > 0.5f ? HUD.Good : t > 0.25f ? HUD.Warn : HUD.Bad);
@@ -237,20 +250,22 @@ public class Customer : MonoBehaviour
     {
         Vector2 pos = transform.position;
         if (Vector2.Distance(pos, p) < 0.05f) return false;
-        Vector2 next = Crowd.Avoid(transform, Vector2.MoveTowards(pos, p, speed * Time.deltaTime), p);
+        Vector2 via = RoomManager.ViaEntrance(pos, p, out bool lane); // in and out through the door, not the wall
+        Vector2 next = Vector2.MoveTowards(pos, via, speed * Time.deltaTime);
+        if (!lane) next = Crowd.Avoid(transform, next, p);
         lastMove = next - pos;
         if (anim == null && Mathf.Abs(lastMove.x) > 0.001f) sr.flipX = lastMove.x < 0f;
         transform.position = next;
         return true;
     }
 
-    public static IEnumerable<Vector2> ChairPositions() => Chairs;
 
     /// <summary>The clothes are ready: walk to them on the counter, take them, leave.</summary>
     /// <param name="waiting">the packed cloth on the counter (null = no room, they get it handed over)</param>
     public void Served(ClothBase waiting)
     {
-        happy = true;
+        refund = waiting != null ? waiting.ReturnCharge : 0;
+        happy = refund == 0;
         LeaveLine();
         mode = Mode.Collect;
         pickup = waiting;
@@ -264,7 +279,14 @@ public class Customer : MonoBehaviour
         if (pickup != null && counter.NpcTake(pickup) != null)
         {
             pickup.AwaitingPickup = false;
+            pickup.ClearChargeTag();
             hands.Carry(pickup.transform, pickup.SetSorting, ClothBase.Size);
+            if (refund > 0)
+            {
+                if (GameManager.Instance != null) GameManager.Instance.ModifyCash(-refund);
+                FloatingText.Spawn(transform.position + Vector3.up * 1.2f, $"-${refund}", HUD.Bad, 1.4f);
+                AudioManager.Play(AudioManager.Sfx.Ruined, 0.5f, 1.2f);
+            }
             return;
         }
         if (string.IsNullOrEmpty(packageKey)) return;
@@ -277,7 +299,7 @@ public class Customer : MonoBehaviour
     public void Leave(bool wasServed)
     {
         if (mode == Mode.Leave) return;
-        happy = wasServed;
+        happy = wasServed && refund == 0;
         LeaveLine();
         mode = Mode.Leave;
         // still carrying the cloth (never dropped it) -> it leaves with them
@@ -286,6 +308,7 @@ public class Customer : MonoBehaviour
             hands.Drop();
             Destroy(Order.Cloth.gameObject);
         }
-        FloatingText.Spawn(transform.position + Vector3.up * 0.9f, happy ? "Thanks!" : "Too slow!!", happy ? HUD.Good : HUD.Bad, 1.4f);
+        string say = happy ? "Thanks!" : refund > 0 ? "Never again..." : "Too slow!!";
+        FloatingText.Spawn(transform.position + Vector3.up * 0.9f, say, happy ? HUD.Good : HUD.Bad, 1.4f);
     }
 }

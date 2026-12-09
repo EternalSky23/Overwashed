@@ -1,11 +1,13 @@
 using UnityEngine;
 
 /// <summary>
-/// Drying rack (air dry). Two slots, each dries on its own. No overdue: clothes can wait here,
-/// but kids can reach them.
+/// Drying rack (air dry). A long rack with four hangers, each dries on its own. No overdue: clothes can wait here,
+/// but kids can reach them. Like the counter, Space acts on the hanger nearest the player (framed).
 /// </summary>
 public class DryingRackStation : Station
 {
+    protected override bool ClothLiesFlat => false; // hanging / in the water / inside the machine
+
     [SerializeField] private float duration = 10f;
 
     public override bool KidCanReach => true;
@@ -17,39 +19,51 @@ public class DryingRackStation : Station
     public void Init(float dryDuration)
     {
         duration = dryDuration;
+        // an open frame on thin legs: only a flat strip of shadow along the bottom bar, not a big blot under it
+        if (Shadow != null)
+        {
+            Shadow.localPosition = new Vector3(0.04f, -0.56f, 0f);
+            Shadow.localScale = new Vector3(Collider.size.x * 0.47f, 0.62f, 1f);
+        }
         var pinSprites = ThirdPartyArt.RackPins();
+        int n = ThirdPartyArt.RackSlots;
         if (pinSprites == null)
         {
-            AddSlot(new Vector2(-0.6f, 0.05f), new Vector2(-0.6f, 0.8f), 0.9f);
-            AddSlot(new Vector2(0.6f, 0.05f), new Vector2(0.6f, 0.8f), 0.9f);
+            for (int i = 0; i < n; i++)
+            {
+                float x = (i - (n - 1) * 0.5f) * 0.8f;
+                AddSlot(new Vector2(x, 0.05f), new Vector2(x, 0.8f), 0.6f);
+            }
             return;
         }
         // hanging: the cloth's top edge at the bar (a cloth is Size units tall, its pivot in the middle),
         // a clothespin drawn over it
-        pins = new SpriteRenderer[pinSprites.Length];
-        for (int i = 0; i < pinSprites.Length; i++)
+        pins = new SpriteRenderer[n];
+        for (int i = 0; i < n; i++)
         {
             var hang = ThirdPartyArt.RackHang(i);
-            AddSlot(new Vector2(hang.x, hang.y - ClothBase.Size * 0.5f), new Vector2(hang.x, 1.15f), 0.8f);
+            AddSlot(new Vector2(hang.x, hang.y - ClothBase.Size * 0.5f), new Vector2(hang.x, 1.15f), 0.6f);
             var pin = new GameObject("Clothespin" + i).AddComponent<SpriteRenderer>();
             pin.transform.SetParent(transform, false);
             pin.transform.localPosition = ThirdPartyArt.RackPinPos(i);
-            pin.sprite = pinSprites[i];
+            pin.sprite = pinSprites[i % pinSprites.Length];
             pin.sortingOrder = 9; // over the cloth (5) and its stain / stars (6-8)
             pins[i] = pin;
         }
     }
 
-    protected override Slot PreferredTakeSlot()
-    {
-        // prefer taking a dried cloth first
-        foreach (var s in slots) if (!s.IsEmpty && s.Done) return s;
-        return FirstFilledSlot();
-    }
+    // Space acts on the hanger nearest the player (like the counter), shown with a frame
+    protected override Slot PreferredTakeSlot() => NearestToPlayer(true);
+    protected override Slot PreferredFreeSlot() => NearestToPlayer(false);
 
     protected override void Update()
     {
         base.Update();
+        var p = PlayerController.Instance;
+        Slot pick = null;
+        if (IsHighlighted && p != null)
+            pick = !p.IsHolding ? PreferredTakeSlot() : PreferredFreeSlot() ?? PreferredTakeSlot(); // take / hang / swap
+        ShowPickMarker(pick);
         foreach (var s in slots)
         {
             if (s.IsEmpty) continue;

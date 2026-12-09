@@ -22,10 +22,11 @@ public class Order
     /// Late: seconds the customer still waits at the counter.</summary>
     public float TimeLeft;
     public float TotalTime;
-    /// <summary>The customer came back and the cloth is not ready: they wait a bit, and pay less.</summary>
+    /// <summary>The customer came back and the cloth is not ready: they wait, and pay less.</summary>
     public bool Late;
-    public bool Expired;
-    /// <summary>Delivered, expired or ruined.</summary>
+    /// <summary>Waited longer than pickupWait: still waits (nobody leaves without their clothes), pays even less.</summary>
+    public bool Furious;
+    /// <summary>Handed over (finished, returned unfinished or ruined), or the customer gave up in the drop-off line.</summary>
     public bool Closed;
 
     // pacing
@@ -46,8 +47,10 @@ public class Order
 ///
 /// Flow: a customer queues at the counter (queuePatience) -> the player takes the order (E) -> the customer leaves
 /// and comes back at the pickup time = PacingModel.Patience (lead time of THAT order). A cloth delivered earlier
-/// waits on the counter and the customer comes within readyNotice seconds. Back and not ready: they wait
-/// pickupWait seconds ("late", pays lateMultiplier), then leave angry.
+/// waits on the counter and the customer comes within readyNotice seconds. Back and not ready: they queue at the
+/// Pickup counter ("late", pays lateMultiplier); after pickupWait seconds they are furious (furiousMultiplier) but
+/// still wait. Nothing is ever thrown away: a ruined cloth, or one the player gives up on, is bagged at the Pack
+/// station and handed back at the Pickup counter, and the customer is paid compensation when they collect it.
 /// </summary>
 public class OrderManager : MonoBehaviour
 {
@@ -118,6 +121,7 @@ public class OrderManager : MonoBehaviour
                 if (o.QueueLeft <= 0f) LoseCustomer(o);
                 continue;
             }
+            if (o.Furious) continue;
             o.TimeLeft -= dt;
             if (o.TimeLeft > 0f) continue;
             if (!o.Late)
@@ -131,7 +135,9 @@ public class OrderManager : MonoBehaviour
             }
             else
             {
-                Expire(o);
+                o.Furious = true;
+                o.TimeLeft = 0f;
+                HUD.Toast($"The {o.Type} customer is furious! Only {Mathf.RoundToInt(B.furiousMultiplier * 100)}% pay now - or give it back unfinished.", HUD.Bad);
             }
         }
 
@@ -210,6 +216,7 @@ public class OrderManager : MonoBehaviour
     {
         if (o.Cloth == null) return 0f;
         var c = o.Cloth;
+        if (c.IsBroken) return o.Estimate.Busy * (c.ReturnBagged ? 0.15f : 0.2f); // bag it, walk to the Pickup counter
         int total = c.GetProcedure().Length + (o.Stained ? 1 : 0);
         int done = c.StepIndex + (o.Stained && !c.IsStained ? 1 : 0);
         float left = c.IsFinished ? 0.15f : 1f - (float)done / Mathf.Max(1, total);
@@ -313,7 +320,8 @@ public class OrderManager : MonoBehaviour
     {
         float mult = B.starPayout[Mathf.Clamp(cloth.Stars, 0, B.starPayout.Length - 1)];
         detail = cloth.Stars < ClothBase.MaxStars ? $" ({cloth.Stars}★)" : "";
-        if (o.Late) { mult *= B.lateMultiplier; detail += " late"; }
+        if (o.Furious) { mult *= B.furiousMultiplier; detail += " very late"; }
+        else if (o.Late) { mult *= B.lateMultiplier; detail += " late"; }
         if (o.Vip) { mult *= 2f; detail += " VIP x2"; }
         return Mathf.RoundToInt(cloth.Profit * mult);
     }
@@ -330,6 +338,7 @@ public class OrderManager : MonoBehaviour
 
     public void Deliver(ClothBase cloth, Vector3 at)
     {
+        if (cloth.IsBroken || !cloth.IsFinished || cloth.NeedsRepair) { Return(cloth, at); return; }
         var order = cloth.Order;
         if (order != null && ActiveOrders.Contains(order))
         {
@@ -345,24 +354,64 @@ public class OrderManager : MonoBehaviour
             Fx.Burst(at + Vector3.up * 0.3f, new Color(1f, 0.85f, 0.3f), 14, 3f);
             RecordPace(order);
             // the packed cloth stays on the Pickup counter until its customer picks it up
-            if (pickupCounter != null && pickupCounter.PlaceForPickup(cloth))
-            {
-                if (order.Customer != null) order.Customer.Served(cloth);
-                else
-                {
-                    // "your laundry is ready": they come a bit earlier than the pickup time
-                    order.TimeLeft = Mathf.Min(order.TimeLeft, B.readyNotice);
-                    Pickups.Add(order);
-                }
-                return;
-            }
-            if (order.Customer != null) order.Customer.Served(null);
+            if (HandOver(order, cloth)) return;
         }
         else
         {
             HUD.Toast("No customer is waiting for this anymore.", HUD.Warn);
         }
         Destroy(cloth.gameObject);
+    }
+
+    /// <summary>What the customer is paid when they collect this cloth in a return bag (ruined: more).</summary>
+    public static int ReturnCharge(ClothBase cloth)
+        => Mathf.RoundToInt(cloth.Compensate * (cloth.IsBroken ? B.ruinedCompensation : B.returnCompensation));
+
+    /// <summary>Give a cloth back as it is (ruined, or unfinished: bagged at the Pack station): it goes on the Pickup
+    /// counter in its return bag, no pay, and the customer is paid ReturnCharge when they collect it.</summary>
+    public void Return(ClothBase cloth, Vector3 at)
+    {
+        var order = cloth.Order;
+        if (order == null || !ActiveOrders.Contains(order))
+        {
+            HUD.Toast("No customer is waiting for this anymore.", HUD.Warn);
+            Destroy(cloth.gameObject);
+            return;
+        }
+        int charge = ReturnCharge(cloth);
+        bool ruined = cloth.IsBroken;
+        order.Closed = true;
+        ActiveOrders.Remove(order);
+        if (!ruined && GameManager.Instance != null) GameManager.Instance.ClothesReturned++;
+        cloth.MarkReturned(charge);
+        AudioManager.Play(AudioManager.Sfx.Ruined, 0.5f, 1.5f);
+        HUD.Toast(ruined
+            ? $"Ruined {cloth.DisplayName} bagged for its customer. They will be paid ${charge} when they collect it."
+            : $"{cloth.DisplayName} handed back unfinished. The customer gets a ${charge} refund when they collect it.", HUD.Warn);
+        if (HandOver(order, cloth)) return;
+        // no room (should not happen: CanDeliver is checked first): settle right away
+        if (GameManager.Instance != null) GameManager.Instance.ModifyCash(-charge);
+        if (order.Customer != null) order.Customer.Served(null);
+        Destroy(cloth.gameObject);
+    }
+
+    /// <summary>Put the cloth on the Pickup counter for its customer: served at once when they are waiting,
+    /// otherwise "your laundry is ready" and they come soon. False when the counter is full.</summary>
+    private bool HandOver(Order order, ClothBase cloth)
+    {
+        if (pickupCounter == null || !pickupCounter.PlaceForPickup(cloth))
+        {
+            if (order.Customer != null) order.Customer.Served(null);
+            return false;
+        }
+        cloth.ShowChargeTag();
+        if (order.Customer != null) order.Customer.Served(cloth);
+        else
+        {
+            order.TimeLeft = Mathf.Min(order.TimeLeft, B.readyNotice);
+            Pickups.Add(order);
+        }
+        return true;
     }
 
     private void RecordPace(Order o)
@@ -384,30 +433,6 @@ public class OrderManager : MonoBehaviour
         return s / paceSamples.Count;
     }
 
-    private void Expire(Order o)
-    {
-        o.Expired = true;
-        o.Closed = true;
-        ActiveOrders.Remove(o);
-        if (GameManager.Instance != null) GameManager.Instance.OrdersExpired++;
-        var cloth = o.Cloth;
-        bool carried = cloth != null && o.Customer != null && cloth.transform.parent == o.Customer.transform;
-        if (o.Customer != null) o.Customer.Leave(false);
-        if (cloth != null && !carried && !cloth.IsBroken)
-        {
-            cloth.Order = null;
-            cloth.OnBroken -= HandleBroken;
-            cloth.Break($"The {cloth.DisplayName} customer left angry!");
-            AudioManager.Play(AudioManager.Sfx.Ruined, 0.8f, 1.5f);
-            HUD.Toast(cloth.BrokenReason + $"  -${cloth.Compensate}  (throw it away)", HUD.Bad);
-            FloatingText.Spawn(cloth.transform.position + Vector3.up * 0.5f, $"-${cloth.Compensate}", HUD.Bad);
-        }
-        else if (carried)
-        {
-            HUD.Toast("A customer could not even drop off their clothes and left!", HUD.Bad);
-        }
-    }
-
     private void HandleDefect(ClothBase cloth)
     {
         AudioManager.Play(AudioManager.Sfx.Ruined, 0.6f, 1.5f, 0.1f);
@@ -416,18 +441,13 @@ public class OrderManager : MonoBehaviour
         Fx.Smoke(cloth.transform.position, 6);
     }
 
+    /// <summary>A cloth is ruined: it still belongs to its customer. It goes back to them at the Pickup counter and
+    /// they are paid compensation when they collect it (see Return).</summary>
     private void HandleBroken(ClothBase cloth)
     {
-        var order = cloth.Order;
-        if (order != null)
-        {
-            order.Closed = true;
-            ActiveOrders.Remove(order);
-            if (order.Customer != null) order.Customer.Leave(false);
-        }
         if (GameManager.Instance != null) GameManager.Instance.ClothesRuined++;
         AudioManager.Play(AudioManager.Sfx.Ruined, 0.8f, 1.5f);
-        HUD.Toast(cloth.BrokenReason + $"  -${cloth.Compensate}", HUD.Bad);
-        FloatingText.Spawn(cloth.transform.position + Vector3.up * 0.5f, $"-${cloth.Compensate}", HUD.Bad);
+        HUD.Toast(cloth.BrokenReason + $"  Bag it at the Pack station for its customer: they will be paid ${ReturnCharge(cloth)}.", HUD.Bad);
+        FloatingText.Spawn(cloth.transform.position + Vector3.up * 0.5f, "RUINED", HUD.Bad);
     }
 }

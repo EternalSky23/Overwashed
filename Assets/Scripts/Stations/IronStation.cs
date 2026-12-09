@@ -23,7 +23,7 @@ public class IronStation : Station
     private float steamTimer;
     private float flashTimer;
 
-    public override bool KidCanReach => true;
+    public override bool KidCanReach => false; // a hot iron: the kid stays away
 
     public void Init(float fill, float min, float max)
     {
