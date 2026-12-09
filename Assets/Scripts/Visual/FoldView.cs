@@ -43,10 +43,10 @@ public class FoldView : MonoBehaviour
     }
 
     /// <summary>Draw the cloth folded to 'progress' (0 = flat, 1 = all folds done).</summary>
-    public void Show(ClothBase cloth, float progress, int sorting, float pop)
+    public void Show(ClothBase cloth, float progress, int sorting, float pop, float squash = 1f)
     {
         if (builtFor != cloth.Type) Build(cloth.Type);
-        transform.localScale = Vector3.one * (ClothBase.Size * pop); // same size as the cloth itself
+        transform.localScale = new Vector3(ClothBase.Size * pop, ClothBase.Size * pop * squash, 1f); // same as the cloth itself
         float f = Mathf.Clamp01(progress) * Folds;
         int k = Mathf.Min(Folds - 1, (int)f);
         float t = Mathf.SmoothStep(0f, 1f, f - k);

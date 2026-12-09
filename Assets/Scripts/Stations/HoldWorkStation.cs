@@ -37,6 +37,7 @@ public class HoldWorkStation : Station
     private bool foldHid;
 
     public override bool KidCanReach => true;
+    protected override float ClothSquash => 0.78f; // lying flat on the mat, like on a table
     public ProcessStep Step => step;
     public bool IsRepairBench => job == Job.Repair;
     protected override bool AcceptsDefective => job == Job.Repair || IsPack;
@@ -339,7 +340,7 @@ public class HoldWorkStation : Station
         }
         foldStage = stage;
         foldPop = Mathf.Max(0f, foldPop - Time.deltaTime * 5f);
-        foldView.Show(cloth, p, 5, 1f + 0.1f * Mathf.Sin(foldPop * Mathf.PI));
+        foldView.Show(cloth, p, 5, 1f + 0.1f * Mathf.Sin(foldPop * Mathf.PI), ClothSquash);
     }
 
     /// <summary>

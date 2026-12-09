@@ -376,9 +376,9 @@ public static class PixelArt
             p.HLine(1, 22, 4, Outline);
             for (int y = 9; y < 23; y += 5) p.HLine(1, 22, y, C(190, 196, 190));
             // cleaning mat (tiles)
-            p.Box(5, 6, 14, 14, C(245, 248, 250), C(150, 170, 185));
-            for (int x = 9; x < 18; x += 4) p.VLine(x, 7, 18, C(220, 232, 240));
-            for (int y = 10; y < 19; y += 4) p.HLine(6, 17, y, C(220, 232, 240));
+            p.Box(4, 7, 15, 11, C(245, 248, 250), C(150, 170, 185));
+            for (int x = 8; x < 18; x += 4) p.VLine(x, 8, 16, C(220, 232, 240));
+            for (int y = 10; y < 17; y += 3) p.HLine(5, 17, y, C(220, 232, 240));
             // spray bottle (back right): body, label, trigger head, nozzle pointing at the mat
             p.Box(19, 12, 4, 8, C(80, 170, 230), Outline);
             p.Rect(20, 14, 2, 3, C(235, 245, 250));
@@ -433,9 +433,9 @@ public static class PixelArt
             p.HLine(1, 22, 4, Outline);
             for (int y = 8; y < 23; y += 5) p.HLine(1, 22, y, C(185, 145, 100));
             // folding mat
-            p.Box(6, 6, 13, 14, C(236, 226, 200), C(150, 125, 95));
-            for (int x = 9; x < 18; x += 3) p.Set(x, 7, C(190, 175, 150)); // measuring marks
-            for (int y = 9; y < 19; y += 3) p.Set(7, y, C(190, 175, 150));
+            p.Box(5, 7, 14, 11, C(236, 226, 200), C(150, 125, 95));
+            for (int x = 8; x < 18; x += 3) p.Set(x, 8, C(190, 175, 150)); // measuring marks
+            for (int y = 10; y < 17; y += 3) p.Set(6, y, C(190, 175, 150));
             // finished packages (back left corner): two folded clothes with a ribbon
             p.Box(1, 15, 5, 4, C(220, 70, 70), Outline);
             p.HLine(2, 4, 16, C(180, 50, 50));
@@ -740,9 +740,9 @@ public static class PixelArt
             p.HLine(1, 22, 4, Outline);
             p.Rect(1, 21, 22, 2, C(205, 175, 220));      // lit back edge
             // cutting mat with a grid
-            p.Box(5, 6, 14, 14, C(120, 175, 150), C(80, 125, 105));
-            for (int x = 8; x < 18; x += 3) p.VLine(x, 7, 18, C(140, 195, 170));
-            for (int y = 9; y < 19; y += 3) p.HLine(6, 17, y, C(140, 195, 170));
+            p.Box(4, 7, 15, 11, C(120, 175, 150), C(80, 125, 105));
+            for (int x = 7; x < 18; x += 3) p.VLine(x, 8, 16, C(140, 195, 170));
+            for (int y = 10; y < 17; y += 3) p.HLine(5, 17, y, C(140, 195, 170));
             // pin cushion (back left)
             p.Circle(3f, 19.5f, 2.3f, C(220, 70, 70));
             p.Set(2, 20, C(250, 230, 120)); p.Set(4, 19, C(250, 250, 250)); p.Set(3, 21, C(120, 200, 255));

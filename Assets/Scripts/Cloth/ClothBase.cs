@@ -418,6 +418,12 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     public void SetResting(bool on)
     {
         resting = on;
+        // the light always comes from the top left of the screen, also on a turned station (the ironing board)
+        if (restShadow != null)
+        {
+            restShadow.transform.localPosition = Vector3.zero;
+            restShadow.transform.position += (Vector3)(new Vector2(1.2f, -1.6f) / 16f * Size);
+        }
         RefreshVisual();
     }
 
