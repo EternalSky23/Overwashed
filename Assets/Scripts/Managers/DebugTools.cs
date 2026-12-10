@@ -343,10 +343,23 @@ public class DebugTools : MonoBehaviour
         }
         if (shotKid != null) Destroy(shotKid.gameObject);
 
+        // the player holds one cloth: its order card gets the green frame
+        if (!p.IsHolding)
+        {
+            foreach (var o in om.ActiveOrders)
+            {
+                var st = o.Cloth != null ? o.Cloth.CurrentStation : null;
+                if (st is TableStation && st.NpcTake(o.Cloth) is ClothBase hc) { p.Hold(hc); break; }
+            }
+        }
         HUD.Instance.ToggleOrdersPanel();
         yield return new WaitForSeconds(0.4f);
         yield return ShotNow("04_order_panel.png");
         HUD.Instance.ToggleOrdersPanel();
+        // the compact pop-up of the held cloth's order, with its corner frame
+        foreach (var o in om.ActiveOrders) if (o.Cloth != null && p.Held == (IHoldable)o.Cloth) HUD.NewOrder(o);
+        yield return new WaitForSecondsRealtime(0.6f);
+        yield return ShotNow("04b_order_popup_held.png");
 
         ShopManager.Instance.Toggle();
         yield return new WaitForSecondsRealtime(0.4f);
@@ -754,8 +767,17 @@ public class DebugTools : MonoBehaviour
         var roundKid = RandomEventManager.Instance.SpawnKid();
         bool backInFront = false;
         var visitedSnapshot = new List<Station>();
+        var hangerSeen = new HashSet<int>();
+        float rackFloor = g.Rack.Collider.bounds.min.y - 0.25f;
+        float kidSpeed = 0f;
+        Vector2 kidLast = roundKid.transform.position;
         for (float t = 0f; t < 90f && roundKid != null; t += Time.deltaTime)
         {
+            Vector2 kp = roundKid.transform.position;
+            for (int h = 0; h < g.Rack.SlotTotal; h++)
+                if (Vector2.Distance(kp, new Vector2(g.Rack.SlotWorld(h).x, rackFloor)) < 0.15f) hangerSeen.Add(h);
+            if (Time.deltaTime > 0f && !NavPath.UnderRail(kp)) kidSpeed = Mathf.Max(kidSpeed, Vector2.Distance(kp, kidLast) / Time.deltaTime);
+            kidLast = kp;
             if (roundKid.Visited.Count == workshopSpots.Count && RoomManager.RoomOf(roundKid.transform.position) == Room.Front) backInFront = true;
             yield return null;
             if (roundKid == null) break;
@@ -776,6 +798,8 @@ public class DebugTools : MonoBehaviour
         Debug.Log($"[PLAYTEST] kid round: {string.Join(" > ", visitedSnapshot.ConvertAll(s => s.name))}");
         Check($"Kid with nothing to smear looks at all {workshopSpots.Count} workshop spots, nearest first, then back to the front desk and out",
             nearestFirst && backInFront && roundKid == null);
+        Check($"At the drying rack the kid stops under every hanger, one by one ({hangerSeen.Count}/{g.Rack.SlotTotal})", hangerSeen.Count == g.Rack.SlotTotal);
+        Check($"The kid runs as fast as the boss ({kidSpeed:0.0} vs {GameData.Balance.playerSpeed:0.0})", kidSpeed > GameData.Balance.playerSpeed * 0.9f && kidSpeed < GameData.Balance.playerSpeed * 1.3f);
 
         // b) nothing at the front desk, a cloth on the drying rack and one on a workshop table: smears only one, then leaves
         ClearKidSpots();

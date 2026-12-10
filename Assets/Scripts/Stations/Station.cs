@@ -70,6 +70,19 @@ public abstract class Station : MonoBehaviour
         WorldText.Create(transform, new Vector2(0f, -size.y * 0.5f - 0.22f), displayTitle, 0.28f, new Color(1f, 1f, 1f, 0.9f), 30);
     }
 
+    /// <summary>A box on the floor (counter, table): a thin contact band along its bottom edge instead of the round
+    /// shadow (which, scaled to a long counter, stuck out far below it). Light from the top left, like the clothes.</summary>
+    protected void UseBoxShadow(float showBelow = 0.2f, float h = 0.4f)
+    {
+        if (Shadow == null || Collider == null) return;
+        var sr = Shadow.GetComponent<SpriteRenderer>();
+        sr.sprite = PixelArt.Get("shadow_box");
+        var size = Collider.size;
+        // h: how far up it reaches behind the box (a table: up under its top, between the legs)
+        Shadow.localScale = new Vector3((size.x + 0.12f) / 2f, h / 0.5f, 1f);
+        Shadow.localPosition = new Vector3(0.1f, -size.y * 0.5f - showBelow + h * 0.5f, 0f);
+    }
+
     protected Slot AddSlot(Vector2 offset, Vector2 barOffset, float barWidth = 1.1f)
     {
         var anchor = new GameObject("Slot" + slots.Count).transform;
@@ -91,6 +104,11 @@ public abstract class Station : MonoBehaviour
         highlighted = on;
         body.color = on ? new Color(1f, 0.95f, 0.6f) : Color.white;
     }
+
+    /// <summary>Number of slots, the world position of one, and the cloth on it (null when empty).</summary>
+    public int SlotTotal => slots.Count;
+    public Vector2 SlotWorld(int i) => slots[i].Anchor.position;
+    public ClothBase ClothIn(int i) => slots[i].IsEmpty ? null : slots[i].Cloth;
 
     public IEnumerable<ClothBase> ClothesHere()
     {

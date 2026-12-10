@@ -347,7 +347,9 @@ public class GameBootstrap : MonoBehaviour
     /// <summary>Brass posts across [x0, x1] about 1.4 apart, a sagging red rope between each two.</summary>
     private static void RopeRow(float x0, float x1, Collider2D line, CrawlUnder gaps)
     {
-        float a = x0 + 0.15f, b = x1 - 0.15f;
+        // the end posts stand just beside a counter / wall (post half width 0.25 + a small gap), never overlapping it:
+        // a post's feet are behind the counter's front edge, so an overlap looked like it was stuck into the counter
+        float a = x0 + 0.3f, b = x1 - 0.3f;
         int n = Mathf.Max(1, Mathf.RoundToInt((b - a) / 1.4f));
         float step = (b - a) / n;
         for (int i = 0; i <= n; i++)

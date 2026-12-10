@@ -25,6 +25,7 @@ public class CounterStation : Station
     {
         ForPickup = forPickup;
         halfWidth = width * 0.5f;
+        UseBoxShadow();
         // centred on the part right of the bell, in the middle of the counter top
         float left = -(slotCount - 1) * spacing * 0.5f + 0.25f;
         for (int i = 0; i < slotCount; i++)

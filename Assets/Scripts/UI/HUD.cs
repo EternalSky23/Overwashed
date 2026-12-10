@@ -31,6 +31,7 @@ public class HUD : MonoBehaviour
 
     private static readonly Color PanelColor = new Color(0.12f, 0.1f, 0.17f, 0.92f);
     private static readonly Color TicketColor = new Color(0.98f, 0.96f, 0.89f, 0.97f);
+    private static readonly Color HeldFrame = new Color(1f, 0.9f, 0.3f); // the pick marker's yellow
     private const int MaxTickets = 6;
 
     private Text timeText, cashText, scoreText, phaseText, roomText, statsText, otherRoomText;
@@ -43,6 +44,7 @@ public class HUD : MonoBehaviour
     {
         public RectTransform Root;
         public Image Bg;
+        public Image Frame; // coloured ring: the cloth of this order is in the player's hands
         public Image Icon;
         public Text Title;
         public Text Steps;
@@ -183,6 +185,14 @@ public class HUD : MonoBehaviour
                 new Vector2(12, 10), new Vector2(-24, 12));
             tk.TimeFillImg = UIFactory.Panel(timeBg.transform, "Fill", Good, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, 0.5f), Vector2.zero, Vector2.zero);
             tk.TimeFill = tk.TimeFillImg.rectTransform;
+            // corner brackets like the in-world pick marker: drawn last (over the icon and the bar), on the card's own
+            // edge (the cards sit close to the screen edge), thin and fixed-size so they fit the compact pop-up too
+            tk.Frame = UIFactory.Panel(bg.transform, "Frame", HeldFrame, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(2f, 2f));
+            tk.Frame.sprite = PixelArt.Get("ui_select_frame");
+            tk.Frame.type = Image.Type.Sliced;
+            tk.Frame.pixelsPerUnitMultiplier = 2.6f;
+            tk.Frame.fillCenter = false;
+            tk.Frame.enabled = false;
             bg.gameObject.SetActive(false);
             tickets.Add(tk);
         }
@@ -407,6 +417,10 @@ public class HUD : MonoBehaviour
         tk.TimeFillImg.color = o.Late ? Bad : t > 0.5f ? Good : t > 0.25f ? Warn : Bad;
         bool urgent = (o.Late || t < 0.25f) && Mathf.Repeat(Time.time, 0.6f) < 0.3f;
         tk.Bg.color = urgent ? new Color(1f, 0.8f, 0.75f, 0.97f) : o.Vip ? new Color(1f, 0.95f, 0.75f, 0.97f) : TicketColor;
+        // the cloth in the player's hands: its card is framed with corner brackets, like a picked cloth in the world
+        bool held = PlayerController.Instance != null && PlayerController.Instance.Held == (IHoldable)cloth;
+        tk.Frame.enabled = held;
+        if (held) tk.Frame.rectTransform.localScale = Vector3.one * (1f + 0.015f * Mathf.Sin(Time.unscaledTime * 7f));
     }
 
     private static string StepsText(ClothBase cloth)

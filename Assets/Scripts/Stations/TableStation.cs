@@ -13,6 +13,7 @@ public class TableStation : Station
 
     public void Init()
     {
+        UseBoxShadow(0.1f, 0.55f); // under the top, between the legs
         AddSlot(new Vector2(0f, 0.22f), new Vector2(0f, 0.95f)); // middle of the table top
     }
 }

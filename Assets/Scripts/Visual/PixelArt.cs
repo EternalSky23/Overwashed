@@ -158,6 +158,18 @@ public static class PixelArt
             case "floor": return Floor(20, 9);
             case "floor_front": return FloorFront(20, 9);
             case "shadow": return Shadow();
+            case "shadow_box": return Make(32, 8, 16, p =>
+            {
+                // contact shadow of a box (counter, table): a flat band with soft ends and a softer bottom edge
+                for (int j = 0; j < 8; j++)
+                    for (int i = 0; i < 32; i++)
+                    {
+                        bool edge = i == 0 || i == 31 || j == 0;
+                        bool corner = (i == 0 || i == 31) && (j == 0 || j == 7);
+                        if (corner) continue;
+                        p.Set(i, j, C(20, 15, 30, edge ? 60 : 110));
+                    }
+            });
             case "star": return Star();
             case "defect": return DefectIcon();
             case "repair": return RepairBench();
@@ -220,6 +232,12 @@ public static class PixelArt
             case "mood_ok": return Mood(C(120, 220, 120), false);
             case "mood_angry": return Mood(C(240, 90, 80), true);
             case "ui_panel": return UiRound(false);
+            case "ui_select_frame":
+            {
+                // the world's select_frame corners, 9-sliced so the corners keep their size on a card
+                var src = Get("select_frame");
+                return Sprite.Create(src.texture, src.rect, new Vector2(0.5f, 0.5f), 16, 0, SpriteMeshType.FullRect, new Vector4(10, 10, 10, 10));
+            }
             case "ui_button": return UiRound(true);
         }
         Debug.LogWarning("PixelArt: unknown key " + key);

@@ -16,12 +16,16 @@ public class Kid : MonoBehaviour
 {
     private static readonly List<Kid> All = new List<Kid>();
 
-    [SerializeField] private float speed = 2.4f;
-    [SerializeField] private float fleeSpeed = 5f;
+    [SerializeField] private float speed = 5.2f;     // as fast as the boss (set from playerSpeed in Awake)
+    [SerializeField] private float fleeSpeed = 5.2f;
     /// <summary>Safety net: leaves after this long whatever happens.</summary>
     [SerializeField] private float giveUpTime = 120f;
     /// <summary>Stands at a station this long, looking for a cloth.</summary>
     private const float LookTime = 0.5f;
+    private const float HangerLookTime = 0.35f;
+    /// <summary>At the drying rack: the hangers in the order it checks them (from the end nearer to it), and which one.</summary>
+    private readonly List<int> hangers = new List<int>();
+    private int hangerAt = -1;
 
     private enum Mode { FrontFirst, Tour, FrontLast, Smear, Fleeing }
 
@@ -75,6 +79,7 @@ public class Kid : MonoBehaviour
     private void Awake()
     {
         All.Add(this);
+        if (GameData.Balance != null) speed = fleeSpeed = GameData.Balance.playerSpeed; // as fast as the boss
         // the picture is a child, so ducking can squash it down to the floor (feet stay put)
         body = new GameObject("Body").transform;
         body.SetParent(transform, false);
@@ -133,8 +138,10 @@ public class Kid : MonoBehaviour
                 {
                     visiting = NearestUnvisited(pos);
                     lookTimer = 0f;
+                    hangerAt = -1;
                     if (visiting == null) { mode = Mode.FrontLast; break; } // looked everywhere: back to the front
                 }
+                if (visiting is DryingRackStation rack) { LookAlongRack(rack, pos); break; }
                 if (!AtStation(visiting)) { WalkTo(LookSpot(visiting), speed); break; }
                 lookTimer += Time.deltaTime; // stands there and looks
                 if (lookTimer < LookTime) break;
@@ -158,6 +165,41 @@ public class Kid : MonoBehaviour
                     mode = Mode.Fleeing; // only one cloth, then straight out
                 }
                 break;
+        }
+    }
+
+    /// <summary>The drying rack is long: the kid walks along under it and looks at the hangers one by one, starting
+    /// at the end nearer to it; the first cloth it finds there gets smeared.</summary>
+    private void LookAlongRack(DryingRackStation rack, Vector2 pos)
+    {
+        if (hangerAt < 0)
+        {
+            hangers.Clear();
+            for (int i = 0; i < rack.SlotTotal; i++) hangers.Add(i);
+            // from the nearer end straight along, so it never zigzags back
+            hangers.Sort((x1, x2) => rack.SlotWorld(x1).x.CompareTo(rack.SlotWorld(x2).x));
+            if (hangers.Count > 1 && Mathf.Abs(rack.SlotWorld(hangers[hangers.Count - 1]).x - pos.x) < Mathf.Abs(rack.SlotWorld(hangers[0]).x - pos.x))
+                hangers.Reverse();
+            hangerAt = 0;
+            lookTimer = 0f;
+        }
+        int h = hangers[hangerAt];
+        var b = rack.Collider != null ? rack.Collider.bounds : new Bounds(rack.transform.position, Vector3.one);
+        Vector2 spot = new Vector2(rack.SlotWorld(h).x, b.min.y - 0.25f);
+        if (Vector2.Distance(pos, spot) > 0.12f) { WalkTo(spot, speed); return; }
+        lastMove = Vector2.up; // looking up at the hanger
+        lookTimer += Time.deltaTime;
+        if (lookTimer < HangerLookTime) return;
+        lookTimer = 0f;
+        var c = rack.ClothIn(h);
+        bool last = ++hangerAt >= hangers.Count;
+        if (IsValidTarget(c) || last)
+        {
+            Visited.Add(rack);
+            toVisit.Remove(rack);
+            visiting = null;
+            hangerAt = -1;
+            if (IsValidTarget(c)) GoSmear(c);
         }
     }
 
@@ -304,6 +346,10 @@ public class Kid : MonoBehaviour
         if (rope == null || rope.gaps.Count == 0) return step;
         float line = rope.transform.position.y + 0.15f;   // the kid's centre with its feet on the rope line
         float side = Mathf.Sign(pos.y - line);
+        // just through a gap and still under the rope: keep going straight out before turning (not past a post)
+        float justGx = rope.NearestGap(pos.x);
+        if (NavPath.UnderRail(pos) && Mathf.Abs(pos.x - justGx) < 0.2f && Mathf.Sign(target.y - line) == side)
+            return new Vector2(justGx, line + side * 0.8f);
         if (Mathf.Sign(step.y - line) == side && Mathf.Sign(target.y - line) == side) return step; // not crossing
         float gx = rope.NearestGap(pos.x);
         bool under = Mathf.Abs(pos.y - line) < 0.45f;
