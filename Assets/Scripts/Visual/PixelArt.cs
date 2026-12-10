@@ -154,7 +154,18 @@ public static class PixelArt
             case "cloth_suit_folded": return Folded(C(50, 60, 95), C(35, 40, 70));
             case "stain": return Stain();
             case "broken": return Broken();
-            case "wall": return Wall(20, 1);
+            case "wall": return WorkshopWall(20);
+            case "wall_front": return FrontWall(20);
+            // things on the walls
+            case "deco_clock": return WallClock();
+            case "clock_hand_h": return ClockHand(3, C(200, 60, 50));
+            case "clock_hand_m": return ClockHand(4, Outline);
+            case "deco_prices": return PriceBoard();
+            case "deco_poster": return Poster();
+            case "deco_shelf": return WallShelf();
+            case "deco_notice": return NoticeBoard();
+            case "deco_window": return WallWindow();
+            case "deco_lamp": return WallLamp();
             case "floor": return Floor(20, 9);
             case "floor_front": return FloorFront(20, 9);
             case "shadow": return Shadow();
@@ -678,16 +689,161 @@ public static class PixelArt
         });
     }
 
-    private static Sprite Wall(int unitsW, int unitsH)
+    /// <summary>Workshop back wall (1 unit high): white subway tiles with grey grout, a metal trim on top and a
+    /// grey skirting board at the floor, with a thin shadow line where the wall meets the floor.</summary>
+    private static Sprite WorkshopWall(int unitsW)
     {
-        int w = unitsW * 16, h = unitsH * 16;
+        int w = unitsW * 16, h = 16;
         return Make(w, h, 16, p =>
         {
-            p.Rect(0, 0, w, h, C(150, 185, 190));
-            for (int x = 0; x < w; x += 8) p.VLine(x, 3, h - 1, C(135, 172, 178));
-            p.Rect(0, 0, w, 3, C(110, 80, 60));
-            p.HLine(0, w - 1, 3, C(80, 60, 45));
-            p.HLine(0, w - 1, h - 1, C(90, 120, 125));
+            var tile = C(226, 232, 234); var grout = C(192, 202, 206); var lit = C(242, 246, 247);
+            p.Rect(0, 4, w, 11, tile);
+            for (int row = 0; row < 3; row++)
+            {
+                int y0 = 4 + row * 4 - 1;
+                if (row > 0) p.HLine(0, w - 1, y0, grout);
+                int off = row % 2 == 0 ? 0 : 5;
+                for (int x = off; x < w; x += 10) p.VLine(x, y0 + 1, Mathf.Min(y0 + 3, 14), grout);
+                for (int x = off + 1; x < w; x += 10) p.HLine(x, Mathf.Min(x + 3, w - 1), Mathf.Min(y0 + 3, 14), lit); // glaze
+            }
+            p.HLine(0, w - 1, 15, C(150, 160, 168));   // metal trim on top
+            p.HLine(0, w - 1, 14, C(180, 188, 194));
+            p.Rect(0, 1, w, 2, C(120, 126, 132));      // skirting board
+            p.HLine(0, w - 1, 3, C(150, 156, 162));
+            p.HLine(0, w - 1, 0, C(70, 74, 80));       // where it meets the floor
+        });
+    }
+
+    /// <summary>Front desk back wall (1 unit high): sage-green wallpaper with a faint stripe above, a walnut wainscot
+    /// with panels and a chair rail below, a skirting board and a crown moulding: clearly a wall, and the yellow
+    /// sign text stays readable on it.</summary>
+    private static Sprite FrontWall(int unitsW)
+    {
+        int w = unitsW * 16, h = 16;
+        return Make(w, h, 16, p =>
+        {
+            var paper = C(98, 128, 120); var stripe = C(90, 118, 111); var dot = C(112, 142, 133);
+            p.Rect(0, 8, w, 6, paper);
+            for (int x = 0; x < w; x += 6) p.VLine(x, 8, 13, stripe);
+            for (int x = 3; x < w; x += 12) { p.Set(x, 11, dot); p.Set(x + 6, 9, dot); }
+            p.HLine(0, w - 1, 15, C(190, 165, 130));   // crown moulding
+            p.HLine(0, w - 1, 14, C(70, 92, 86));      // its shadow on the paper
+            // wainscot: walnut panels
+            p.Rect(0, 3, w, 4, C(140, 98, 66));
+            for (int x = 0; x < w; x += 20) { p.VLine(x, 3, 6, C(110, 76, 50)); p.VLine(x + 1, 3, 6, C(165, 120, 84)); }
+            p.HLine(0, w - 1, 7, C(178, 132, 92));     // chair rail
+            p.HLine(0, w - 1, 6, C(105, 72, 48));
+            p.Rect(0, 1, w, 2, C(88, 58, 40));         // skirting board
+            p.HLine(0, w - 1, 0, C(55, 38, 28));
+        });
+    }
+
+    private static Sprite WallClock()
+    {
+        return Make(11, 11, 16, p =>
+        {
+            p.Circle(5f, 5f, 5.3f, Outline);
+            p.Circle(5f, 5f, 4.3f, C(245, 240, 225));
+            p.Set(5, 9, Outline); p.Set(5, 1, Outline); p.Set(1, 5, Outline); p.Set(9, 5, Outline); // 12 3 6 9
+            // the hands are their own sprites (WallClock turns them)
+        });
+    }
+
+    /// <summary>A clock hand, 1 px wide, pivot at its foot (the clock's centre).</summary>
+    private static Sprite ClockHand(int length, Color32 col)
+    {
+        var tex = new Texture2D(1, length + 1, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        var px = new Color32[length + 1];
+        for (int i = 0; i < px.Length; i++) px[i] = col;
+        tex.SetPixels32(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, 1, length + 1), new Vector2(0.5f, 0.5f / (length + 1)), 16, 0, SpriteMeshType.FullRect);
+    }
+
+    /// <summary>A chalk price board: a shirt, a T-shirt and lines of prices.</summary>
+    private static Sprite PriceBoard()
+    {
+        return Make(26, 12, 16, p =>
+        {
+            p.Box(0, 0, 26, 12, C(52, 80, 66), C(120, 84, 52));
+            p.Rect(1, 10, 24, 1, C(150, 108, 70));
+            var chalk = C(235, 238, 230); var dim = C(150, 175, 160); var gold = C(250, 215, 110);
+            // title line
+            p.HLine(3, 12, 8, chalk);
+            // items: icon + dotted line + price
+            for (int row = 0; row < 3; row++)
+            {
+                int y = 6 - row * 2;
+                p.Set(3, y, row == 1 ? C(220, 90, 80) : C(150, 190, 240)); p.Set(4, y, row == 1 ? C(220, 90, 80) : C(150, 190, 240));
+                for (int x = 6; x < 18; x += 2) p.Set(x, y, dim);
+                p.HLine(19, 22, y, gold);
+            }
+        });
+    }
+
+    /// <summary>A shop poster: a little washing machine with bubbles on a sky-blue card.</summary>
+    private static Sprite Poster()
+    {
+        return Make(10, 12, 16, p =>
+        {
+            p.Box(0, 0, 10, 12, C(150, 205, 235), Outline);
+            p.Box(2, 1, 6, 7, C(245, 245, 245), C(90, 100, 115)); // the washer
+            p.HLine(3, 6, 6, C(150, 160, 175));                    // control strip
+            p.Set(6, 6, C(230, 90, 80));
+            p.Rect(4, 2, 2, 3, C(70, 140, 210));                    // drum window
+            p.Set(3, 3, C(120, 180, 230)); p.Set(6, 3, C(120, 180, 230));
+            p.Set(2, 10, C(255, 255, 255)); p.Set(4, 9, C(255, 255, 255)); p.Set(7, 10, C(255, 255, 255)); p.Set(8, 9, C(255, 255, 255)); // bubbles
+        });
+    }
+
+    /// <summary>A plank shelf with detergent bottles and boxes, on two brackets.</summary>
+    private static Sprite WallShelf()
+    {
+        return Make(28, 11, 16, p =>
+        {
+            p.Rect(0, 2, 28, 2, C(150, 105, 65)); p.HLine(0, 27, 3, C(185, 140, 95)); p.HLine(0, 27, 1, Outline);
+            p.VLine(3, 0, 1, Outline); p.VLine(24, 0, 1, Outline); // brackets
+            p.Box(2, 4, 5, 7, C(70, 150, 220), Outline);   p.Rect(3, 6, 3, 2, C(240, 245, 250)); // detergent
+            p.Box(8, 4, 4, 5, C(240, 190, 60), Outline);   p.Set(9, 6, C(255, 240, 180));         // softener
+            p.Box(13, 4, 6, 4, C(230, 110, 90), Outline);  p.HLine(14, 17, 6, C(250, 200, 180));  // powder box
+            p.Box(20, 4, 3, 6, C(150, 220, 170), Outline); p.Set(21, 10, Outline);                 // spray
+            p.Box(23, 4, 4, 4, C(245, 245, 245), Outline);                                         // pegs box
+        });
+    }
+
+    private static Sprite NoticeBoard()
+    {
+        return Make(20, 12, 16, p =>
+        {
+            p.Box(0, 0, 20, 12, C(196, 150, 100), C(110, 76, 48));
+            p.Rect(2, 4, 5, 6, C(250, 250, 240)); p.Set(4, 9, C(220, 60, 60));   // notes with pins
+            p.Rect(8, 2, 5, 5, C(255, 240, 150)); p.Set(10, 6, C(60, 120, 220));
+            p.Rect(14, 5, 4, 5, C(200, 230, 255)); p.Set(15, 9, C(60, 170, 90));
+            for (int x = 3; x < 6; x++) { p.Set(x, 7, C(170, 170, 170)); p.Set(x, 5, C(170, 170, 170)); }
+            p.HLine(9, 11, 4, C(170, 150, 90));
+        });
+    }
+
+    private static Sprite WallWindow()
+    {
+        return Make(18, 11, 16, p =>
+        {
+            p.Box(0, 0, 18, 11, C(170, 215, 240), C(235, 235, 235));
+            p.Rect(1, 1, 16, 3, C(200, 232, 248));            // lighter towards the bottom
+            p.VLine(9, 1, 9, C(235, 235, 235)); p.HLine(1, 16, 5, C(235, 235, 235)); // muntins
+            p.Set(3, 8, C(255, 255, 255)); p.Set(4, 7, C(255, 255, 255)); p.Set(12, 8, C(255, 255, 255));
+            p.HLine(0, 17, 0, C(120, 120, 130));              // sill shadow
+            p.Box(0, 10, 18, 1, Outline, Outline);
+        });
+    }
+
+    private static Sprite WallLamp()
+    {
+        return Make(6, 8, 16, p =>
+        {
+            p.Rect(2, 0, 2, 3, C(180, 140, 60));                 // bracket
+            p.Box(0, 3, 6, 5, C(255, 225, 140), Outline);        // shade
+            p.HLine(1, 4, 6, C(255, 245, 200));
         });
     }
 

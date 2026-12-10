@@ -92,7 +92,7 @@ public class GameBootstrap : MonoBehaviour
         var events = new GameObject("RandomEventManager").AddComponent<RandomEventManager>();
         events.Init(RoomManager.Entrance, new[]
         {
-            new Vector2(-5.5f, -3.4f), new Vector2(-0.2f, 0.9f), new Vector2(5.5f, -1.2f),
+            new Vector2(-5.5f, -3.4f), new Vector2(-0.2f, 0.9f), new Vector2(1.8f, -1.0f),
             new Vector2(3.6f, 0.6f), new Vector2(-3.6f, 0.9f), new Vector2(7.5f, 0.6f),
         }, Stations);
 
@@ -178,12 +178,18 @@ public class GameBootstrap : MonoBehaviour
         var r = RoomManager.FrontBounds;
         float cx = r.center.x;
         Deco("FrontFloor", "floor_front", new Vector2(cx, r.yMin + 4.6f), -100);
-        Deco("FrontWall", "wall", new Vector2(cx, r.yMax - 0.55f), -99);
+        Deco("FrontWall", "wall_front", new Vector2(cx, r.yMax - 0.55f), -99);
+        // on the wall, clear of the door (middle): windows, a poster, a clock, the price board, lamps
+        float wy = r.yMax - 0.5f;
+        Deco("WallLamp", "deco_lamp", new Vector2(cx - 9.3f, wy), -98);
+        Deco("WallWindow", "deco_window", new Vector2(cx - 6.6f, wy), -98);
+        Deco("WallWindow", "deco_window", new Vector2(cx - 4.0f, wy), -98);
+        Deco("WallPoster", "deco_poster", new Vector2(cx - 1.65f, wy), -98);
+        WallClock.Create(new Vector2(cx + 5.9f, wy));
+        Deco("PriceBoard", "deco_prices", new Vector2(cx + 7.8f, wy), -98);
+        Deco("WallLamp", "deco_lamp", new Vector2(cx + 9.4f, wy), -98);
         // street entrance in the bottom wall, the doorway up into the workshop in the middle of the back wall
         Walls(r, RoomManager.Entrance.x, EntranceGap, RoomManager.FrontDoor.x, RoomManager.RoomDoorGap);
-        // shop sign on the left part of the back wall (the door to the workshop is in the middle)
-        var sign = WorldText.Create(null, Vector2.zero, "OVERWASHED  ·  FRONT DESK", 0.36f, new Color(1f, 0.92f, 0.55f), 30);
-        sign.transform.position = new Vector2(cx - 5.4f, r.yMax - 0.5f);
 
         // street entrance at the bottom: an automatic glass sliding door in an opening of the bottom wall
         StreetDoor = EntranceDoor.Create(RoomManager.Entrance.x, r.yMin);
@@ -206,8 +212,6 @@ public class GameBootstrap : MonoBehaviour
         cap.transform.localScale = new Vector3(20f, 0.17f, 1f); // as wide as the wall picture
         Deco("Corridor", "corridor", new Vector2(RoomManager.FrontDoor.x, r.yMax - 1.05f + PixelArt.CorridorH / 32f), -97);
         SwingDoor = global::SwingDoor.Create(RoomManager.FrontDoor.x, r.yMax - 1.05f);
-        var up = WorldText.Create(null, Vector2.zero, "STAFF ONLY · WORKSHOP ↑", 0.26f, new Color(1f, 0.95f, 0.6f), 30);
-        up.transform.position = RoomManager.FrontDoor + new Vector2(3.0f, 1.05f);
     }
 
     private void BuildBackRoom()
@@ -215,10 +219,16 @@ public class GameBootstrap : MonoBehaviour
         var r = RoomManager.BackBounds;
         Deco("Floor", "floor", new Vector2(r.center.x, -1f), -100);
         Deco("Wall", "wall", new Vector2(r.center.x, 4f), -99);
+        // on the tiles, in the upper part (the machines' hints are on the lower part): supplies over the washers,
+        // windows, the clock, a notice board right of the rack
+        float wy = 4.12f;
+        Deco("WallShelf", "deco_shelf", new Vector2(-6.4f, wy), -98);
+        Deco("WallWindow", "deco_window", new Vector2(-2.3f, wy), -98);
+        WallClock.Create(new Vector2(2.4f, wy));
+        Deco("WallWindow", "deco_window", new Vector2(4.9f, wy), -98);
+        Deco("NoticeBoard", "deco_notice", new Vector2(8.4f, wy), -98);
         Walls(r, RoomManager.BackDoor.x, RoomManager.RoomDoorGap, null, 0f);
         // the opening in the middle of the bottom wall leads straight down through the swing door to the front desk
-        var down = WorldText.Create(null, Vector2.zero, "FRONT DESK ↓", 0.26f, new Color(1f, 0.95f, 0.6f), 30);
-        down.transform.position = RoomManager.BackDoor + new Vector2(0f, 0.85f);
         Deco("DoorMat", "doormat", new Vector2(RoomManager.BackDoor.x, r.yMin + 0.32f), -98);
     }
 
@@ -262,7 +272,7 @@ public class GameBootstrap : MonoBehaviour
     /// Workshop laid out along the work flow (prof. feedback: don't make the player run across the room for nothing).
     /// The doorway is in the middle of the bottom wall: the FIRST step for stained clothes (Stain Remover) is just left
     /// of it and the LAST step (the Pack station, where every cloth is bagged) just right of it, with the Iron next to the fold table.
-    /// Washing / drying machines line the top wall, tables form an island in the middle.
+    /// Washing / drying machines line the top wall, two tables in the middle-left (wash side), one on the right (iron / Pack side).
     /// </summary>
     private void BuildBackStations()
     {
@@ -303,7 +313,8 @@ public class GameBootstrap : MonoBehaviour
         // ---- middle: tables ----
         NewTable(new Vector2(-5.2f, -0.6f));
         NewTable(new Vector2(-2.0f, -0.6f));
-        NewTable(new Vector2(1.6f, -0.6f));
+        // right side: a spot to park clothes between the rack and the iron / Pack (the end of the flow)
+        NewTable(new Vector2(5.4f, -0.8f));
         // (no trash can: a laundry never throws a customer's clothes away - see OrderManager.Return)
     }
 
@@ -327,8 +338,8 @@ public class GameBootstrap : MonoBehaviour
         RailSegment(dropR, pickL);
         RailSegment(pickR, r.xMax - 0.05f);
 
-        // a shelf behind the counter to park finished clothes
-        FrontTable = NewTable(RoomManager.Front(-4.6f, 2.3f));
+        // a shelf behind the Pickup counter to park finished clothes
+        FrontTable = NewTable(RoomManager.Front(4.6f, 2.3f));
     }
 
     private void RailSegment(float x0, float x1)

@@ -13,6 +13,9 @@ public class BalanceConfig : ScriptableObject
 {
     [Header("Round")]
     public float roundLength = 600f;
+    [Tooltip("The round is one shop day: the clocks run from opening to closing time over roundLength.")]
+    public float openHour = 9f;
+    public float closeHour = 18f;
     public int startingCash = 500;
 
     [Header("Machine times (passive, seconds)")]

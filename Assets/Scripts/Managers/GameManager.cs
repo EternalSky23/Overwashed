@@ -125,6 +125,24 @@ public class GameManager : MonoBehaviour
         return true;
     }
 
+    /// <summary>Shop time of day in hours (openHour at the start of the round, closeHour at the end).</summary>
+    public float ShopHours
+    {
+        get
+        {
+            var b = GameData.Balance;
+            float t = roundLength > 0f ? Mathf.Clamp01(Elapsed / roundLength) : 0f;
+            return Mathf.Lerp(b.openHour, b.closeHour, t);
+        }
+    }
+
+    /// <summary>The shop clock as "h:mm" (the HUD clock; the wall clocks show the same).</summary>
+    public string GetShopClock()
+    {
+        int minutes = Mathf.FloorToInt(ShopHours * 60f);
+        return $"{minutes / 60}:{minutes % 60:00}";
+    }
+
     public string GetRemainingTime()
     {
         // Return a string format: "minute:second"

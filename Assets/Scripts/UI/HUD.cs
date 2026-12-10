@@ -248,7 +248,7 @@ public class HUD : MonoBehaviour
         var gm = GameManager.Instance;
         if (gm == null) return;
 
-        timeText.text = gm.GetRemainingTime();
+        timeText.text = gm.GetShopClock(); // the shop's time of day (the wall clocks show the same)
         timeText.color = gm.GameTime < 30f && Mathf.Repeat(Time.unscaledTime, 1f) < 0.5f ? Bad : Color.white;
         cashText.text = $"$ {gm.Cash}";
         scoreText.text = $"Score {gm.Score}";
