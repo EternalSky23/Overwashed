@@ -53,7 +53,9 @@ public class Assistant : MonoBehaviour
         col.radius = 0.3f;
         col.offset = new Vector2(0f, -0.15f);
         Fx.AddShadow(transform, new Vector2(0f, -0.55f), 0.8f, 9);
-        label = WorldText.Create(transform, new Vector2(0f, 0.75f), "", 0.22f, new Color(0.7f, 0.95f, 1f), 31);
+        // name tag in its own band above the station labels (30-32) and the kid's "!" (32-33), below floating texts
+        // (40+): passing a station label it is always drawn over it (same orders drew them in a random order)
+        label = WorldText.Create(transform, new Vector2(0f, 0.75f), "", 0.22f, new Color(0.7f, 0.95f, 1f), 35);
     }
 
     private CircleCollider2D body;

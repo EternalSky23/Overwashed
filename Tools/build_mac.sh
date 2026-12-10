@@ -23,9 +23,16 @@ pkill -f "Builds/Mac/Overwashed.app/Contents/MacOS/Overwashed" 2>/dev/null
 
 mkdir -p "$PROJECT/Logs"
 echo "Building with Unity $VERSION ... (log: $LOG)"
-"$UNITY" -batchmode -quit -nographics -projectPath "$PROJECT" \
-  -executeMethod PrototypeSetup.BuildMac -logFile "$LOG"
-code=$?
+build() {
+  "$UNITY" -batchmode -quit -nographics -projectPath "$PROJECT" \
+    -executeMethod PrototypeSetup.BuildMac -logFile "$LOG"
+}
+build; code=$?
+# Unity's BuildPlayerDataGenerator sometimes hangs for 300 s and the build fails with this message: just try again
+if [ $code -ne 0 ] && grep -q "Stopping BuildPlayerGenerator after running" "$LOG"; then
+  echo "BuildPlayerGenerator timed out, building again ..."
+  build; code=$?
+fi
 
 grep -E "error CS[0-9]+|\[PrototypeSetup\] Build" "$LOG" | sort -u
 if [ $code -eq 0 ] && grep -q "\[PrototypeSetup\] Build Succeeded" "$LOG"; then

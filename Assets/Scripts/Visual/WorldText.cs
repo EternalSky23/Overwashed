@@ -7,10 +7,12 @@ public class WorldText : MonoBehaviour
     private TextMesh shadow;
 
     private static Font font;
+    /// <summary>The game font for world text and the UI: Pixelify Sans (Resources/Fonts), Arial if it is missing.</summary>
     public static Font DefaultFont
     {
         get
         {
+            if (font == null) font = Resources.Load<Font>("Fonts/PixelifySans");
             if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
             return font;
         }

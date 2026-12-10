@@ -175,12 +175,17 @@ public class HUD : MonoBehaviour
             tk.Title = UIFactory.Label(bg.transform, "Title", "", 24, new Color(0.15f, 0.12f, 0.2f), TextAnchor.MiddleLeft,
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(62, -8), new Vector2(-70, 46));
             tk.Title.GetComponent<Shadow>().enabled = false;
-            tk.Steps = UIFactory.Label(bg.transform, "Steps", "", 19, new Color(0.3f, 0.3f, 0.35f), TextAnchor.UpperLeft,
+            tk.Steps = UIFactory.Label(bg.transform, "Steps", "", 17, new Color(0.3f, 0.3f, 0.35f), TextAnchor.UpperLeft,
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(12, -56), new Vector2(-24, 48));
             tk.Steps.GetComponent<Shadow>().enabled = false;
-            tk.Where = UIFactory.Label(bg.transform, "Where", "", 17, new Color(0.35f, 0.38f, 0.5f), TextAnchor.LowerLeft,
+            tk.Where = UIFactory.Label(bg.transform, "Where", "", 15, new Color(0.35f, 0.38f, 0.5f), TextAnchor.LowerLeft,
                 new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(12, 24), new Vector2(-24, 24));
             tk.Where.GetComponent<Shadow>().enabled = false;
+            // one line: long places ("Hand Wash (workshop)") shrink instead of wrapping onto the time bar
+            tk.Where.resizeTextForBestFit = true;
+            tk.Where.resizeTextMinSize = 11;
+            tk.Where.resizeTextMaxSize = 15;
+            tk.Where.verticalOverflow = VerticalWrapMode.Truncate; // best fit only works when the text may not overflow
             var timeBg = UIFactory.Panel(bg.transform, "TimeBg", new Color(0.2f, 0.2f, 0.25f), new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0),
                 new Vector2(12, 10), new Vector2(-24, 12));
             tk.TimeFillImg = UIFactory.Panel(timeBg.transform, "Fill", Good, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, 0.5f), Vector2.zero, Vector2.zero);
@@ -409,7 +414,7 @@ public class HUD : MonoBehaviour
         int pay = OrderManager.Payout(o, cloth, out _);
         tk.Title.text = $"{vip}<b>{cloth.DisplayName}</b>  <size=20>${pay}</size>{stars}";
         tk.Steps.text = StepsText(cloth);
-        tk.Where.text = "@ " + WhereIs(o) + (o.Late ? "   <color=#D04030><b>CUSTOMER WAITING!</b></color>" : $"   <color=#6A7080>back in {Mathf.CeilToInt(o.TimeLeft)}s</color>");
+        tk.Where.text = "@ " + WhereIs(o) + (o.Late ? "  <color=#D04030><b>CUSTOMER WAITING!</b></color>" : $"  <color=#6A7080>back in {Mathf.CeilToInt(o.TimeLeft)}s</color>");
 
         // the bar: time until the customer comes back; once they are back, how long they still wait
         float t = o.Late ? Mathf.Clamp01(o.TimeLeft / GameData.Balance.pickupWait) : Mathf.Clamp01(o.TimeLeft / o.TotalTime);
@@ -472,7 +477,7 @@ public class HUD : MonoBehaviour
             new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(0, 40));
         var outline = t.gameObject.AddComponent<Outline>();
         outline.effectColor = new Color(0f, 0f, 0f, 0.95f);
-        outline.effectDistance = new Vector2(2.5f, -2.5f);
+        outline.effectDistance = new Vector2(2f, -2f);
         toasts.Insert(0, new Toasty { Text = t, Life = 3.2f });
         UpdateToasts();
         while (toasts.Count > 4)
