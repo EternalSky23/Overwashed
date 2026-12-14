@@ -11,7 +11,13 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "Balance", menuName = "Overwashed/Balance Config")]
 public class BalanceConfig : ScriptableObject
 {
+    [Header("Days (one day = one level, 1 - 3 stars)")]
+    public List<DayConfig> days = DayConfig.Defaults();
+    [Tooltip("The endless mode (opens with a star on the last day).")]
+    public DayConfig endless = DayConfig.EndlessDefault();
+
     [Header("Round")]
+    [Tooltip("Free play (tests, screenshots): the length of a round with everything in it. A day uses its own length.")]
     public float roundLength = 600f;
     [Tooltip("The round is one shop day: the clocks run from opening to closing time over roundLength.")]
     public float openHour = 9f;
@@ -25,6 +31,22 @@ public class BalanceConfig : ScriptableObject
     public float airDryTime = 10f;
     [Tooltip("A finished machine adds a defect every N seconds until it is emptied.")]
     public float machineOverdue = 20f;
+    [Tooltip("The last N seconds before a finished machine's overdue hit: it flashes orange, beeps and counts down.")]
+    public float machineWarnTime = 8f;
+
+    [Header("Overdue machines get worse (seconds since the machine finished)")]
+    [Tooltip("Second hit: a washer's cloth gets more mold (-1 star), a dryer / dry cleaner catches fire (the cloth is ruined). " +
+             "The first hit is machineOverdue: moldy in a washer, overheated (smoking) in a dryer (-1 star).")]
+    public float overdueSecondHit = 35f;
+    [Tooltip("A fire spreads to the nearest machine / table within fireSpreadRange every N seconds.")]
+    public float fireSpreadEvery = 10f;
+    public float fireSpreadRange = 2.4f;
+    [Tooltip("At most this many stations burn at once.")]
+    public int fireMaxSpots = 3;
+    [Tooltip("Seconds of spraying (hold E with the extinguisher) to put out one fire.")]
+    public float extinguishTime = 1.5f;
+    [Tooltip("A station that was on fire can not be used for N seconds after it is put out.")]
+    public float fireCoolTime = 5f;
 
     [Header("Hand work (active, seconds)")]
     public float stainRemoveTime = 2f;
@@ -63,6 +85,37 @@ public class BalanceConfig : ScriptableObject
     public float pickupWait = 18f;
     [Range(0f, 1f), Tooltip("Pay for a cloth handed over after the customer got furious.")]
     public float furiousMultiplier = 0.25f;
+
+    [Header("Bags (the Pack station uses one per order)")]
+    [Tooltip("Bags the Pack station holds; opening a new pack fills it up to this.")]
+    public int bagMax = 6;
+    [Tooltip("At or below this many bags the counter turns yellow, and a new pack can be opened (hold E at Pack).")]
+    public int bagLowWarn = 2;
+    [Tooltip("What a new pack of bags costs.")]
+    public int bagPackCost = 8;
+    [Tooltip("Seconds of holding E to open a new pack.")]
+    public float bagRefillTime = 1.5f;
+
+    [Header("Orders of several clothes (packed into one bag on the Bag Rack)")]
+    [Tooltip("From this many seconds into the day a customer may bring 2 clothes.")]
+    public float twoClothAfter = 90f;
+    [Range(0f, 1f)] public float twoClothChance = 0.35f;
+    [Tooltip("From this many seconds into the day a customer may bring 3 clothes.")]
+    public float threeClothAfter = 210f;
+    [Range(0f, 1f)] public float threeClothChance = 0.2f;
+    [Tooltip("Extra pay when every cloth of an order of 2 / 3 comes back done.")]
+    public float twoClothBonus = 0.1f;
+    public float threeClothBonus = 0.2f;
+    [Tooltip("An order of several clothes waits this much longer per cloth after the first (one late cloth makes " +
+             "the whole order late, and there is the Bag Rack to manage).")]
+    public float multiClothPatience = 0.1f;
+
+    [Header("On-time streak tips")]
+    [Tooltip("Each on-time delivery in a row adds this much tip (0.1 = +10% of the pay). A late delivery, a return or a " +
+             "ruined cloth resets the streak.")]
+    public float tipPerStreak = 0.1f;
+    [Tooltip("The tip stops growing after this many on-time deliveries in a row (5 x 10% = +50%).")]
+    public int tipStreakMax = 5;
 
     [Header("Returns (nothing is thrown away: every cloth goes back to its customer)")]
     [Tooltip("Handing a cloth back unfinished: the customer is refunded this x the cloth's compensation.")]
@@ -106,8 +159,6 @@ public class BalanceConfig : ScriptableObject
     [Header("Random events (minimum gaps, seconds)")]
     public float kidGap = 50f;
     public float kitGap = 70f;
-    public float jamGap = 75f;
-    public float spillGap = 65f;
     public float vipGap = 90f;
     [Tooltip("Events are skipped while the player load is above this (no pile-ups during a rush).")]
     public float eventMaxLoad = 0.9f;

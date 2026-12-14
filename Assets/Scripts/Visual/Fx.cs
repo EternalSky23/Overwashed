@@ -42,7 +42,21 @@ public class Fx : MonoBehaviour
         }
     }
 
-    private static void Spawn(string key, Vector3 pos, Vector3 vel, Color color, float lifeTime, float growth, float scale)
+    /// <summary>White foam puffs shooting from 'from' towards 'to' (the fire extinguisher).</summary>
+    public static void Spray(Vector2 from, Vector2 to, int sortingOrder = 45)
+    {
+        var dir = (to - from);
+        float dist = Mathf.Max(0.3f, dir.magnitude);
+        dir /= dist;
+        for (int i = 0; i < 3; i++)
+        {
+            var d = Quaternion.Euler(0f, 0f, Random.Range(-14f, 14f)) * dir;
+            Spawn("spark", from, d * dist * Random.Range(2.6f, 3.4f), new Color(1f, 1f, 1f, 1f), Random.Range(0.35f, 0.5f), 1.2f, 1.8f)
+                .sortingOrder = sortingOrder;
+        }
+    }
+
+    private static SpriteRenderer Spawn(string key, Vector3 pos, Vector3 vel, Color color, float lifeTime, float growth, float scale)
     {
         var go = new GameObject("Fx");
         go.transform.position = pos;
@@ -56,6 +70,7 @@ public class Fx : MonoBehaviour
         fx.velocity = vel;
         fx.maxLife = lifeTime;
         fx.grow = growth;
+        return fx.sr;
     }
 
     private void Update()

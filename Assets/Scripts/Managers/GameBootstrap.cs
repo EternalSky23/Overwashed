@@ -7,7 +7,7 @@ using UnityEngine.Rendering.Universal;
 ///
 ///   FRONT DESK (外場, x ≈ -50 … -30)             WORKSHOP (內場, x ≈ -10 … 10)
 ///   customers come in from the street,           washers, dryer, dry cleaner, hand wash, rack,
-///   drop clothes on the counter, come back       stain remover, iron, fold, Repair Bench,
+///   drop clothes on the counter, come back       Fix Bench, iron, fold,
 ///   and pick up the finished clothes.            tables.
 ///   Door in the back wall of the front desk  ⇄  doorway in the bottom wall of the workshop (a real opening: walk through it, the camera slides to the other room).
 ///
@@ -45,10 +45,12 @@ public class GameBootstrap : MonoBehaviour
     public MachineStation DryCleaner { get; private set; }
     public HandWashStation HandWash { get; private set; }
     public DryingRackStation Rack { get; private set; }
-    public HoldWorkStation StainStation { get; private set; }
+    /// <summary>The Fix Bench: stains are scrubbed off and defects mended here.</summary>
+    public HoldWorkStation FixBench { get; private set; }
     public IronStation IronBoard { get; private set; }
     public HoldWorkStation FoldTable { get; private set; }
-    public HoldWorkStation RepairBench { get; private set; }
+    public ExtinguisherStand ExtStand { get; private set; }
+    public BagRackStation BagRack { get; private set; }
     public TableStation FrontTable { get; private set; }
     /// <summary>The automatic glass door of the street entrance.</summary>
     public SwingDoor SwingDoor { get; private set; }
@@ -56,6 +58,41 @@ public class GameBootstrap : MonoBehaviour
     public RoomManager Rooms { get; private set; }
 
     private static BalanceConfig B => GameData.Balance;
+
+    // where the stations that are not there every day stand (the pacing model needs the spots on every day)
+    private static readonly Vector2 HandWashPos = new Vector2(1.1f, 2.5f);
+    private static readonly Vector2 DryCleanerPos = new Vector2(-1.2f, 2.5f);
+    private static readonly Vector2 RackPos = new Vector2(4.9f, 2.6f);
+    private static readonly Vector2 IronPos = new Vector2(8.1f, -3.7f); // against the right wall, clear of the Bag Rack
+
+    /// <summary>The stations a day needs (only those are built, so a day shows nothing it does not use).</summary>
+    public struct DayStations
+    {
+        public bool HandWash;   // sweaters
+        public bool DryCleaner; // suits
+        public bool Rack;       // shirts, sweaters
+        public bool Iron;       // shirts, suits
+        public bool BagRack;    // orders of several clothes
+    }
+
+    /// <summary>What a day needs; free play (null) and the endless mode have everything.</summary>
+    public static DayStations StationsFor(DayConfig day)
+    {
+        if (day == null || day.endless)
+            return new DayStations { HandWash = true, DryCleaner = true, Rack = true, Iron = true, BagRack = true };
+        bool shirt = day.shirtFrom >= 0f, sweater = day.sweaterFrom >= 0f, suit = day.suitFrom >= 0f;
+        return new DayStations
+        {
+            HandWash = sweater,
+            DryCleaner = suit,
+            Rack = shirt || sweater,
+            Iron = shirt || suit,
+            BagRack = day.twoClothFrom >= 0f || day.threeClothFrom >= 0f,
+        };
+    }
+
+    /// <summary>The stations of the day being played.</summary>
+    public static DayStations Today => StationsFor(GameData.Day);
 
     private void Awake()
     {
@@ -65,6 +102,18 @@ public class GameBootstrap : MonoBehaviour
         {
             new GameObject("GameManager").AddComponent<GameManager>();
         }
+
+        // tests and screenshots: free play (everything, the long round) and their own saved-progress keys.
+        // Set before the stations are built: which stations there are depends on the day.
+        if (DebugTools.HasArg("-selftest") || DebugTools.HasArg("-playtest") || DebugTools.HasArg("-autoshot") || DebugTools.HasArg("-dayshot"))
+        {
+            GameData.FreePlay = true;
+            GameData.Endless = false;
+            DayProgress.KeyPrefix = "overwashed_test_day";
+        }
+        // -dayshot N: a screenshot of day N's workshop (only the stations that day needs)
+        int shotDay = DebugTools.DayShotIndex;
+        if (shotDay >= 0) { GameData.FreePlay = false; GameData.DayIndex = shotDay; }
 
         ThirdPartyArt.Enabled = useThirdPartyArt;
         PlayerController.CharacterName = playerCharacter;
@@ -76,9 +125,9 @@ public class GameBootstrap : MonoBehaviour
         BuildFrontStations();
         RegisterPacing();
 
-        var player = new GameObject("Player");
-        player.transform.position = PlayerStart;
-        player.AddComponent<PlayerController>();
+        PlayerController.Spawn(0, PlayerStart);
+        // two players on one keyboard: P2 starts next to P1
+        if (GameData.Players > 1) PlayerController.Spawn(1, PlayerStart + new Vector2(-1.3f, 0f));
 
         var hud = new GameObject("HUD").AddComponent<HUD>();
         hud.Build();
@@ -105,6 +154,7 @@ public class GameBootstrap : MonoBehaviour
 
         var debug = gameObject.AddComponent<DebugTools>(); // cheat keys F1-F4 in development builds
         if (DebugTools.HasArg("-autoshot")) debug.StartGameShots(this);
+        if (shotDay >= 0) debug.StartDayShot(shotDay);
         if (DebugTools.HasArg("-playtest")) debug.StartPlaytest(this);
 
         // 新手教學: show automatically the first time a round is started (time paused until closed)
@@ -270,7 +320,7 @@ public class GameBootstrap : MonoBehaviour
 
     /// <summary>
     /// Workshop laid out along the work flow (prof. feedback: don't make the player run across the room for nothing).
-    /// The doorway is in the middle of the bottom wall: the FIRST step for stained clothes (Stain Remover) is just left
+    /// The doorway is in the middle of the bottom wall: the Fix Bench (stains first, and every mistake) is just left
     /// of it and the LAST step (the Pack station, where every cloth is bagged) just right of it, with the Iron next to the fold table.
     /// Washing / drying machines line the top wall, two tables in the middle-left (wash side), one on the right (iron / Pack side).
     /// </summary>
@@ -280,35 +330,60 @@ public class GameBootstrap : MonoBehaviour
         WasherA = NewMachine("Washer", "washer", MachineKind.Washer, B.washerTime, new Vector2(-7.4f, 2.5f));
         WasherB = NewMachine("Washer", "washer", MachineKind.Washer, B.washerTime, new Vector2(-5.4f, 2.5f));
         Dryer = NewMachine("Dryer", "dryer", MachineKind.Dryer, B.dryerTime, new Vector2(-3.4f, 2.5f));
-        DryCleaner = NewMachine("Dry Cleaner", "drycleaner", MachineKind.DryCleaner, B.dryCleanTime, new Vector2(-1.2f, 2.5f));
+        // stations only some days need (a new one appears the day its cloth comes; see StationsFor)
+        var today = Today;
+        if (today.DryCleaner)
+            DryCleaner = NewMachine("Dry Cleaner", "drycleaner", MachineKind.DryCleaner, B.dryCleanTime, DryCleanerPos);
 
-        HandWash = NewStation<HandWashStation>("HandWash", new Vector2(1.1f, 2.5f));
-        HandWash.Setup("Hand Wash", "handwash", new Vector2(1.5f, 1.4f));
-        HandWash.Init(B.scrubPerPress);
+        if (today.HandWash)
+        {
+            HandWash = NewStation<HandWashStation>("HandWash", HandWashPos);
+            HandWash.Setup("Hand Wash", "handwash", new Vector2(1.5f, 1.4f));
+            HandWash.Init(B.scrubPerPress);
+        }
 
         // a long rack (four hangers), so it reaches further right than the other machines
-        Rack = NewStation<DryingRackStation>("DryingRack", new Vector2(4.9f, 2.6f));
-        float rackW = ThirdPartyArt.RackWidth();
-        Rack.Setup("Drying Rack", "rack", new Vector2(rackW > 0f ? rackW + 0.45f : 3.4f, 1.2f));
-        Rack.Init(B.airDryTime);
+        if (today.Rack)
+        {
+            Rack = NewStation<DryingRackStation>("DryingRack", RackPos);
+            float rackW = ThirdPartyArt.RackWidth();
+            Rack.Setup("Drying Rack", "rack", new Vector2(rackW > 0f ? rackW + 0.45f : 3.4f, 1.2f));
+            Rack.Init(B.airDryTime);
+        }
 
         // ---- next to the doorway: first step (stain) on the left, last steps (iron -> fold) on the right ----
-        StainStation = NewStation<HoldWorkStation>("StainRemover", new Vector2(-3.6f, -3.9f));
-        StainStation.Setup("Stain Remover", "stainstation", new Vector2(1.4f, 1.4f));
-        StainStation.Init(ProcessStep.StainRemoval, B.stainRemoveTime);
+        // the Fix Bench takes every cloth with a problem: a stain (scrub it off) or a defect (mend it)
+        FixBench = NewStation<HoldWorkStation>("FixBench", new Vector2(-3.6f, -3.9f));
+        // deeper towards the front (PixelArt.FixBenchFront): the label and the shadow go below that
+        float fixFront = PixelArt.FixBenchFront / 16f;
+        FixBench.Setup("Fix Bench", "fixbench", new Vector2(1.9f, 1.4f + fixFront * 2f));
+        FixBench.Collider.size = new Vector2(1.9f, 1.4f + fixFront);
+        FixBench.Collider.offset = new Vector2(0f, -fixFront * 0.5f);
+        FixBench.InitFix(B.stainRemoveTime, B.repairTime);
 
         FoldTable = NewStation<HoldWorkStation>("FoldTable", new Vector2(3.6f, -3.9f));
         FoldTable.Setup("Pack", "fold", new Vector2(1.4f, 1.4f));
         FoldTable.Init(ProcessStep.Fold, B.foldTime);
 
-        IronBoard = NewStation<IronStation>("IronBoard", new Vector2(6.9f, -3.7f));
-        IronBoard.Setup("Ironing Board", "iron", new Vector2(1.8f, 1.2f));
-        IronBoard.Init(B.ironFillTime, B.ironZoneMin, B.ironZoneMax);
+        // orders of several clothes come together here, next to the Pack station
+        if (today.BagRack)
+        {
+            BagRack = NewStation<BagRackStation>("BagRack", new Vector2(5.75f, -3.95f));
+            BagRack.Setup("Bag Rack", "bag_rack", new Vector2(2.2f, 1.2f));
+            BagRack.Init();
+        }
 
-        // ---- left: repair bench (mistakes are fixed here instead of throwing the cloth away) ----
-        RepairBench = NewStation<HoldWorkStation>("RepairBench", new Vector2(-8.4f, -3.7f));
-        RepairBench.Setup("Repair Bench", "repair", new Vector2(1.4f, 1.4f));
-        RepairBench.InitRepair(B.repairTime);
+        if (today.Iron)
+        {
+            IronBoard = NewStation<IronStation>("IronBoard", IronPos);
+            IronBoard.Setup("Ironing Board", "iron", new Vector2(1.8f, 1.2f));
+            IronBoard.Init(B.ironFillTime, B.ironZoneMin, B.ironZoneMax);
+        }
+
+        // the fire extinguisher, against the left wall halfway down the workshop
+        ExtStand = NewStation<ExtinguisherStand>("ExtinguisherStand", new Vector2(-9.15f, -0.6f));
+        ExtStand.Setup("Extinguisher", "ext_stand", new Vector2(0.75f, 1.1f));
+        ExtStand.Init();
 
         // ---- middle: tables ----
         NewTable(new Vector2(-5.2f, -0.6f));
@@ -387,14 +462,24 @@ public class GameBootstrap : MonoBehaviour
     private void RegisterPacing()
     {
         PacingModel.SetCounter(Counter.transform.position);
-        PacingModel.SetStation(ProcessStep.StainRemoval, StainStation.transform.position);
+        PacingModel.SetStation(ProcessStep.StainRemoval, FixBench.transform.position);
         PacingModel.SetStation(ProcessStep.MachineWash, WasherB.transform.position);
-        PacingModel.SetStation(ProcessStep.HandWash, HandWash.transform.position);
-        PacingModel.SetStation(ProcessStep.DryClean, DryCleaner.transform.position);
+        PacingModel.SetStation(ProcessStep.HandWash, HandWashPos);
+        PacingModel.SetStation(ProcessStep.DryClean, DryCleanerPos);
         PacingModel.SetStation(ProcessStep.MachineDry, Dryer.transform.position);
-        PacingModel.SetStation(ProcessStep.AirDry, Rack.transform.position);
-        PacingModel.SetStation(ProcessStep.Iron, IronBoard.transform.position);
+        PacingModel.SetStation(ProcessStep.AirDry, RackPos);
+        PacingModel.SetStation(ProcessStep.Iron, IronPos);
         PacingModel.SetStation(ProcessStep.Fold, FoldTable.transform.position);
+        RegisterLanes();
+    }
+
+    /// <summary>How many clothes each machine step can run at once (for the time of orders of several).</summary>
+    private void RegisterLanes()
+    {
+        PacingModel.SetLanes(ProcessStep.MachineWash, (WasherA != null ? 1 : 0) + (WasherB != null ? 1 : 0) + (WasherC != null ? 1 : 0));
+        PacingModel.SetLanes(ProcessStep.MachineDry, 1);
+        PacingModel.SetLanes(ProcessStep.DryClean, 1);
+        PacingModel.SetLanes(ProcessStep.AirDry, Rack != null ? Rack.SlotTotal : 1);
     }
 
     // ---------------- shop purchases ----------------
@@ -403,6 +488,7 @@ public class GameBootstrap : MonoBehaviour
     {
         if (WasherC != null) return;
         WasherC = NewMachine("Washer", "washer", MachineKind.Washer, B.washerTime, ExtraWasherSpot);
+        RegisterLanes();
         Fx.Burst(ExtraWasherSpot, new Color(0.6f, 0.9f, 1f), 16, 3f);
     }
 

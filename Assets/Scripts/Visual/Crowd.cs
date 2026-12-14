@@ -13,7 +13,7 @@ using UnityEngine.Rendering;
 ///        head); rails are long, so overlapping one is enough;
 ///      two props: the lower front edge in front.
 ///    Then every group gets the lowest order that is in front of everything it must cover (orders -40..24, room
-///    for long chains in a busy shop: above the floor, puddles and kits (-45 and below), below bars (25-27) and
+///    for long chains in a busy shop: above the floor and kits (-45 and below), below bars (25-27) and
 ///    world texts (30+)).
 ///  - Labels and bars of a group are moved out of it (WorldOverlay) so a person in front never hides them.
 ///  - NPCs that walk keep a little distance from the others (Avoid).

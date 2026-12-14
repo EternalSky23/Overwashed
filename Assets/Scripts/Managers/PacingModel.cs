@@ -24,6 +24,7 @@ using UnityEngine;
 public static class PacingModel
 {
     private static readonly Dictionary<ProcessStep, Vector2> stationPos = new Dictionary<ProcessStep, Vector2>();
+    private static readonly Dictionary<ProcessStep, int> lanes = new Dictionary<ProcessStep, int>();
     private static Vector2 counterPos = RoomManager.Front(0f, -0.5f);
 
     public struct Estimate
@@ -35,6 +36,48 @@ public static class PacingModel
 
     public static void SetCounter(Vector2 p) => counterPos = p;
     public static void SetStation(ProcessStep step, Vector2 p) => stationPos[step] = p;
+    /// <summary>How many clothes this machine step can run at once (2 washers, 1 dryer, the rack's places...).</summary>
+    public static void SetLanes(ProcessStep step, int n) => lanes[step] = Mathf.Max(1, n);
+    public static int Lanes(ProcessStep step) => lanes.TryGetValue(step, out var n) ? n : 1;
+
+    private static List<ProcessStep> StepsOf(ClothType type, bool stained)
+    {
+        var steps = new List<ProcessStep>();
+        if (stained) steps.Add(ProcessStep.StainRemoval);
+        steps.AddRange(GameData.Cloth(type).procedure);
+        return steps;
+    }
+
+    /// <summary>
+    /// Machine time of an order of several clothes. The machines run side by side, so it is the longest cloth's
+    /// machine time - but there are only so many of each machine: when more clothes need one kind than there are
+    /// of it, they queue. Added: the most such extra rounds of any one machine kind (3 T-shirts, 1 dryer: two more
+    /// dryer runs; 3 clothes on 2 washers: one more wash; the bigger of the two counts, the queues overlap).
+    /// </summary>
+    public static float SharedPassive(IList<ClothType> types, IList<bool> stained)
+    {
+        float longest = 0f;
+        var count = new Dictionary<ProcessStep, int>();
+        for (int i = 0; i < types.Count; i++)
+        {
+            float own = 0f;
+            foreach (var s in StepsOf(types[i], stained[i]))
+            {
+                float t = PassiveTime(s);
+                if (t <= 0f) continue;
+                own += t;
+                count[s] = count.TryGetValue(s, out var n) ? n + 1 : 1;
+            }
+            longest = Mathf.Max(longest, own);
+        }
+        float extra = 0f;
+        foreach (var kv in count)
+        {
+            int rounds = Mathf.CeilToInt(kv.Value / (float)Lanes(kv.Key));
+            extra = Mathf.Max(extra, (rounds - 1) * PassiveTime(kv.Key));
+        }
+        return longest + extra;
+    }
 
     private static BalanceConfig B => GameData.Balance;
 
@@ -83,9 +126,7 @@ public static class PacingModel
     public static Estimate For(ClothType type, bool stained)
     {
         var e = new Estimate();
-        var steps = new List<ProcessStep>();
-        if (stained) steps.Add(ProcessStep.StainRemoval);
-        steps.AddRange(GameData.Cloth(type).procedure);
+        var steps = StepsOf(type, stained);
 
         Vector2 at = counterPos;
         e.Handle += B.handleTime; // pick up from the counter
@@ -103,17 +144,23 @@ public static class PacingModel
         return e;
     }
 
-    public static float Patience(Estimate e, bool vip, float patienceBonus)
+    /// <param name="clothes">clothes in the order: each one after the first adds multiClothPatience</param>
+    public static float Patience(Estimate e, bool vip, float patienceBonus, int clothes = 1)
     {
         float p = e.Lead * B.patienceFactor * (1f + patienceBonus) + B.patienceBuffer;
+        p *= 1f + B.multiClothPatience * Mathf.Max(0, clothes - 1);
         if (vip) p *= 0.75f;
         return p;
     }
 
     // ---------------- load curve ----------------
 
+    /// <summary>The load curve is written for a round of Balance.roundLength; a shorter day runs through all of it.</summary>
     public static BalanceConfig.LoadPhase PhaseAt(float elapsed)
     {
+        var day = GameData.Day;
+        if (day != null && day.endless) return day.WaveAt(elapsed);
+        if (day != null && day.length > 0f) elapsed *= B.roundLength / day.length;
         BalanceConfig.LoadPhase cur = null;
         foreach (var ph in B.loadCurve)
         {
@@ -122,7 +169,7 @@ public static class PacingModel
         return cur ?? new BalanceConfig.LoadPhase { name = "Open", from = 0f, load = 0.5f };
     }
 
-    public static float TargetLoad(float elapsed) => PhaseAt(elapsed).load;
+    public static float TargetLoad(float elapsed) => PhaseAt(elapsed).load * (GameData.Day != null ? GameData.Day.loadScale : 1f);
 
     public static bool IsRush(BalanceConfig.LoadPhase ph) => ph != null && ph.name.ToLower().Contains("rush");
 

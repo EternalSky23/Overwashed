@@ -7,6 +7,7 @@ public class TableStation : Station
     protected override float ClothSquash => 0.78f; // lying flat on the top
 
     public override bool KidCanReach => true;
+    public override bool CanBurn => true;
     protected override bool AcceptsDefective => true;
     protected override bool AcceptsBroken => true;
     protected override bool AcceptsKit => true;

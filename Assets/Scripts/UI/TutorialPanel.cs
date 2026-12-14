@@ -54,23 +54,24 @@ public class TutorialPanel : MonoBehaviour
             Title = "Mistakes, Stars & Repair",
             Body = "Every cloth has <color=#FFD040>★★★</color>. A mistake (wrong station, stain not removed, machine not emptied, iron burnt) " +
                    "costs <b>one star</b> and a <b>defect</b>.\n" +
-                   "Fix it at the <b>Repair Bench</b> (hold E), then <b>continue where you were</b>. " +
+                   "Fix it at the <b>Fix Bench</b> (hold E: it picks the right tool - spray & brush, sponge, needle, steamer or dye), then <b>continue where you were</b>. " +
                    "Fewer stars = less money. Lose all three and the cloth is <b>ruined</b>.\n" +
                    "Everything is bagged at the <b>Pack</b> station: done = folded into a <color=#5FC070>green</color> bag. Nothing is thrown away: " +
                    "a ruined cloth is just bagged (quick) in a <color=#E06060>red</color> bag (customer paid <b>1.5x</b>). Can't finish one? " +
                    "Hold E on it at Pack to bag it unfinished in a <color=#E0B040>yellow</color> bag (<b>0.5x</b> refund).\n" +
                    "Not ready when the customer comes back? They wait, but pay only half (a quarter once furious).",
-            Icons = new[] { "star", "defect", "repair", "bag_ruined" },
-            IconCaptions = new[] { "Stars", "Defect", "Repair Bench", "Red bag: ruined" },
+            Icons = new[] { "star", "defect", "fixbench", "bag_ruined" },
+            IconCaptions = new[] { "Stars", "Defect", "Fix Bench", "Red bag: ruined" },
         },
         new Page
         {
             Title = "Events, Shop & Staff",
-            Body = "Watch out for a <b>kid</b> (shoo with Space), <b>soap spills</b> and <b>jammed machines</b> (hold E), " +
-                   "and impatient <b>VIPs</b> who pay double. Upgrade kits make a machine 2x faster.\n\n" +
+            Body = "Don't leave clothes in a finished machine: in a washer they go <b>moldy</b>, a dryer <b>smokes</b> and then " +
+                   "<b>catches fire</b> - grab the <b>extinguisher</b> (left wall) and hold E at the fire.\n" +
+                   "Watch out for a <b>kid</b> (shoo with Space) and impatient <b>VIPs</b> who pay double. Upgrade kits make a machine 2x faster.\n\n" +
                    "Press <b>B</b> to spend your money: hire a <b>Runner</b> or <b>Folder</b>, upgrade machines, buy a washer or a coffee corner.",
-            Icons = new[] { "kid", "puddle", "vip", "assistant" },
-            IconCaptions = new[] { "Kid", "Spill", "VIP", "Staff" },
+            Icons = new[] { "kid", "extinguisher", "vip", "assistant" },
+            IconCaptions = new[] { "Kid", "Extinguisher", "VIP", "Staff" },
         },
     };
 
@@ -211,7 +212,7 @@ public class TutorialPanel : MonoBehaviour
             case ProcessStep.HandWash: return "Hand Wash";
             case ProcessStep.Iron: return "Iron";
             case ProcessStep.Fold: return "Pack";
-            case ProcessStep.StainRemoval: return "Stain Remover";
+            case ProcessStep.StainRemoval: return "Fix Bench";
         }
         return step.ToString();
     }
@@ -238,7 +239,7 @@ public class TutorialPanel : MonoBehaviour
     }
 
     /// <summary>
-    /// Every cloth: (Stain Remover if stained) -> its procedure -> Deliver,
+    /// Every cloth: (Fix Bench if stained) -> its procedure -> Deliver,
     /// then what happens when something goes wrong. Built from the real procedures in the cloth classes.
     /// </summary>
     private static RectTransform BuildFlowChart(Transform card)
@@ -272,7 +273,7 @@ public class TutorialPanel : MonoBehaviour
             Caption(root, 60, y - 8, 120, $"<b>{cloth.DisplayName}</b>", 24, Color.white);
 
             float x = 180f;
-            Chip(root, x, y, chipW, chipH, ChipStain, "Stain Remover\n<size=16>(only if stained)</size>", 19);
+            Chip(root, x, y, chipW, chipH, ChipStain, "Fix Bench\n<size=16>if stained</size>", 20);
             x += chipW;
             foreach (var step in cloth.GetProcedure())
             {
@@ -299,7 +300,7 @@ public class TutorialPanel : MonoBehaviour
         Arrow(root, 430, y1, 64, yellow);
         Chip(root, 464, y1, 190, 64, ChipWarn, "<b>-1★ + defect</b>\n<size=17>less pay</size>", 21);
         Arrow(root, 654, y1, 64, yellow);
-        Chip(root, 688, y1, 200, 64, ChipHand, "Repair Bench\n<size=17>hold E</size>", 21);
+        Chip(root, 688, y1, 200, 64, ChipStain, "Fix Bench\n<size=17>hold E</size>", 21);
         Arrow(root, 888, y1, 64, yellow);
         Chip(root, 922, y1, 260, 64, ChipGood, "Continue at the same step", 20);
 
@@ -315,7 +316,7 @@ public class TutorialPanel : MonoBehaviour
         Arrow(root, 430, y3, chipH, yellow);
         Chip(root, 464, y3, 190, chipH, ChipStain, "<b>STAINED</b>");
         Arrow(root, 654, y3, chipH, yellow);
-        Chip(root, 688, y3, 200, chipH, ChipStain, "Stain Remover");
+        Chip(root, 688, y3, 200, chipH, ChipStain, "Fix Bench");
         Arrow(root, 888, y3, chipH, yellow);
         Chip(root, 922, y3, 260, chipH, ChipGray, "Restart from step 1", 20);
 

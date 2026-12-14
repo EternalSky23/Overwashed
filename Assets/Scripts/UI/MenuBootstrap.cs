@@ -18,6 +18,8 @@ public class MenuBootstrap : MonoBehaviour
 
         var canvas = UIFactory.CreateCanvas("Menu Canvas");
         var root = canvas.transform;
+        menuRoot = root;
+        Instance = this;
         UIFactory.Stretch(root, "Bg", new Color(0.14f, 0.12f, 0.2f), false);
 
         // decorative clothes
@@ -39,7 +41,7 @@ public class MenuBootstrap : MonoBehaviour
         UIFactory.Label(how.transform, "HowTo",
             "<b>How to play</b>\n" +
             "Customers drop clothes at the <b>Front Desk</b>. Take them through the door to the <b>Workshop</b>, process each one in the right order and bring it back.\n" +
-            "Mistakes cost a <color=#FFD040>★</color> - fix the defect at the <b>Repair Bench</b> and carry on. Spend your money in the <b>shop (B)</b>.\n\n" +
+            "Mistakes cost a <color=#FFD040>★</color> - fix the defect at the <b>Fix Bench</b> and carry on. Spend your money in the <b>shop (B)</b>.\n\n" +
             HUD.RecipeText() + "\n\n" +
             "<b>WASD</b> move  |  <b>Space</b> pick up / put down / swap  |  <b>E / Click</b> work  |  <b>Tab</b> orders  |  <b>B</b> shop  |  <b>Esc</b> pause",
             28, new Color(0.88f, 0.9f, 1f), TextAnchor.MiddleCenter,
@@ -49,23 +51,35 @@ public class MenuBootstrap : MonoBehaviour
         UIFactory.Button(root, "TUTORIAL", new Vector2(0, -420), new Vector2(320, 100), new Color(0.3f, 0.45f, 0.7f), () => TutorialPanel.Open(false));
         UIFactory.Button(root, "QUIT", new Vector2(380, -420), new Vector2(320, 100), new Color(0.55f, 0.3f, 0.3f), Quit);
 
+        if (DebugTools.HasArg("-autoshot") || DebugTools.HasArg("-playtest") || DebugTools.HasArg("-selftest") || DebugTools.HasArg("-dayshot"))
+            DayProgress.KeyPrefix = "overwashed_test_day"; // never touch the player's saved stars
         if (DebugTools.HasArg("-autoshot")) gameObject.AddComponent<DebugTools>().StartMenuShots();
-        if (DebugTools.HasArg("-playtest") || DebugTools.HasArg("-selftest"))
+        if (DebugTools.HasArg("-playtest") || DebugTools.HasArg("-selftest") || DebugTools.HasArg("-dayshot"))
         {
             Application.runInBackground = true;
             SceneManager.LoadScene("MainGame");
         }
     }
 
+    private Transform menuRoot;
+
+    public static MenuBootstrap Instance { get; private set; }
+    private void OnDestroy() { if (Instance == this) Instance = null; }
+
+    /// <summary>Screenshots: the day select over this menu.</summary>
+    public DaySelectPanel OpenDays() => DaySelectPanel.Open(menuRoot);
+
     private void Update()
     {
-        if (TutorialPanel.IsOpen) return; // Enter / Space belong to the tutorial while it is open
+        if (TutorialPanel.IsOpen || DaySelectPanel.IsOpen) return; // Enter / Space belong to the open panel
         if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) StartGame();
     }
 
+    /// <summary>START: choose the day to play.</summary>
     private void StartGame()
     {
-        SceneManager.LoadScene("MainGame");
+        if (DaySelectPanel.IsOpen) return;
+        DaySelectPanel.Open(menuRoot);
     }
 
     private void Quit()

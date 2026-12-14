@@ -44,6 +44,7 @@ public class Customer : MonoBehaviour
     private ClothBase pickup;
     /// <summary>Compensation this customer is paid when collecting (a return bag), 0 = a normal pickup.</summary>
     private int refund;
+    private WorldText pileText; // "x3": how many clothes they bring
 
     private static BalanceConfig B => GameData.Balance;
 
@@ -52,6 +53,16 @@ public class Customer : MonoBehaviour
     {
         var c = Create(order, dropOff);
         c.hands.Carry(order.Cloth.transform, order.Cloth.SetSorting, ClothBase.Size);
+        // the other clothes of the order are in the pile too (only the top one is drawn)
+        for (int i = 1; i < order.Items.Count; i++)
+        {
+            var extra = order.Items[i];
+            extra.transform.SetParent(c.transform, false);
+            extra.transform.localPosition = Vector3.zero;
+            extra.SetHidden(true);
+        }
+        if (order.Items.Count > 1)
+            c.pileText = WorldText.Create(c.transform, new Vector2(0.45f, 0.25f), $"x{order.Items.Count}", 0.26f, new Color(1f, 0.95f, 0.6f), 31);
         c.JoinLine(DropLine);
         return c;
     }
@@ -178,6 +189,15 @@ public class Customer : MonoBehaviour
             Order.Cloth.transform.localScale = Vector3.one * ClothBase.Size;
             counter.PlaceAt(slot, Order.Cloth);
         }
+        // the rest of the pile: next to it
+        for (int i = 1; i < Order.Items.Count; i++)
+        {
+            var extra = Order.Items[i];
+            if (extra == null || extra.transform.parent != transform) continue;
+            extra.transform.localScale = Vector3.one * ClothBase.Size;
+            counter.PlaceAt(counter.FreeSlotNear(counter.SlotPosition(slot).x), extra);
+        }
+        if (pileText != null) Destroy(pileText.gameObject);
         FloatingText.Spawn(transform.position + Vector3.up * 0.9f, "See you later!", HUD.Info, 1.2f);
         LeaveLine();
         happy = true;
@@ -306,6 +326,7 @@ public class Customer : MonoBehaviour
         if (!wasServed && Order != null && Order.Cloth != null && Order.Cloth.transform.parent == transform)
         {
             hands.Drop();
+            foreach (var c in Order.Items) if (c != null && c.transform.parent == transform) Destroy(c.gameObject);
             Destroy(Order.Cloth.gameObject);
         }
         string say = happy ? "Thanks!" : refund > 0 ? "Never again..." : "Too slow!!";

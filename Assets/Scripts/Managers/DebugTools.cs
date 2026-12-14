@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 /// Developer tools, only active with command line arguments:
 ///   -selftest            : run cloth state-machine checks and log [SELFTEST] lines
 ///   -autoshot &lt;dir&gt;     : take screenshots of the menu / game / result screen and quit
-/// Also: F1 order, F2 kid, F3 upgrade kit, F4 end round, F5 jam, F6 spill, F7 VIP, F8 +$500 (editor / development builds).
+/// Also: F1 order, F2 kid, F3 upgrade kit, F4 end round, F7 VIP, F8 +$500 (editor / development builds).
 /// </summary>
 public class DebugTools : MonoBehaviour
 {
@@ -26,7 +26,26 @@ public class DebugTools : MonoBehaviour
         return null;
     }
 
-    private static string ShotDir => ArgValue("-autoshot") ?? Application.persistentDataPath;
+    private static string ShotDir => ArgValue("-autoshot") ?? ArgValue("-shotdir") ?? Application.persistentDataPath;
+
+    /// <summary>-dayshot N (0-based): screenshot that day's workshop and quit; -1 when not asked.</summary>
+    public static int DayShotIndex => int.TryParse(ArgValue("-dayshot"), out int d) ? d : -1;
+
+    public void StartDayShot(int day)
+    {
+        Application.runInBackground = true;
+        StartCoroutine(DayShot(day));
+    }
+
+    private IEnumerator DayShot(int day)
+    {
+        yield return new WaitForSeconds(0.5f);
+        RoomManager.Instance.Transit(PlayerController.Instance);
+        yield return new WaitForSeconds(2.5f);
+        yield return ShotNow($"day{day + 1}_workshop.png");
+        yield return new WaitForSeconds(0.5f);
+        Application.Quit();
+    }
 
     // ---------------- Self test ----------------
 
@@ -135,6 +154,36 @@ public class DebugTools : MonoBehaviour
         }
         tut.Close();
         yield return new WaitForSeconds(0.3f);
+        // day select: day 1 with 3 stars, day 2 with 2, day 3 open, days 4 - 5 locked
+        DayProgress.ResetAll(GameData.DayCount);
+        DayProgress.Record(0, 3);
+        DayProgress.Record(1, 2);
+        DayProgress.RecordBest(0, 520);
+        DayProgress.RecordBest(1, 430);
+        var ds = MenuBootstrap.Instance.OpenDays();
+        ds.Select(2);
+        yield return new WaitForSeconds(0.5f);
+        Shot("01_day_select.png");
+        yield return new WaitForSeconds(0.3f); // the shot is taken at the end of the frame
+        ds.TogglePlayers(); // 2 players: higher star goals, the keys of both
+        yield return new WaitForSeconds(0.4f);
+        Shot("01_day_select_2p.png");
+        yield return new WaitForSeconds(0.3f);
+        GameData.Players = 1;
+        if (DaySelectPanel.IsOpen) foreach (var panel in FindObjectsOfType<DaySelectPanel>()) panel.Close();
+        yield return new WaitForSeconds(0.3f);
+        // every day with a star: the endless mode is open, with a best run
+        for (int i = 0; i < GameData.DayCount; i++) DayProgress.Record(i, i == 4 ? 1 : 2);
+        DayProgress.RecordBest(GameData.DayCount, 640, 372f);
+        ds = MenuBootstrap.Instance.OpenDays();
+        ds.Select(GameData.DayCount);
+        yield return new WaitForSeconds(0.5f);
+        Shot("01_day_select_endless.png");
+        yield return new WaitForSeconds(0.3f);
+        ds.Close();
+        ds = null;
+        DayProgress.ResetAll(GameData.DayCount);
+        yield return new WaitForSeconds(0.3f);
         SceneManager.LoadScene("MainGame");
     }
 
@@ -146,6 +195,7 @@ public class DebugTools : MonoBehaviour
 
     private IEnumerator GameShots(GameBootstrap g)
     {
+        HoldWorkStation.DebugInfiniteBags = true;
         yield return new WaitForSeconds(0.5f);
         var om = OrderManager.Instance;
         var ev = RandomEventManager.Instance;
@@ -208,11 +258,9 @@ public class DebugTools : MonoBehaviour
         om.SpawnOrder(ClothType.Shirt, false, g.FoldTable);
         om.SpawnOrder(ClothType.Shirt, false, g.WasherA);
         om.SpawnOrder(ClothType.Sweater, false, g.HandWash);
-        var dmg = om.SpawnOrder(ClothType.TShirt, false, g.RepairBench);
+        var dmg = om.SpawnOrder(ClothType.TShirt, false, g.FixBench);
         dmg.Cloth.AddDefect(Defect.Shrunk, "test");
         ev.SpawnKit();
-        ev.SpawnSpill();
-        ev.JamMachine();
         GameManager.Instance.Cash += 400;
         ShopManager.Instance.Buy(0); // runner
         yield return new WaitForSeconds(2.5f);
@@ -224,6 +272,100 @@ public class DebugTools : MonoBehaviour
         yield return ShotNow("03d_drums_a.png");
         yield return new WaitForSeconds(0.2f);
         yield return ShotNow("03d_drums_b.png");
+        // the washer about to go moldy: flashing orange, the bar counting down in red, "TAKE IT OUT!"
+        g.WasherB.DebugSkip(GameData.Balance.machineOverdue - 2.5f);
+        yield return new WaitForSeconds(0.3f);
+        for (int i = 0; i < 20 && !g.WasherB.FlashOn; i++) yield return null;
+        yield return ShotNow("03d_overdue_warn.png");
+        // ... and the same seen from the front room: the HUD line warns about it
+        RoomManager.Instance.Transit(p);
+        yield return new WaitForSeconds(0.9f);
+        g.WasherB.DebugSkip(GameData.Balance.machineOverdue - 3f);
+        yield return new WaitForSeconds(0.1f);
+        yield return ShotNow("03d_overdue_warn_front.png");
+        RoomManager.Instance.Transit(p);
+        yield return new WaitForSeconds(0.9f);
+        g.WasherB.DebugSkip(0f);
+        // the dryer left far too long: it catches fire; the boss sprays it with the extinguisher
+        g.Dryer.DebugSkip(GameData.Balance.overdueSecondHit - 0.05f);
+        yield return new WaitForSeconds(0.8f);
+        yield return ShotNow("03j_fire.png");
+        if (!p.IsHolding)
+        {
+            Vector3 was = p.transform.position;
+            g.ExtStand.Interact(p);
+            p.Teleport(g.Dryer.transform.position + new Vector3(0f, -1.45f, 0f));
+            p.Face(Vector2.up);
+            yield return new WaitForSeconds(0.2f);
+            var grp = p.GetComponent<UnityEngine.Rendering.SortingGroup>();
+            for (int i = 0; i < 25 && g.Dryer.IsBurning; i++) { g.Dryer.Fire.Spray(0.02f, (Vector2)p.transform.position + new Vector2(0f, 0.3f), grp != null ? grp.sortingOrder - 1 : 45); yield return null; }
+            yield return ShotNow("03j_extinguish.png");
+            // ... and from the side: the spray starts behind the head too
+            p.Teleport(g.Dryer.transform.position + new Vector3(-1.35f, -0.35f, 0f));
+            p.Face(Vector2.right);
+            yield return new WaitForSeconds(0.15f);
+            for (int i = 0; i < 12 && g.Dryer.IsBurning; i++) { g.Dryer.Fire.Spray(0.01f, (Vector2)p.transform.position + new Vector2(0f, 0.3f), grp != null ? grp.sortingOrder - 1 : 45); yield return null; }
+            yield return ShotNow("03j_extinguish_side.png");
+            while (g.Dryer.IsBurning) { g.Dryer.Fire.Spray(0.05f, p.transform.position); yield return null; }
+            yield return new WaitForSeconds(2.5f); // the cooling bar half full
+            yield return ShotNow("03j_cooling.png");
+            g.ExtStand.Interact(p);
+            p.Teleport(was);
+        }
+        while (g.Dryer.IsBlocked) yield return null;
+        // orders of several clothes: tagged clothes on a table, an open bag (1/3) and a complete one on the Bag Rack
+        {
+            var free = g.Tables.Find(t => t != null && t.Room == Room.Back && t.FreeSlotCount() > 0);
+            var m1 = om.SpawnOrder(ClothType.Shirt, false, free != null ? (Station)free : g.FoldTable, false, 3);
+            var m2 = om.SpawnOrder(ClothType.TShirt, false, g.FoldTable, false, 2);
+            // pack m1's first cloth and both of m2's straight onto the rack
+            foreach (var c in new[] { m1.Items[0], m2.Items[0], m2.Items[1] })
+            {
+                if (c.CurrentStation != null) c.CurrentStation.NpcTake(c);
+                if (c.IsStained) c.TryProcess(ProcessStep.StainRemoval);
+                var proc = c.GetProcedure();
+                for (int i = c.StepIndex; i < proc.Length; i++) c.TryProcess(proc[i]);
+                g.BagRack.Collect(c);
+            }
+            yield return new WaitForSeconds(3.8f); // the toasts are gone: the hook labels in view
+            yield return ShotNow("03k_bag_rack.png");
+            // their cards first in the list
+            om.ActiveOrders.Remove(m1); om.ActiveOrders.Insert(0, m1);
+            if (om.ActiveOrders.Remove(m2)) om.ActiveOrders.Insert(1, m2);
+            HUD.Instance.ToggleOrdersPanel();
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return ShotNow("03k_multi_cards.png");
+            HUD.Instance.ToggleOrdersPanel();
+        }
+        // bags: the Pack station out of bags (counter blinking red, "Out of bags!"), the boss with a roll from the crate
+        {
+            var pb = PlayerController.Instance;
+            if (pb.IsHolding) { var junk = pb.Release(); Destroy(((MonoBehaviour)junk).gameObject); }
+            HoldWorkStation.DebugInfiniteBags = false;
+            g.FoldTable.DebugSetBags(0);
+            foreach (var c in new List<ClothBase>(g.FoldTable.ClothesHere()))
+            {
+                g.FoldTable.NpcTake(c);
+                var tb = g.Tables.Find(t => t != null && t.Room == Room.Back && t.FreeSlotCount() > 0);
+                if (tb == null || !tb.ForcePlace(c)) Destroy(c.gameObject);
+            }
+            var bo = om.SpawnOrder(ClothType.TShirt, false, g.FoldTable);
+            pb.transform.position = g.FoldTable.transform.position + new Vector3(0.2f, 1.2f, 0f);
+            yield return new WaitForSeconds(4f); // the toasts of the shots before fade out
+            float until = Time.time + 2f;
+            while (Time.time < until && Mathf.Repeat(Time.time, 0.6f) >= 0.3f) yield return null;
+            yield return ShotNow("03l_out_of_bags.png");
+            // hold E: opening a new pack, half way
+            for (float t = 0f; t < GameData.Balance.bagRefillTime * 0.55f; t += Time.deltaTime) { g.FoldTable.WorkHold(pb, Time.deltaTime); yield return null; }
+            yield return ShotNow("03l_bags_opening.png");
+            for (int i = 0; i < 200 && g.FoldTable.BagStock == 0; i++) { g.FoldTable.WorkHold(pb, Time.deltaTime); yield return null; }
+            yield return new WaitForSeconds(0.3f);
+            yield return ShotNow("03l_bags_refilled.png");
+            if (bo.Cloth != null && bo.Cloth.CurrentStation != null) bo.Cloth.CurrentStation.NpcTake(bo.Cloth);
+            if (bo.Cloth != null) Destroy(bo.Cloth.gameObject);
+            bo.Closed = true; om.ActiveOrders.Remove(bo);
+            HoldWorkStation.DebugInfiniteBags = true;
+        }
         // the long drying rack: three clothes on four hangers; the boss below it frames the one Space would take
         om.SpawnOrder(ClothType.Shirt, true, g.Rack);
         om.SpawnOrder(ClothType.TShirt, false, g.Rack);
@@ -277,25 +419,76 @@ public class DebugTools : MonoBehaviour
         yield return new WaitForSeconds(0.3f);
         yield return ShotNow("03h_return_bag_done.png");
 
-        // stain remover: the brush scrubs, foam builds up, the stain fades
-        foreach (var c in new List<ClothBase>(g.StainStation.ClothesHere())) { g.StainStation.NpcTake(c); Destroy(c.gameObject); }
-        var stained = om.SpawnOrder(ClothType.TShirt, true, g.StainStation);
+        // Fix Bench, a stain: the brush scrubs, foam builds up, the stain fades
+        foreach (var c in new List<ClothBase>(g.FixBench.ClothesHere())) { g.FixBench.NpcTake(c); Destroy(c.gameObject); }
+        var stained = om.SpawnOrder(ClothType.TShirt, true, g.FixBench);
         yield return new WaitForSeconds(0.3f);
         yield return ShotNow("03i_stain_idle.png");
-        g.StainStation.WorkPress(p);
-        for (int guard = 0; guard < 400 && g.StainStation.HasWork && g.StainStation.WorkProgress < 0.55f; guard++) { g.StainStation.WorkHold(p, 0.01f); yield return null; }
+        g.FixBench.WorkPress(p);
+        for (int guard = 0; guard < 400 && g.FixBench.HasWork && g.FixBench.WorkProgress < 0.17f; guard++) { g.FixBench.WorkHold(p, 0.01f); yield return null; }
+        yield return ShotNow("03i_stain_spray.png");
+        for (int guard = 0; guard < 400 && g.FixBench.HasWork && g.FixBench.WorkProgress < 0.55f; guard++) { g.FixBench.WorkHold(p, 0.01f); yield return null; }
         yield return ShotNow("03i_stain_scrub.png");
-        for (int guard = 0; guard < 600 && g.StainStation.HasWork; guard++) { g.StainStation.WorkHold(p, 0.01f); yield return null; }
+        for (int guard = 0; guard < 600 && g.FixBench.HasWork; guard++) { g.FixBench.WorkHold(p, 0.01f); yield return null; }
         yield return new WaitForSeconds(0.8f);
         yield return ShotNow("03i_stain_done.png");
 
-        // repair bench: the needle sews a line of stitches across the shrunk T-shirt
+        // Fix Bench, an iron scorch: the needle sews a line of stitches across it
+        foreach (var c in new List<ClothBase>(g.FixBench.ClothesHere())) { g.FixBench.NpcTake(c); Destroy(c.gameObject); }
+        var mend = om.SpawnOrder(ClothType.TShirt, false, g.FixBench);
+        mend.Cloth.AddDefect(Defect.Burnt, "test");
+        yield return new WaitForSeconds(0.3f);
         yield return ShotNow("03j_repair_idle.png");
-        for (int guard = 0; guard < 600 && g.RepairBench.HasWork && g.RepairBench.WorkProgress < 0.65f; guard++) { g.RepairBench.WorkHold(p, 0.01f); yield return null; }
+        for (int guard = 0; guard < 600 && g.FixBench.HasWork && g.FixBench.WorkProgress < 0.65f; guard++) { g.FixBench.WorkHold(p, 0.01f); yield return null; }
         yield return ShotNow("03j_repair_sew.png");
-        for (int guard = 0; guard < 600 && g.RepairBench.HasWork; guard++) { g.RepairBench.WorkHold(p, 0.01f); yield return null; }
+        for (int guard = 0; guard < 600 && g.FixBench.HasWork; guard++) { g.FixBench.WorkHold(p, 0.01f); yield return null; }
         yield return new WaitForSeconds(1.2f);
         yield return ShotNow("03j_repair_done.png");
+
+        // the other Fix Bench tools, half way: sponge on mold, steamer on a shrunk shirt, dye on a faded sweater
+        IEnumerator FixShot(ClothType type, Defect d, string file)
+        {
+            foreach (var c in new List<ClothBase>(g.FixBench.ClothesHere())) { g.FixBench.NpcTake(c); Destroy(c.gameObject); }
+            var o = om.SpawnOrder(type, false, g.FixBench);
+            o.Cloth.AddDefect(d, "test");
+            yield return new WaitForSeconds(1.8f); // the damage smoke clears
+            g.FixBench.WorkPress(p);
+            for (int guard = 0; guard < 600 && g.FixBench.HasWork && g.FixBench.WorkProgress < 0.3f; guard++) { g.FixBench.WorkHold(p, 0.01f); yield return null; }
+            yield return ShotNow(file);
+            for (int guard = 0; guard < 600 && g.FixBench.HasWork; guard++) { g.FixBench.WorkHold(p, 0.01f); yield return null; }
+            yield return new WaitForSeconds(0.3f);
+        }
+        yield return FixShot(ClothType.TShirt, Defect.Moldy, "03j_fix_mold.png");
+        yield return FixShot(ClothType.Shirt, Defect.Shrunk, "03j_fix_steam.png");
+        yield return FixShot(ClothType.Sweater, Defect.Faded, "03j_fix_dye.png");
+        // stacked: a shrunk and moldy sweater the kid smeared too
+        {
+            foreach (var c in new List<ClothBase>(g.FixBench.ClothesHere())) { g.FixBench.NpcTake(c); Destroy(c.gameObject); }
+            var o = om.SpawnOrder(ClothType.Sweater, false, g.FixBench);
+            o.Cloth.AddDefect(Defect.Shrunk, "test");
+            o.Cloth.AddDefect(Defect.Moldy, "test");
+            o.Cloth.MakeDirty();
+            yield return new WaitForSeconds(1.8f);
+            yield return ShotNow("03j_fix_stacked.png");
+            foreach (var c in new List<ClothBase>(g.FixBench.ClothesHere())) { g.FixBench.NpcTake(c); Destroy(c.gameObject); }
+        }
+        // every defect looks different on the cloth: mold, scorch, singe on the tables, a shrunk shirt on the bench
+        {
+            var marks = new List<ClothBase>();
+            foreach (var c in new List<ClothBase>(g.FixBench.ClothesHere())) { g.FixBench.NpcTake(c); Destroy(c.gameObject); }
+            var spots = new Station[] { g.Tables[0], g.Tables[1], g.Tables[2], g.FixBench };
+            var kinds = new[] { Defect.Moldy, Defect.Burnt, Defect.Faded, Defect.Shrunk };
+            for (int i = 0; i < spots.Length; i++)
+            {
+                foreach (var c in new List<ClothBase>(spots[i].ClothesHere())) { spots[i].NpcTake(c); Destroy(c.gameObject); }
+                var o = om.SpawnOrder(i == 2 ? ClothType.Sweater : ClothType.Shirt, false, spots[i]);
+                o.Cloth.AddDefect(kinds[i], "test");
+                marks.Add(o.Cloth);
+            }
+            yield return new WaitForSeconds(1.8f);
+            yield return ShotNow("03j_defect_marks.png");
+            foreach (var c in marks) { if (c.CurrentStation != null) c.CurrentStation.NpcTake(c); Destroy(c.gameObject); }
+        }
         // same cloth size on a table and in the hands
         var onTable = om.SpawnOrder(ClothType.Shirt, false, g.Tables[0]);
         var inHand = om.SpawnOrder(ClothType.Shirt, false, g.Tables[1]);
@@ -360,6 +553,13 @@ public class DebugTools : MonoBehaviour
         foreach (var o in om.ActiveOrders) if (o.Cloth != null && p.Held == (IHoldable)o.Cloth) HUD.NewOrder(o);
         yield return new WaitForSecondsRealtime(0.6f);
         yield return ShotNow("04b_order_popup_held.png");
+        // the on-time streak under the cash, and how it looks when it is lost
+        om.DebugSetStreak(3);
+        yield return new WaitForSecondsRealtime(0.5f);
+        yield return ShotNow("04c_streak.png");
+        om.DebugBreakStreak();
+        yield return new WaitForSecondsRealtime(0.15f);
+        yield return ShotNow("04d_streak_lost.png");
 
         ShopManager.Instance.Toggle();
         yield return new WaitForSecondsRealtime(0.4f);
@@ -482,9 +682,53 @@ public class DebugTools : MonoBehaviour
         yield return new WaitForSeconds(3f);
         yield return ShotNow("06_front_later.png");
 
-        GameManager.Instance.GameTime = 0.1f;
-        yield return new WaitForSeconds(1.5f);
+        // two players: P2 joins; side by side in the front room (name tags), then apart (the camera shows both rooms)
+        {
+            var p1 = PlayerController.Instance;
+            var p2 = PlayerController.Spawn(1, (Vector2)p1.transform.position + new Vector2(-1.2f, 0f));
+            p1.Teleport(RoomManager.Front(1.5f, 0.6f));
+            p2.Teleport(RoomManager.Front(-0.5f, 0.6f));
+            p2.Face(Vector2.right); p1.Face(Vector2.left);
+            yield return new WaitForSeconds(0.8f);
+            yield return ShotNow("08_two_players.png");
+            p2.Teleport(new Vector2(-2.0f, -0.9f)); // in the workshop, by the middle tables
+            p2.Face(Vector2.up);
+            yield return new WaitForSeconds(0.8f);
+            yield return ShotNow("08_two_players_apart.png");
+            Destroy(p2.gameObject);
+            yield return new WaitForSeconds(0.5f);
+        }
+
+        // a day: Day 2, $450 earned (2 stars), the HUD shows it, then the day's result
+        GameData.FreePlay = false;
+        GameData.DayIndex = 1;
+        DayProgress.ResetAll(GameData.DayCount);
+        var gmd = GameManager.Instance;
+        gmd.Cash = GameData.Balance.startingCash + 450;
+        yield return new WaitForSeconds(0.5f);
+        yield return ShotNow("07a_day_hud.png");
+        gmd.GameTime = 0.1f;
+        yield return new WaitForSeconds(3f);
         yield return ShotNow("07_result.png");
+
+        // the endless mode: 5:12 in, 3 strikes, then 2 more and the shop closes (a new best time)
+        DayProgress.ResetAll(GameData.DayCount);
+        DayProgress.RecordBest(GameData.DayCount, 900, 250f);
+        GameData.Endless = true;
+        gmd.ResetGame();
+        HUD.Instance.DebugHideResult();
+        gmd.GameTime = gmd.RoundLength - 312f;
+        gmd.Cash = GameData.Balance.startingCash + 610;
+        gmd.ClothesRuined = 2; gmd.CustomersLost = 1;
+        yield return new WaitForSeconds(1.2f);
+        yield return ShotNow("09_endless_hud.png");
+        Debug.Log($"[AUTOSHOT] endless: open with 3 strikes = {gmd.IsRunning && !gmd.ShopClosed}");
+        gmd.ClothesRuined = 4;
+        yield return new WaitForSeconds(3f);
+        Debug.Log($"[AUTOSHOT] endless: closed with 5 strikes = {gmd.ShopClosed && !gmd.IsRunning}, best time {DayProgress.BestTime(GameData.DayCount):0}");
+        yield return ShotNow("09_endless_result.png");
+        GameData.Endless = false;
+        DayProgress.ResetAll(GameData.DayCount);
         yield return new WaitForSecondsRealtime(1f);
         Application.Quit();
     }
@@ -544,6 +788,7 @@ public class DebugTools : MonoBehaviour
             Debug.Log($"[PLAYTEST] {(ok ? "PASS" : "FAIL")} {name}");
         }
 
+        HoldWorkStation.DebugInfiniteBags = true;
         yield return null;
         // all through the playtest: customers and kids only ever cross the bottom wall through the entrance
         int wallCrossings = 0;
@@ -565,6 +810,24 @@ public class DebugTools : MonoBehaviour
         var o1 = om.SpawnOrder(ClothType.TShirt, false, g.Counter);
         var c1 = o1.Cloth;
         Check("Order patience comes from the pacing model", Mathf.Abs(o1.TotalTime - PacingModel.Patience(o1.Estimate, false, 0f)) < 0.01f);
+        {
+            // orders of several: machines queue when there are more clothes than machines of a kind
+            var B3 = GameData.Balance;
+            var tees = new List<ClothType> { ClothType.TShirt, ClothType.TShirt, ClothType.TShirt };
+            var clean = new List<bool> { false, false, false };
+            float one = PacingModel.For(ClothType.TShirt, false).Passive;
+            float three = PacingModel.SharedPassive(tees, clean);
+            float washRounds = (Mathf.CeilToInt(3f / PacingModel.Lanes(ProcessStep.MachineWash)) - 1) * B3.washerTime;
+            float expect = one + Mathf.Max(washRounds, 2f * B3.dryerTime);
+            Check($"3 T-shirts, 1 dryer: the dryer runs 3 times in a row ({three:0}s machine time vs {one:0}s for one)", Mathf.Abs(three - expect) < 0.01f);
+            var mix = new List<ClothType> { ClothType.TShirt, ClothType.Shirt };
+            float mixT = PacingModel.SharedPassive(mix, new List<bool> { false, false });
+            float longest = Mathf.Max(one, PacingModel.For(ClothType.Shirt, false).Passive);
+            Check($"T-shirt + shirt: no queue past the 2 washers, the longer one counts ({mixT:0}s)", Mathf.Abs(mixT - longest) < 0.01f);
+            var e3 = PacingModel.For(ClothType.TShirt, false);
+            Check("Each cloth after the first gives the customer more patience",
+                Mathf.Abs(PacingModel.Patience(e3, false, 0f, 3) - PacingModel.Patience(e3, false, 0f) * (1f + 2f * B3.multiClothPatience)) < 0.01f);
+        }
         g.Counter.Interact(p);
         Check("Pick up T-shirt from counter", p.Held == (IHoldable)c1);
         g.WasherA.Interact(p);
@@ -582,17 +845,17 @@ public class DebugTools : MonoBehaviour
         g.FoldTable.Interact(p);
         int cashBefore = gm.Cash;
         g.PickupCounter.Interact(p);
-        Check("Deliver T-shirt pays $60 (3 stars, on time)", gm.ClothesDelivered == 1 && gm.Cash == cashBefore + 60 && !p.IsHolding && o1.Closed);
+        Check("Deliver T-shirt pays $60 (3 stars, on time) + the first streak tip ($6)", gm.ClothesDelivered == 1 && gm.Cash == cashBefore + 60 + 6 && om.Streak == 1 && !p.IsHolding && o1.Closed);
 
         // ---- Order 2: stained shirt : stain -> washer -> rack -> iron -> fold ----
         var o2 = om.SpawnOrder(ClothType.Shirt, true, g.Counter);
         var c2 = o2.Cloth;
         g.Counter.Interact(p);
-        g.StainStation.Interact(p);
-        g.StainStation.WorkPress(p);
-        g.StainStation.WorkHold(p, 3f);
+        g.FixBench.Interact(p);
+        g.FixBench.WorkPress(p);
+        g.FixBench.WorkHold(p, 3f);
         Check("Stain removed", !c2.IsStained && !c2.IsBroken);
-        g.StainStation.Interact(p);
+        g.FixBench.Interact(p);
         g.WasherB.Interact(p);
         yield return WaitUntilDone(() => c2.State == ClothState.Washed);
         g.WasherB.Interact(p);
@@ -637,15 +900,103 @@ public class DebugTools : MonoBehaviour
         g.Dryer.Interact(p);
         g.HandWash.Interact(p);
         Check("Damaged cloth is refused by other stations", p.Held == (IHoldable)c3);
-        g.RepairBench.Interact(p);
-        g.RepairBench.WorkPress(p);
-        g.RepairBench.WorkHold(p, GameData.Balance.repairTime + 0.2f);
-        Check("Repair Bench fixes the defect", !c3.NeedsRepair && gm.Repairs == 1);
-        g.RepairBench.Interact(p);
+        g.FixBench.Interact(p);
+        g.FixBench.WorkPress(p);
+        g.FixBench.WorkHold(p, GameData.Balance.repairTime + 0.2f);
+        Check("Fix Bench fixes the defect", !c3.NeedsRepair && gm.Repairs == 1);
+        g.FixBench.Interact(p);
         g.HandWash.Interact(p);
         for (int i = 0; i < 10; i++) g.HandWash.WorkPress(p);
         Check("Repaired sweater continues (hand wash)", c3.State == ClothState.Washed && c3.Stars == 2);
         g.HandWash.Interact(p);
+
+        // ---- Fix Bench: a cloth with a defect AND a stain is mended first, then scrubbed, without picking it up ----
+        {
+            var oBoth = om.SpawnOrder(ClothType.TShirt, true, g.FixBench);
+            var cBoth = oBoth.Cloth;
+            cBoth.AddDefect(Defect.Faded, "t");
+            int repairsBefore = gm.Repairs;
+            Check("Fix Bench takes a cloth with a defect and a stain", cBoth.CurrentStation == g.FixBench && g.FixBench.HasWork);
+            Check("Faded + stained: the stain comes first (clean before dyeing)", g.FixBench.Tool == HoldWorkStation.FixTool.Stain);
+            g.FixBench.WorkPress(p);
+            g.FixBench.WorkHold(p, GameData.Balance.stainRemoveTime + 0.05f);
+            Check("Fix Bench scrubs the stain off first (still faded)", !cBoth.IsStained && cBoth.NeedsRepair && g.FixBench.Tool == HoldWorkStation.FixTool.Dye);
+            g.FixBench.WorkHold(p, GameData.Balance.repairTime + 0.05f);
+            Check("Fix Bench then re-dyes it", !cBoth.NeedsRepair && !g.FixBench.HasWork && cBoth.Stars == 2 && gm.Repairs == repairsBefore + 1);
+            g.FixBench.NpcTake(cBoth);
+            Destroy(cBoth.gameObject);
+            oBoth.Closed = true; om.ActiveOrders.Remove(oBoth);
+        }
+
+        // ---- Fix Bench: stacked problems (shrunk + moldy + a stain) are fixed one after another, holding E ----
+        {
+            var oMany = om.SpawnOrder(ClothType.Sweater, false, g.FixBench);
+            var cMany = oMany.Cloth;
+            cMany.AddDefect(Defect.Shrunk, "t");
+            cMany.AddDefect(Defect.Moldy, "t");
+            cMany.MakeDirty();
+            var B = GameData.Balance;
+            Check("Stacked: shrunk and moldy and stained, the mold comes first (sponge)",
+                cMany.DefectCount == 2 && cMany.IsStained && g.FixBench.Tool == HoldWorkStation.FixTool.Mold && cMany.BodySize < 0.9f);
+            g.FixBench.WorkPress(p);
+            g.FixBench.WorkHold(p, B.repairTime + 0.05f);
+            Check("Stacked: mold off, now the stain (before the steam: heat would set it)",
+                cMany.DefectCount == 1 && cMany.CurrentDefect == Defect.Shrunk && cMany.IsStained && g.FixBench.Tool == HoldWorkStation.FixTool.Stain);
+            g.FixBench.WorkHold(p, B.stainRemoveTime + 0.05f);
+            Check("Stacked: stain off, the steamer last", !cMany.IsStained && cMany.NeedsRepair && g.FixBench.Tool == HoldWorkStation.FixTool.Steam && cMany.BodySize < 0.9f);
+            g.FixBench.WorkHold(p, B.repairTime + 0.05f);
+            Check("Stacked: all fixed (full size again), one star left", !cMany.NeedsRepair && !cMany.IsStained && !g.FixBench.HasWork && cMany.Stars == 1 && Mathf.Approximately(cMany.BodySize, 1f));
+            g.FixBench.NpcTake(cMany);
+            Destroy(cMany.gameObject);
+            oMany.Closed = true; om.ActiveOrders.Remove(oMany);
+
+            // shrunk + singed in the dryer: a shirt is sewn first, then steamed; a knitted sweater is steamed back to
+            // size first, then sewn (a patch on the shrunk knit would pull crooked)
+            HoldWorkStation.FixTool FirstTool(ClothType type)
+            {
+                var o = om.SpawnOrder(type, false, g.FixBench);
+                o.Cloth.AddDefect(Defect.Shrunk, "t");
+                o.Cloth.AddDefect(Defect.Overheated, "t");
+                var first = g.FixBench.Tool;
+                g.FixBench.NpcTake(o.Cloth);
+                Destroy(o.Cloth.gameObject);
+                o.Closed = true; om.ActiveOrders.Remove(o);
+                return first;
+            }
+            Check("Shrunk + singed shirt: sewn first", FirstTool(ClothType.Shirt) == HoldWorkStation.FixTool.Sew);
+            Check("Shrunk + singed sweater: steamed back to size first", FirstTool(ClothType.Sweater) == HoldWorkStation.FixTool.Steam);
+            Check("Shrunk + singed suit: sewn first", FirstTool(ClothType.Suit) == HoldWorkStation.FixTool.Sew);
+        }
+
+        // ---- Fix Bench: every problem has its own tool, and every defect is fixed there ----
+        {
+            var cases = new (Defect d, HoldWorkStation.FixTool tool)[]
+            {
+                (Defect.SetStain, HoldWorkStation.FixTool.Stain), (Defect.Moldy, HoldWorkStation.FixTool.Mold),
+                (Defect.Burnt, HoldWorkStation.FixTool.Sew), (Defect.Overheated, HoldWorkStation.FixTool.Sew),
+                (Defect.Wrinkled, HoldWorkStation.FixTool.Steam), (Defect.Shrunk, HoldWorkStation.FixTool.Steam),
+                (Defect.Faded, HoldWorkStation.FixTool.Dye),
+            };
+            bool toolsOk = true, fixedOk = true, shrunkOk = true;
+            foreach (var k in cases)
+            {
+                var o = om.SpawnOrder(ClothType.TShirt, k.d == Defect.SetStain, g.FixBench);
+                var c = o.Cloth;
+                c.AddDefect(k.d, "t");
+                if (g.FixBench.Tool != k.tool) { toolsOk = false; Debug.Log($"[PLAYTEST] tool for {k.d}: {g.FixBench.Tool}"); }
+                if (k.d == Defect.Shrunk && !(c.BodySize < 0.9f)) shrunkOk = false;
+                g.FixBench.WorkPress(p);
+                g.FixBench.WorkHold(p, GameData.Balance.repairTime + 0.05f);
+                if (c.NeedsRepair || c.IsStained || g.FixBench.HasWork) fixedOk = false;
+                if (k.d == Defect.Shrunk && !Mathf.Approximately(c.BodySize, 1f)) shrunkOk = false;
+                g.FixBench.NpcTake(c);
+                Destroy(c.gameObject);
+                o.Closed = true; om.ActiveOrders.Remove(o);
+            }
+            Check("Fix Bench picks the right tool for each problem (spray, sponge, needle, steamer, dye)", toolsOk);
+            Check("Fix Bench fixes every kind of defect", fixedOk);
+            Check("A shrunk cloth is drawn smaller until it is steamed back", shrunkOk);
+        }
 
         // ---- Swap: hands <-> table ----
         var o4 = om.SpawnOrder(ClothType.TShirt, false, g.Tables[1]);
@@ -656,10 +1007,76 @@ public class DebugTools : MonoBehaviour
         // ---- Overdue: leave a T-shirt in the washer -> defect, not ruined ----
         var o5 = om.SpawnOrder(ClothType.TShirt, false, g.WasherA);
         var c5 = o5.Cloth;
+        yield return WaitUntilDone(() => g.WasherA.HasFinishedCloth, 30f);
+        Check("Finished machine: no warning yet", !g.WasherA.IsWarning);
+        g.WasherA.DebugSkip(GameData.Balance.machineOverdue - GameData.Balance.machineWarnTime + 1f);
+        yield return null; yield return null;
+        Check("Finished machine warns before the overdue hit", g.WasherA.IsWarning && !c5.NeedsRepair);
         yield return WaitUntilDone(() => c5.NeedsRepair || c5.IsBroken, 60f);
+        Check("Warning ends with the overdue hit", !g.WasherA.IsWarning);
         Check("Cloth left in washer gets moldy (defect)", c5.CurrentDefect == Defect.Moldy && !c5.IsBroken);
         g.WasherA.Interact(p);
-        g.RepairBench.Interact(p);
+        g.FixBench.Interact(p);
+        Check("A washer never catches fire (it only goes moldy)", !g.WasherA.IsBurning && !g.WasherA.NextHitIsFire);
+
+        // ---- Left longer it gets worse: a second mold hit in a washer; the dryer smokes, then catches fire ----
+        {
+            var B = GameData.Balance;
+            var oMold = om.SpawnOrder(ClothType.TShirt, false, g.WasherB);
+            var cMold = oMold.Cloth;
+            g.WasherB.DebugSkip(B.machineOverdue - 0.05f);
+            yield return new WaitForSeconds(0.3f);
+            Check("Overdue washer: moldy, -1 star", cMold.CurrentDefect == Defect.Moldy && cMold.Stars == ClothBase.MaxStars - 1);
+            g.WasherB.DebugSkip(B.overdueSecondHit - 0.05f);
+            yield return new WaitForSeconds(0.3f);
+            Check("Second hit in the washer: another star, still no fire", cMold.Stars == ClothBase.MaxStars - 2 && !g.WasherB.IsBurning);
+            g.WasherB.Interact(p);
+            if (p.Held == (IHoldable)cMold) { p.Release(); Destroy(cMold.gameObject); }
+
+            // a sweater in the washer: shrunk (wrong step); left in there it also goes moldy - both stay on it
+            var oStack = om.SpawnOrder(ClothType.Sweater, false, g.WasherB);
+            var cStack = oStack.Cloth;
+            g.WasherB.DebugSkip(0f);
+            yield return null; yield return null;
+            Check("Sweater in the washer: shrunk", cStack.CurrentDefect == Defect.Shrunk && cStack.Stars == ClothBase.MaxStars - 1);
+            g.WasherB.DebugSkip(B.machineOverdue - 0.05f);
+            yield return new WaitForSeconds(0.3f);
+            Check("Left in the washer it also goes moldy: the defects stack (shrunk is kept)",
+                cStack.DefectCount == 2 && cStack.HasDefect(Defect.Shrunk) && cStack.LastDefect == Defect.Moldy && cStack.CurrentDefect == Defect.Moldy && cStack.Stars == 1 && !cStack.IsBroken);
+            g.WasherB.Interact(p);
+            if (p.Held == (IHoldable)cStack) { p.Release(); Destroy(cStack.gameObject); }
+            oStack.Closed = true; om.ActiveOrders.Remove(oStack);
+
+            var oFire = om.SpawnOrder(ClothType.TShirt, false, g.Dryer);
+            var cFire = oFire.Cloth;
+            cFire.Wash(WashMethod.MachineWash, null); // washed: the dryer is its right next step
+            g.Dryer.DebugSkip(0f);
+            yield return null; yield return null;
+            g.Dryer.DebugSkip(B.machineOverdue - 0.05f);
+            yield return new WaitForSeconds(0.3f);
+            Check("Overdue dryer: overheated, smoking, not burning yet", cFire.CurrentDefect == Defect.Overheated && !g.Dryer.IsBurning && g.Dryer.NextHitIsFire);
+            g.Dryer.DebugSkip(B.overdueSecondHit - 0.05f);
+            yield return new WaitForSeconds(0.3f);
+            Check("Dryer left far too long catches fire and ruins the cloth", g.Dryer.IsBurning && cFire.IsBroken);
+            Check("Nobody can take from a burning machine", g.Dryer.NpcTake(cFire) == null);
+            Check("The fire spreads to the nearest machine", g.Dryer.Fire.DebugSpreadNow() && StationFire.BurningCount == 2 && (g.WasherB.IsBurning || g.DryCleaner.IsBurning));
+            var second = g.WasherB.IsBurning ? g.WasherB : g.DryCleaner;
+            g.ExtStand.Interact(p);
+            Check("Extinguisher taken from its stand", p.Held is FireExtinguisher && !g.ExtStand.HasExtinguisher);
+            g.Tables[0].Interact(p);
+            Check("The extinguisher can't be put on a table", p.Held is FireExtinguisher);
+            float sprayed = 0f;
+            while (g.Dryer.IsBurning && sprayed < 5f) { g.Dryer.Fire.Spray(Time.deltaTime, p.transform.position); sprayed += Time.deltaTime; yield return null; }
+            Check($"Spraying puts the fire out (took {sprayed:0.0}s), then it cools down", !g.Dryer.IsBurning && g.Dryer.IsCooling && sprayed >= B.extinguishTime - 0.1f);
+            Check($"Cooling: it counts down from {B.fireCoolTime}s ({g.Dryer.CoolLeft:0.0}s left)", g.Dryer.CoolLeft > 0f && g.Dryer.CoolLeft <= B.fireCoolTime);
+            while (second.IsBurning) { second.Fire.Spray(0.05f, p.transform.position); yield return null; }
+            yield return WaitUntilDone(() => !g.Dryer.IsBlocked && !second.IsBlocked, B.fireCoolTime + 3f);
+            Check("Cooled down: usable again", !g.Dryer.IsBlocked && !second.IsBlocked);
+            g.ExtStand.Interact(p);
+            Check("Extinguisher hung back", g.ExtStand.HasExtinguisher && !p.IsHolding);
+            g.Dryer.Interact(p);
+            if (p.Held == (IHoldable)cFire) { p.Release(); Destroy(cFire.gameObject); }
+        }
 
         // ---- Three mistakes ruin a cloth: it still goes back to its customer (1.5x compensation) ----
         var o6 = om.SpawnOrder(ClothType.Suit, false, g.Tables[2]);
@@ -883,18 +1300,6 @@ public class DebugTools : MonoBehaviour
             !p.IsHolding && oR.Closed && cR.AwaitingPickup && gm.ClothesReturned == 1
             && cR.ReturnCharge == Mathf.RoundToInt(cR.Compensate * GameData.Balance.returnCompensation));
 
-        // ---- Machine jam ----
-        var jammed = RandomEventManager.Instance.JamMachine();
-        Check("Machine jam event", jammed != null && jammed.IsJammed);
-        if (jammed != null) jammed.WorkHold(p, 3f);
-        Check("Hold E fixes the jam", jammed != null && !jammed.IsJammed);
-
-        // ---- Soap spill ----
-        var spill = RandomEventManager.Instance.SpawnSpill();
-        Check("Spill slows the player", PuddleStation.SpeedAt(spill.transform.position) < 1f);
-        spill.WorkHold(p, 2f);
-        yield return null;
-        Check("Mopping removes the spill", PuddleStation.Count == 0);
 
         // ---- VIP ----
         var vip = om.SpawnOrder(null, null, null, true);
@@ -1087,6 +1492,220 @@ public class DebugTools : MonoBehaviour
             q.Closed && gm.Cash > cashBefore && qc.AwaitingPickup && qc.CurrentStation == g.PickupCounter && om.Pickups.Contains(q));
         yield return WaitUntilDone(() => qc == null || !qc.AwaitingPickup, 40f);
         Check("The customer comes back and takes the ready cloth", qc == null || !qc.AwaitingPickup);
+
+        // ---- On-time streak: each on-time delivery in a row tips +10% more (max +50%); late / ruined resets it ----
+        {
+            var B = GameData.Balance;
+            ClothBase FinishedTShirt(out Order ord)
+            {
+                Station free = null;
+                foreach (var t in g.Tables) if (t != null && t.HasFreeSlot()) { free = t; break; }
+                ord = om.SpawnOrder(ClothType.TShirt, false, free ?? (Station)g.FoldTable);
+                var c = ord.Cloth;
+                c.TryProcess(ProcessStep.MachineWash); c.TryProcess(ProcessStep.MachineDry); c.TryProcess(ProcessStep.Fold);
+                return c;
+            }
+            om.DebugSetStreak(0);
+            bool tipsRight = true;
+            string log = "";
+            for (int k = 1; k <= 6; k++)
+            {
+                var c = FinishedTShirt(out var ord);
+                if (c.CurrentStation != null) c.CurrentStation.NpcTake(c);
+                int pay = OrderManager.Payout(ord, c, out _);
+                int expectTip = Mathf.RoundToInt(pay * Mathf.Min(k, B.tipStreakMax) * B.tipPerStreak);
+                int before = gm.Cash;
+                om.Deliver(c, g.PickupCounter.transform.position);
+                int got = gm.Cash - before;
+                log += $" {k}:{got - pay}";
+                if (got != pay + expectTip || om.Streak != k) tipsRight = false;
+                yield return null;
+            }
+            Check($"Streak tips +10% per on-time delivery, max +50% (tips{log})", tipsRight && om.Streak == 6);
+            var late = FinishedTShirt(out var lateOrd);
+            if (late.CurrentStation != null) late.CurrentStation.NpcTake(late);
+            lateOrd.Late = true;
+            int latePay = OrderManager.Payout(lateOrd, late, out _);
+            int beforeLate = gm.Cash;
+            om.Deliver(late, g.PickupCounter.transform.position);
+            Check("A late delivery: no tip, the streak is lost", gm.Cash - beforeLate == latePay && om.Streak == 0);
+            om.DebugSetStreak(2);
+            var burn = om.SpawnOrder(ClothType.TShirt, false, g.Tables[2] == g.FrontTable ? g.Tables[1] : g.Tables[2]);
+            burn.Cloth.Break("test");
+            Check("A ruined cloth breaks the streak", om.Streak == 0 && gm.BestStreak >= 6 && gm.TipsEarned > 0);
+            if (burn.Cloth != null && burn.Cloth.CurrentStation != null) { burn.Cloth.CurrentStation.NpcTake(burn.Cloth); Destroy(burn.Cloth.gameObject); }
+            om.DebugSetStreak(0);
+        }
+
+        // ---- Bags: the Pack station uses one per order, holding E there opens a new pack ----
+        {
+            if (p.IsHolding) { var junk = p.Release(); Destroy(((MonoBehaviour)junk).gameObject); }
+            HoldWorkStation.DebugInfiniteBags = false;
+            var pack = g.FoldTable;
+            pack.DebugSetBags(2);
+            IEnumerator PackIt(ClothBase c)
+            {
+                if (c.CurrentStation != null) c.CurrentStation.NpcTake(c);
+                pack.ForcePlace(c);
+                for (int i = 0; i < 300 && c.CurrentStation == pack; i++) { pack.WorkHold(p, 0.05f); yield return null; }
+            }
+            void ReadyBag(ClothBase c)
+            {
+                if (c.IsStained) c.TryProcess(ProcessStep.StainRemoval);
+                var proc = c.GetProcedure();
+                for (int i = c.StepIndex; i < proc.Length && proc[i] != ProcessStep.Fold; i++) c.TryProcess(proc[i]);
+            }
+            var b1 = om.SpawnOrder(ClothType.TShirt, false, g.FoldTable);
+            ReadyBag(b1.Cloth);
+            for (int i = 0; i < 300 && !b1.Cloth.IsFinished; i++) { pack.WorkHold(p, 0.05f); yield return null; }
+            Check($"Packing a finished cloth uses a bag (2 -> {pack.BagStock})", b1.Cloth.IsFinished && pack.BagStock == 1);
+            pack.NpcTake(b1.Cloth);
+            var b2 = om.SpawnOrder(ClothType.TShirt, false, g.FoldTable);
+            b2.Cloth.Break("test");
+            for (int i = 0; i < 300 && !b2.Cloth.ReturnBagged; i++) { pack.WorkHold(p, 0.05f); yield return null; }
+            Check($"Bagging a ruined cloth to go back uses a bag too (-> {pack.BagStock})", b2.Cloth.ReturnBagged && pack.BagStock == 0 && pack.OutOfBags);
+            pack.NpcTake(b2.Cloth);
+            var b3 = om.SpawnOrder(ClothType.TShirt, false, g.FoldTable);
+            ReadyBag(b3.Cloth);
+            Check("Out of bags: the cloth isn't packed (the Folder stops too, it never pays for bags)", !pack.HasWork && b3.Cloth.CurrentStation == pack && !b3.Cloth.IsFinished);
+
+            // out of bags: holding E opens a new pack, for its price
+            Check("Out of bags: the player can open a new pack here", pack.WantsWork(p));
+            int cash0 = gm.Cash;
+            for (int i = 0; i < 300 && pack.BagStock == 0; i++) { pack.WorkHold(p, 0.05f); yield return null; }
+            Check($"Holding E opens a new pack: {pack.BagStock}/{GameData.Balance.bagMax} bags, ${cash0 - gm.Cash} paid",
+                pack.BagStock == GameData.Balance.bagMax && cash0 - gm.Cash == GameData.Balance.bagPackCost);
+            Check("...and packing goes on", pack.WantsWork(p) && pack.HasWork);
+            pack.NpcTake(b3.Cloth);
+            Check("Plenty of bags left: holding E at an empty Pack does nothing", !pack.WantsWork(p));
+            pack.DebugSetBags(GameData.Balance.bagLowWarn);
+            Check("Low on bags: a new pack can be opened early (nothing on the table)", pack.WantsWork(p));
+            pack.DebugSetBags(GameData.Balance.bagMax);
+            pack.ForcePlace(b3.Cloth);
+
+            // an order of 2: only its first cloth takes a bag, the second goes into the same bag on the rack
+            pack.NpcTake(b3.Cloth);
+            var m = om.SpawnOrder(ClothType.TShirt, false, g.FoldTable, false, 2);
+            int before = pack.BagStock;
+            foreach (var c in m.Items) { ReadyBag(c); yield return PackIt(c); }
+            Check($"An order of 2 clothes uses one bag ({before} -> {pack.BagStock})", pack.BagStock == before - 1 && m.Items[1].BagCarrier == m.Items[0]);
+
+            foreach (var o in new[] { b1, b2, b3, m })
+            {
+                foreach (var c in o.Items) if (c != null) { if (c.CurrentStation != null) c.CurrentStation.NpcTake(c); Destroy(c.gameObject); }
+                o.Closed = true;
+                om.ActiveOrders.Remove(o);
+            }
+            HoldWorkStation.DebugInfiniteBags = true;
+        }
+
+        // ---- Orders of several clothes: each is packed at Pack into one bag on the Bag Rack, delivered together ----
+        {
+            if (p.IsHolding) { var junk = p.Release(); Destroy(junk.gameObject); }
+            Station FreeTable() { foreach (var t in g.Tables) if (t != null && t.Room == Room.Back && t.FreeSlotCount() >= 1) return t; return g.FrontTable; }
+            void ReadyToPack(ClothBase c)
+            {
+                if (c.IsStained) c.TryProcess(ProcessStep.StainRemoval);
+                var proc = c.GetProcedure();
+                for (int i = c.StepIndex; i < proc.Length && proc[i] != ProcessStep.Fold; i++) c.TryProcess(proc[i]);
+            }
+            IEnumerator Pack(ClothBase c)
+            {
+                if (c.CurrentStation != null) c.CurrentStation.NpcTake(c);
+                g.FoldTable.ForcePlace(c);
+                for (int i = 0; i < 300 && c.CurrentStation == g.FoldTable; i++) { g.FoldTable.WorkHold(p, 0.05f); yield return null; }
+            }
+            void ClearPickup()
+            {
+                foreach (var c in new List<ClothBase>(g.PickupCounter.ClothesHere())) { g.PickupCounter.NpcTake(c); if (c.Order != null) om.Pickups.Remove(c.Order); Destroy(c.gameObject); }
+            }
+            var rack = g.BagRack;
+            var mo = om.SpawnOrder(ClothType.TShirt, false, FreeTable(), false, 3);
+            Check("An order of 3 clothes: 3 items, all tagged with the order", mo.Items.Count == 3 && mo.Items.TrueForAll(c => c.MultiOrder && c.Order == mo));
+            ReadyToPack(mo.Items[0]);
+            yield return Pack(mo.Items[0]);
+            Check("First packed cloth hangs on the Bag Rack in an open bag (1/3)", rack.PackedOf(mo) == 1 && mo.Items[0].CurrentStation == rack);
+            rack.Interact(p);
+            Check("An incomplete bag can't be taken from the rack", !p.IsHolding);
+            mo.Items[1].Break("test");
+            yield return Pack(mo.Items[1]);
+            Check("A ruined cloth of the order is bagged into the same bag (2/3)", rack.PackedOf(mo) == 2 && mo.Items[1].BagCarrier == mo.Items[0]);
+            ReadyToPack(mo.Items[2]);
+            yield return Pack(mo.Items[2]);
+            var bag = mo.Items[0];
+            Check("Last cloth in: the bag is complete", bag.BundleComplete && bag.BundleCount == 3);
+            rack.Interact(p);
+            Check("The complete bag can be taken", p.Held == (IHoldable)bag);
+            int expectPay = OrderManager.Payout(mo, mo.Items[0], out _) + OrderManager.Payout(mo, mo.Items[2], out _);
+            int expectCharge = OrderManager.ReturnCharge(mo.Items[1]);
+            int before = gm.Cash;
+            om.DebugSetStreak(2);
+            ClearPickup();
+            g.PickupCounter.Interact(p);
+            Check($"Mixed bag: the 2 done clothes paid now (${gm.Cash - before} vs ${expectPay}), no bonus, the customer gets ${expectCharge} back on collection, streak lost",
+                gm.Cash - before == expectPay && bag.ReturnCharge == expectCharge && mo.Closed && bag.AwaitingPickup && om.Streak == 0);
+
+            var mo2 = om.SpawnOrder(ClothType.TShirt, false, FreeTable(), false, 2);
+            foreach (var c in mo2.Items) { ReadyToPack(c); yield return Pack(c); }
+            rack.Interact(p);
+            var bag2 = p.Held as ClothBase;
+            int sum2 = 0;
+            foreach (var c in mo2.Items) sum2 += OrderManager.Payout(mo2, c, out _);
+            int pay2 = Mathf.RoundToInt(sum2 * (1f + GameData.Balance.twoClothBonus));
+            int tip2 = Mathf.RoundToInt(pay2 * OrderManager.TipRate(1));
+            before = gm.Cash;
+            ClearPickup();
+            g.PickupCounter.Interact(p);
+            Check($"All done: +10% for 2 clothes and the streak tip (${gm.Cash - before} vs ${pay2 + tip2})", bag2 != null && gm.Cash - before == pay2 + tip2 && om.Streak == 1);
+
+            // an order of one never goes to the rack
+            var single = om.SpawnOrder(ClothType.TShirt, false, FreeTable(), false, 1);
+            ReadyToPack(single.Items[0]);
+            if (single.Items[0].CurrentStation != null) single.Items[0].CurrentStation.NpcTake(single.Items[0]);
+            g.FoldTable.ForcePlace(single.Items[0]);
+            for (int i = 0; i < 300 && !single.Items[0].IsFinished; i++) { g.FoldTable.WorkHold(p, 0.05f); yield return null; }
+            Check("An order of one: packed, it stays on Pack for the Pickup counter (not the Bag Rack)",
+                single.Items[0].IsFinished && single.Items[0].CurrentStation == g.FoldTable && rack.PackedOf(single) == 0);
+            g.FoldTable.NpcTake(single.Items[0]); Destroy(single.Items[0].gameObject);
+            single.Closed = true; om.ActiveOrders.Remove(single);
+
+            // three orders open on the rack: a fourth is still packed, its bag waits on Pack to be hung by hand
+            var open = new List<Order>();
+            for (int k = 0; k < 3; k++)
+            {
+                var ok = om.SpawnOrder(ClothType.TShirt, false, FreeTable(), false, 2);
+                open.Add(ok);
+                ReadyToPack(ok.Items[0]);
+                yield return Pack(ok.Items[0]);
+            }
+            var fourth = om.SpawnOrder(ClothType.TShirt, false, FreeTable(), false, 2);
+            ReadyToPack(fourth.Items[0]);
+            if (fourth.Items[0].CurrentStation != null) fourth.Items[0].CurrentStation.NpcTake(fourth.Items[0]);
+            g.FoldTable.ForcePlace(fourth.Items[0]);
+            Check("Bag Rack full (3 open bags): Pack still packs a cloth of a 4th order", g.FoldTable.WantsWork(p) && !rack.CanTake(fourth.Items[0]));
+            for (int i = 0; i < 300 && !fourth.Items[0].IsFinished; i++) { g.FoldTable.WorkHold(p, 0.05f); yield return null; }
+            Check("Rack full: the packed bag waits on Pack", fourth.Items[0].IsFinished && fourth.Items[0].CurrentStation == g.FoldTable);
+            g.FoldTable.Interact(p);
+            Check("The waiting bag can be picked up", p.Held == (IHoldable)fourth.Items[0]);
+            rack.Interact(p);
+            Check("Rack still full: hanging it is refused", p.Held == (IHoldable)fourth.Items[0]);
+            // a hook frees up (an order's bag leaves the rack)
+            var gone = open[0].Items[0];
+            rack.NpcTake(gone); Destroy(gone.gameObject);
+            open[0].Closed = true; om.ActiveOrders.Remove(open[0]); open.RemoveAt(0);
+            rack.Interact(p);
+            Check("A hook is free: the bag is hung on the rack by hand (1/2)", !p.IsHolding && rack.PackedOf(fourth) == 1);
+            // clean up
+            open.Add(fourth);
+            foreach (var oo in open)
+            {
+                foreach (var c in oo.Items) if (c != null && c.CurrentStation != null) c.CurrentStation.NpcTake(c);
+                foreach (var c in oo.Items) if (c != null) Destroy(c.gameObject);
+                oo.Closed = true;
+                om.ActiveOrders.Remove(oo);
+            }
+            om.DebugSetStreak(0);
+        }
         var lost = om.SpawnOrder(ClothType.TShirt, false);
         int lostBefore = gm.CustomersLost;
         lost.QueueLeft = 0.01f;
@@ -1138,6 +1757,150 @@ public class DebugTools : MonoBehaviour
             om.ActiveOrders.Remove(o);
         }
 
+        // ---- Two players on one keyboard ----
+        {
+            if (p.IsHolding) { var junk = p.Release(); Destroy(((MonoBehaviour)junk).gameObject); }
+            if (RoomManager.RoomOf(p.transform.position) != Room.Back) RoomManager.Instance.Transit(p);
+            var p2 = PlayerController.Spawn(1, (Vector2)p.transform.position + new Vector2(1.2f, 0f));
+            yield return null;
+            Check("P2 joins: two players, P1 stays PlayerController.Instance", PlayerController.TwoPlayers && PlayerController.Instance == p && p2.Index == 1 && p2.Label == "P2");
+
+            // each has their own hands
+            var t1 = g.Tables.Find(t => t != null && t.Room == Room.Back && t.FreeSlotCount() > 0);
+            var two1 = om.SpawnOrder(ClothType.TShirt, false, t1);
+            var t2 = g.Tables.Find(t => t != null && t.Room == Room.Back && t.FreeSlotCount() > 0);
+            var two2 = om.SpawnOrder(ClothType.Shirt, false, t2);
+            p.Use(t1);
+            p2.Use(t2);
+            Check("Both players pick up a cloth of their own", p.Held is ClothBase ca && p2.Held is ClothBase cb && ca != cb);
+            Check("The HUD knows who holds what", PlayerController.HolderOf(p2.Held) == p2 && PlayerController.HolderOf(p.Held) == p);
+
+            // P2 walks with its own input; P1 stays
+            Vector2 p1At = p.transform.position, p2At = p2.transform.position;
+            p2.ScriptedInput = Vector2.down;
+            yield return new WaitForSeconds(0.3f);
+            p2.ScriptedInput = Vector2.zero;
+            yield return null;
+            Check("P2 moves on its own input, P1 does not move", Vector2.Distance(p2.transform.position, p2At) > 0.5f && Vector2.Distance(p.transform.position, p1At) < 0.05f);
+
+            // camera: one room for both, both rooms when apart
+            p2.Teleport(RoomManager.BackArrive + new Vector2(3f, 1f));
+            p.Teleport(RoomManager.BackArrive + new Vector2(-3f, 1f));
+            yield return null; yield return null;
+            Check("Two players, both in the workshop: the camera still shows both rooms", RoomManager.Instance.BothRooms);
+            p2.Teleport(RoomManager.FrontArrive + new Vector2(3f, -1f));
+            yield return null; yield return null;
+            Check("Apart (P1 workshop, P2 front desk): both rooms", RoomManager.Instance.BothRooms);
+
+            // star goals x1.5 with two players
+            GameData.FreePlay = false; GameData.DayIndex = 0;
+            int one1 = GameData.Day.OneStar;
+            GameData.Players = 2;
+            int one2 = GameData.Day.OneStar;
+            GameData.Players = 1; GameData.FreePlay = true;
+            Check($"Two players: star goals x1.5 (${one1} -> ${one2})", one2 == Mathf.FloorToInt(one1 * 1.5f / 10f + 0.5f) * 10 && one2 > one1);
+
+            foreach (var o in new[] { two1, two2 })
+            {
+                foreach (var c in o.Items) if (c != null) Destroy(c.gameObject);
+                o.Closed = true; om.ActiveOrders.Remove(o);
+            }
+            p.Release(); p2.Release();
+            Destroy(p2.gameObject);
+            yield return null;
+            yield return null;
+            Check("P2 leaves: one player again, the camera back on P1's room", !PlayerController.TwoPlayers && PlayerController.Instance == p && !RoomManager.Instance.BothRooms);
+        }
+
+        // ---- Days: 1 - 3 stars on what the shop earned, the next day opens with a star ----
+        {
+            GameData.FreePlay = false;
+            var days = GameData.Balance.days;
+            Check($"{days.Count} days, longer star goals each day", days.Count == 5 && days[4].oneStar > days[0].oneStar);
+            GameData.DayIndex = 0;
+            Check("Day 1: T-shirts (and shirts later), no sweaters or suits",
+                om.IsUnlocked(ClothType.TShirt) && !om.IsUnlocked(ClothType.Sweater) && !om.IsUnlocked(ClothType.Suit));
+            Check("Day 1: no kids, no VIPs, no orders of several clothes",
+                !GameData.Day.Allows(RandomEventManager.EventKind.Kid) && !GameData.Day.Allows(RandomEventManager.EventKind.Vip) && GameData.Day.twoClothFrom < 0f);
+            GameData.DayIndex = 2;
+            Check("Day 3: suits come (dry cleaner), VIPs too",
+                om.IsUnlocked(ClothType.Suit) && GameData.Day.Allows(RandomEventManager.EventKind.Vip));
+            // each day builds only the stations it needs
+            var s1 = GameBootstrap.StationsFor(days[0]);
+            var s2 = GameBootstrap.StationsFor(days[1]);
+            var s3 = GameBootstrap.StationsFor(days[2]);
+            var s4 = GameBootstrap.StationsFor(days[3]);
+            var sAll = GameBootstrap.StationsFor(null);
+            Check("Day 1 (T-shirts, shirts): no hand wash, no dry cleaner, no bag rack; rack and iron for the shirts",
+                !s1.HandWash && !s1.DryCleaner && !s1.BagRack && s1.Rack && s1.Iron);
+            Check("Day 2 (sweaters, 2 clothes): the hand wash and the bag rack come, still no dry cleaner",
+                s2.HandWash && s2.BagRack && !s2.DryCleaner);
+            Check("Day 3 (suits): the dry cleaner comes", s3.DryCleaner && s3.HandWash);
+            Check("Day 4, free play and the endless mode: every station",
+                s4.HandWash && s4.DryCleaner && s4.BagRack && sAll.HandWash && sAll.DryCleaner && sAll.BagRack && sAll.Rack && sAll.Iron
+                && GameBootstrap.StationsFor(DayConfig.EndlessDefault()).DryCleaner);
+            var d2 = days[1];
+            GameData.DayIndex = 1;
+            Check($"Stars: ${d2.oneStar - 1} = 0, ${d2.oneStar} = 1, ${d2.twoStars} = 2, ${d2.threeStars + 50} = 3",
+                d2.StarsFor(d2.oneStar - 1) == 0 && d2.StarsFor(d2.oneStar) == 1 && d2.StarsFor(d2.twoStars) == 2 && d2.StarsFor(d2.threeStars + 50) == 3);
+            int keepCash = gm.Cash;
+            gm.Cash = GameData.Balance.startingCash + d2.twoStars + 10;
+            Check($"Earned today ${gm.EarnedToday}: 2 stars so far", gm.StarsNow == 2);
+            gm.Cash = keepCash;
+            // a 4-minute day runs through the whole load curve: the last phase comes near closing time
+            var lastPhase = GameData.Balance.loadCurve[GameData.Balance.loadCurve.Count - 1];
+            Check($"The day's load curve is squeezed into {d2.length:0}s (closing phase near the end)",
+                PacingModel.PhaseAt(d2.length - 5f) == lastPhase && PacingModel.PhaseAt(d2.length * 0.5f) != lastPhase);
+
+            DayProgress.ResetAll(days.Count);
+            bool allOpen = true;
+            for (int i = 0; i < days.Count; i++) allOpen &= DayProgress.IsUnlocked(i);
+            Check("New game: every day can be picked (any order)", allOpen && DayProgress.EndlessUnlocked(days.Count));
+            DayProgress.Record(0, 0);
+            bool first = DayProgress.Record(0, 2);
+            bool worse = DayProgress.Record(0, 1);
+            Check("The best stars of a day are kept", first && !worse && DayProgress.Stars(0) == 2);
+            Check("Start suggests the first day without 3 stars", DayProgress.Suggested(days.Count) == 0);
+            DayProgress.Record(0, 3);
+            Check("...then the next open day", DayProgress.Suggested(days.Count) == 1);
+
+            // best money per day, kept apart for 1 and 2 players
+            bool firstBest = DayProgress.RecordBest(0, 300);
+            bool better = DayProgress.RecordBest(0, 420);
+            bool lower = DayProgress.RecordBest(0, 380);
+            Check("Best money: the first result is no 'new best', a higher one is, a lower one is not kept",
+                !firstBest && better && !lower && DayProgress.BestMoney(0) == 420);
+            GameData.Players = 2;
+            bool twoFirst = DayProgress.HasBest(0);
+            GameData.Players = 1;
+            Check("Two players keep their own best", !twoFirst);
+
+            // the endless mode
+            Check("Endless is open from the start too", DayProgress.EndlessUnlocked(days.Count));
+            GameData.Endless = true;
+            var en = GameData.Day;
+            Check("Endless: no closing time, every cloth from the start, every event",
+                en != null && en.endless && gm.Endless && om.IsUnlocked(ClothType.Suit) && om.IsUnlocked(ClothType.Sweater) &&
+                en.Allows(RandomEventManager.EventKind.Kid) && en.Allows(RandomEventManager.EventKind.Vip));
+            var w1 = PacingModel.PhaseAt(5f);
+            var w5 = PacingModel.PhaseAt(en.waveLength * 4 + 5f);
+            var wLate = PacingModel.PhaseAt(60000f);
+            Check($"Endless waves get busier: {w1.name} {w1.load:0.00} -> {w5.name} {w5.load:0.00} -> {wLate.name} {wLate.load:0.00} (at most {en.maxLoad})",
+                w1.name == "Wave 1" && w5.load > w1.load && wLate.load <= en.maxLoad + 0.001f && PacingModel.PhaseAt(6f) == w1);
+            int keepR = gm.ClothesRuined, keepL = gm.CustomersLost;
+            gm.ClothesRuined = 2; gm.CustomersLost = 1;
+            Check($"Endless strikes = ruined + gave up in line (3 of {gm.StrikeLimit}), no stars", gm.Strikes == 3 && gm.StarsNow == 0);
+            gm.ClothesRuined = keepR; gm.CustomersLost = keepL;
+            DayProgress.RecordBest(days.Count, 500, 200f);
+            DayProgress.RecordBest(days.Count, 450, 260f);
+            Check("Endless keeps the most money and the longest run apart", DayProgress.BestMoney(days.Count) == 500 && Mathf.Approximately(DayProgress.BestTime(days.Count), 260f));
+            GameData.Endless = false;
+
+            DayProgress.ResetAll(days.Count);
+            Check("Reset clears the bests too", !DayProgress.HasBest(0) && !DayProgress.HasBest(days.Count));
+            GameData.FreePlay = true;
+        }
+
         Time.timeScale = 1f;
         Debug.Log($"[PLAYTEST] DONE pass={pass} fail={fail} cash={gm.Cash} score={gm.Score}");
         yield return new WaitForSecondsRealtime(0.5f);
@@ -1155,8 +1918,6 @@ public class DebugTools : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.F1)) OrderManager.Instance.SpawnOrder();
         if (Input.GetKeyDown(KeyCode.F2)) RandomEventManager.Instance.SpawnKid();
         if (Input.GetKeyDown(KeyCode.F3)) RandomEventManager.Instance.SpawnKit();
-        if (Input.GetKeyDown(KeyCode.F5)) RandomEventManager.Instance.JamMachine();
-        if (Input.GetKeyDown(KeyCode.F6)) RandomEventManager.Instance.SpawnSpill();
         if (Input.GetKeyDown(KeyCode.F7)) RandomEventManager.Instance.SpawnVip();
         if (Input.GetKeyDown(KeyCode.F8)) GameManager.Instance.Cash += 500;
         if (Input.GetKeyDown(KeyCode.F4)) GameManager.Instance.GameTime = 0.1f;

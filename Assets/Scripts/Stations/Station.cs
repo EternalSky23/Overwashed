@@ -95,15 +95,89 @@ public abstract class Station : MonoBehaviour
         return slot;
     }
 
-    /// <summary>True while the player is looking at this station.</summary>
+    /// <summary>True while a player is looking at this station.</summary>
     protected bool IsHighlighted => highlighted;
 
-    public void SetHighlight(bool on)
+    private readonly List<PlayerController> lookers = new List<PlayerController>();
+
+    /// <summary>The player looking at this station (the latest one when both are); null = nobody.</summary>
+    protected PlayerController Highlighter
     {
-        if (highlighted == on || body == null) return;
-        highlighted = on;
-        body.color = on ? new Color(1f, 0.95f, 0.6f) : Color.white;
+        get
+        {
+            lookers.RemoveAll(p => p == null);
+            return lookers.Count > 0 ? lookers[lookers.Count - 1] : null;
+        }
     }
+
+    /// <summary>The player this station acts for: the one acting right now, else the one looking at it, else P1.</summary>
+    protected PlayerController Actor => PlayerController.Acting ?? Highlighter ?? PlayerController.Instance;
+
+    public void SetHighlight(PlayerController who, bool on)
+    {
+        if (on) { if (!lookers.Contains(who)) lookers.Add(who); }
+        else lookers.Remove(who);
+        lookers.RemoveAll(p => p == null);
+        bool now = lookers.Count > 0;
+        if (highlighted == now || body == null) return;
+        highlighted = now;
+        RefreshTint();
+    }
+
+    private float alert;
+
+    /// <summary>Orange warning tint over the station (0 = none, 1 = full), e.g. a machine about to overheat.</summary>
+    protected void SetAlert(float amount)
+    {
+        if (Mathf.Abs(amount - alert) < 0.001f || body == null) return;
+        alert = amount;
+        RefreshTint();
+    }
+
+    private float scorch;
+
+    /// <summary>Burnt look (0 = none, 1 = charred) while the station is on fire / cooling down.</summary>
+    public void SetScorch(float amount)
+    {
+        if (Mathf.Abs(amount - scorch) < 0.001f || body == null) return;
+        scorch = amount;
+        RefreshTint();
+    }
+
+    private void RefreshTint()
+    {
+        var baseColor = highlighted ? new Color(1f, 0.95f, 0.6f) : Color.white;
+        var c = Color.Lerp(baseColor, new Color(1f, 0.5f, 0.2f), alert);
+        body.color = Color.Lerp(c, new Color(0.42f, 0.3f, 0.26f), scorch);
+    }
+
+    // ---------------- Fire ----------------
+
+    private StationFire fire;
+
+    /// <summary>Can this station catch fire (a burning dryer next to it)? Machines and tables.</summary>
+    public virtual bool CanBurn => false;
+    public StationFire Fire => fire;
+    public bool IsBurning => fire != null && fire.Burning;
+    /// <summary>Just put out: too hot to use for a moment.</summary>
+    public bool IsCooling => fire != null && fire.Cooling;
+    public float CoolLeft => fire != null ? fire.CoolLeft : 0f;
+    /// <summary>On fire or cooling down: nobody can use it.</summary>
+    public bool IsBlocked => IsBurning || IsCooling;
+
+    /// <summary>Set this station on fire: every cloth on it is ruined. Returns false if it can't burn now.</summary>
+    public bool Ignite(string why)
+    {
+        if (!CanBurn || IsBlocked) return false;
+        if (fire == null) fire = StationFire.Attach(this);
+        foreach (var c in new List<ClothBase>(ClothesHere())) c.Break($"{c.DisplayName} burnt in the fire on the {title}!");
+        fire.Ignite();
+        HUD.Toast(why, HUD.Bad);
+        OnIgnited();
+        return true;
+    }
+
+    protected virtual void OnIgnited() { }
 
     /// <summary>Number of slots, the world position of one, and the cloth on it (null when empty).</summary>
     public int SlotTotal => slots.Count;
@@ -167,18 +241,19 @@ public abstract class Station : MonoBehaviour
     protected virtual string Rejection(IHoldable item)
     {
         if (item is UpgradeKit) return AcceptsKit ? null : "Use the upgrade kit on a machine (Space).";
+        if (item is FireExtinguisher) return "Hang the extinguisher back on its stand on the left wall (Space).";
         if (item is ClothBase c)
         {
             if (c.ReturnBagged && !AcceptsBroken) return $"The {c.DisplayName} is bagged to go back - take it to the Pickup counter.";
             if (c.IsBroken && !AcceptsBroken) return $"This {c.DisplayName} is ruined - bag it at the Pack station for its customer.";
             if (c.NeedsRepair && !AcceptsDefective)
-                return $"The {c.DisplayName} is {DefectText(c)} - fix it at the Repair Bench first!";
+                return $"The {c.DisplayName} is {DefectText(c)} - fix it at the Fix Bench first!";
             return null;
         }
         return $"Can't put that on the {title}.";
     }
 
-    protected static string DefectText(ClothBase c) => ClothBase.DefectName(c.CurrentDefect).ToLower();
+    protected static string DefectText(ClothBase c) => c.DefectList;
 
     /// <summary>Can the item in this slot be swapped with the one in the player's hands?</summary>
     protected virtual bool CanSwapOut(Slot s) => !s.IsEmpty && s.Progress <= 0f;
@@ -237,7 +312,7 @@ public abstract class Station : MonoBehaviour
     {
         Slot best = null;
         float bestD = float.MaxValue;
-        var p = PlayerController.Instance;
+        var p = Actor;
         foreach (var s in slots)
         {
             if (s.IsEmpty == filled) continue;
@@ -293,6 +368,7 @@ public abstract class Station : MonoBehaviour
     /// <summary>Put an item on the first free slot (used by orders, NPCs and debug tools).</summary>
     public bool ForcePlace(IHoldable item)
     {
+        if (IsBlocked) return false;
         var free = FreeSlot();
         if (free == null) return false;
         Place(item, free);
@@ -313,6 +389,7 @@ public abstract class Station : MonoBehaviour
     /// <summary>NPC helper: take the item from the given slot index.</summary>
     public IHoldable NpcTake(ClothBase cloth)
     {
+        if (IsBlocked) return null;
         foreach (var s in slots)
         {
             if (!s.IsEmpty && s.Item == (IHoldable)cloth) return Take(s);

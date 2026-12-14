@@ -39,6 +39,9 @@ public class AudioManager : MonoBehaviour
         public const string Click = "sfx_click";
         public const string TimeUp = "sfx_timeup";
         public const string Bell = "sfx_bell"; // generated "ding" when the file is missing
+        public const string Beep = "sfx_beep"; // generated warning beep when the file is missing
+        public const string Fire = "sfx_fire"; // generated "whoomp" when a fire starts
+        public const string Spray = "sfx_spray"; // generated hiss of the extinguisher
     }
 
     private const string Folder = "Audio/";
@@ -88,6 +91,9 @@ public class AudioManager : MonoBehaviour
         if (cache.TryGetValue(name, out var clip)) return clip;
         clip = Resources.Load<AudioClip>(Folder + name); // null when the file is not there -> silent
         if (clip == null && name == Sfx.Bell) clip = SynthBell();
+        if (clip == null && name == Sfx.Beep) clip = SynthBeep();
+        if (clip == null && name == Sfx.Fire) clip = SynthNoise("fire", 0.7f, 0.08f, 4f, 0f);
+        if (clip == null && name == Sfx.Spray) clip = SynthNoise("spray", 0.32f, 0.9f, 2f, 0f);
         cache[name] = clip;
         return clip;
     }
@@ -107,6 +113,48 @@ public class AudioManager : MonoBehaviour
             data[i] = s * env * 0.5f;
         }
         var clip = AudioClip.Create("bell", n, 1, rate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
+    /// <summary>A short electronic warning beep (a machine about to go wrong): a soft square-ish tone.</summary>
+    private static AudioClip SynthBeep()
+    {
+        const int rate = 44100;
+        int n = (int)(rate * 0.11f);
+        var data = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)rate;
+            float env = Mathf.Min(1f, t * 300f) * Mathf.Min(1f, (0.11f - t) * 200f);
+            float ph = Mathf.Sin(2f * Mathf.PI * 1760f * t);
+            float s = Mathf.Clamp(ph * 3f, -1f, 1f) * 0.5f + ph * 0.3f; // rounded square
+            data[i] = s * env * 0.35f;
+        }
+        var clip = AudioClip.Create("beep", n, 1, rate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
+    /// <summary>Filtered noise: smooth = low-pass amount (0..1, small = darker), decay = how fast it fades,
+    /// bubble = amplitude wobble in Hz (0 = none). A fire "whoomp", the extinguisher's hiss.</summary>
+    private static AudioClip SynthNoise(string clipName, float length, float smooth, float decay, float bubble)
+    {
+        const int rate = 44100;
+        int n = (int)(rate * length);
+        var data = new float[n];
+        var rng = new System.Random(clipName.GetHashCode());
+        float lp = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)rate;
+            float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+            lp += (white - lp) * smooth;
+            float env = Mathf.Min(1f, t * 60f) * Mathf.Exp(-t * decay);
+            float wob = bubble > 0f ? 0.55f + 0.45f * Mathf.Sin(2f * Mathf.PI * bubble * t) : 1f;
+            data[i] = lp * env * wob * (smooth < 0.2f ? 2.2f : 0.5f);
+        }
+        var clip = AudioClip.Create(clipName, n, 1, rate, false);
         clip.SetData(data, 0);
         return clip;
     }

@@ -59,7 +59,7 @@ public class DryingRackStation : Station
     protected override void Update()
     {
         base.Update();
-        var p = PlayerController.Instance;
+        var p = Highlighter;
         Slot pick = null;
         if (IsHighlighted && p != null)
             pick = !p.IsHolding ? PreferredTakeSlot() : PreferredFreeSlot() ?? PreferredTakeSlot(); // take / hang / swap

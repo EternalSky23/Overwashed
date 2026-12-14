@@ -1,11 +1,29 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>One customer order = one piece of cloth to process and return.</summary>
+/// <summary>One customer order: 1 to 3 clothes, processed one by one and handed back together in one bag.</summary>
 public class Order
 {
     public int Id;
+    /// <summary>The first (or only) cloth of the order.</summary>
     public ClothBase Cloth;
+    /// <summary>All the clothes of the order (Items[0] == Cloth).</summary>
+    public readonly List<ClothBase> Items = new List<ClothBase>();
+    /// <summary>Pacing estimate and starting stain of each item (parallel to Items).</summary>
+    public readonly List<PacingModel.Estimate> ItemEstimates = new List<PacingModel.Estimate>();
+    public readonly List<bool> ItemStained = new List<bool>();
+    /// <summary>The bag put on the Pickup counter for this order (its customer collects it).</summary>
+    public ClothBase HandedOver;
+    public bool Multi => Items.Count > 1;
+
+    private static readonly Color[] TagColors =
+    {
+        new Color(0.25f, 0.5f, 0.95f), new Color(0.9f, 0.35f, 0.6f), new Color(0.2f, 0.65f, 0.45f),
+        new Color(0.85f, 0.45f, 0.1f), new Color(0.55f, 0.35f, 0.85f), new Color(0.1f, 0.6f, 0.7f),
+    };
+    /// <summary>Colour of the order's tag on its clothes and on its card.</summary>
+    public Color TagColor => TagColors[Id % TagColors.Length];
+    public string TagHex => "#" + ColorUtility.ToHtmlStringRGB(TagColor);
     public ClothType Type;
     public bool Stained;
     public bool Vip;
@@ -80,6 +98,7 @@ public class OrderManager : MonoBehaviour
     private int nextId = 1;
     private ClothType nextType;
     private bool nextStained;
+    private int nextCount = 1;
     private readonly List<float> paceSamples = new List<float>();
 
     private static BalanceConfig B => GameData.Balance;
@@ -129,6 +148,7 @@ public class OrderManager : MonoBehaviour
                 // pickup time and the cloth is not ready: the customer comes back and waits at the Pickup counter
                 o.Late = true;
                 o.TimeLeft = B.pickupWait;
+                BreakStreak("a customer is back and it's not ready");
                 if (o.Customer == null && pickupCounter != null) Customer.Return(o, pickupCounter, null);
                 HUD.NewOrder(o);
                 HUD.Toast($"The {o.Type} customer is back - not ready yet! Late = only {Mathf.RoundToInt(B.lateMultiplier * 100)}% pay.", HUD.Warn);
@@ -148,7 +168,8 @@ public class OrderManager : MonoBehaviour
             o.TimeLeft -= dt;
             if (o.TimeLeft > 0f) continue;
             Pickups.RemoveAt(i);
-            if (o.Cloth != null && o.Cloth.AwaitingPickup && pickupCounter != null) Customer.Return(o, pickupCounter, o.Cloth);
+            var bag = o.HandedOver != null ? o.HandedOver : o.Cloth;
+            if (bag != null && bag.AwaitingPickup && pickupCounter != null) Customer.Return(o, pickupCounter, bag);
         }
     }
 
@@ -158,12 +179,13 @@ public class OrderManager : MonoBehaviour
         var c = Customer.FirstDropOff();
         if (c == null || counter == null) return false;
         int slot = counter.FreeSlotNear(counter.BellPosition.x);
-        if (slot < 0)
+        var o = c.Order;
+        if (slot < 0 || counter.FreeSlotCount() < o.Items.Count)
         {
-            HUD.Toast("The counter is full - make room before taking a new order.", HUD.Warn);
+            HUD.Toast(o.Items.Count > 1 ? $"This customer brings {o.Items.Count} clothes - make room for them on the counter first."
+                                        : "The counter is full - make room before taking a new order.", HUD.Warn);
             return false;
         }
-        var o = c.Order;
         o.Queued = false;
         o.TimeLeft = o.TotalTime;
         o.SpawnTime = Elapsed;
@@ -181,7 +203,7 @@ public class OrderManager : MonoBehaviour
         ActiveOrders.Remove(o);
         if (GameManager.Instance != null) GameManager.Instance.CustomersLost++;
         if (o.Customer != null) o.Customer.Leave(false);
-        else if (o.Cloth != null) Destroy(o.Cloth.gameObject);
+        else foreach (var c in o.Items) if (c != null) Destroy(c.gameObject);
         HUD.Toast("A customer waited too long in line and left.", HUD.Warn);
     }
 
@@ -215,12 +237,25 @@ public class OrderManager : MonoBehaviour
     public static float RemainingBusy(Order o)
     {
         if (o.Cloth == null) return 0f;
-        var c = o.Cloth;
-        if (c.IsBroken) return o.Estimate.Busy * (c.ReturnBagged ? 0.15f : 0.2f); // bag it, walk to the Pickup counter
-        int total = c.GetProcedure().Length + (o.Stained ? 1 : 0);
-        int done = c.StepIndex + (o.Stained && !c.IsStained ? 1 : 0);
+        if (!o.Multi) return ItemBusy(o.Cloth, o.Estimate, o.Stained);
+        float sum = 0f;
+        for (int i = 0; i < o.Items.Count; i++)
+        {
+            var c = o.Items[i];
+            if (c == null) continue;
+            if (c.BagCarrier != null) continue; // packed into the order's bag
+            sum += ItemBusy(c, o.ItemEstimates[i], o.ItemStained[i]);
+        }
+        return sum;
+    }
+
+    private static float ItemBusy(ClothBase c, PacingModel.Estimate e, bool stainedAtStart)
+    {
+        if (c.IsBroken) return e.Busy * (c.ReturnBagged ? 0.15f : 0.2f); // bag it, walk to the Pickup counter
+        int total = c.GetProcedure().Length + (stainedAtStart ? 1 : 0);
+        int done = c.StepIndex + (stainedAtStart && !c.IsStained ? 1 : 0);
         float left = c.IsFinished ? 0.15f : 1f - (float)done / Mathf.Max(1, total);
-        float busy = o.Estimate.Busy * left;
+        float busy = e.Busy * left;
         if (c.NeedsRepair) busy += B.repairTime + 6f; // walk to the bench and back
         return busy;
     }
@@ -232,68 +267,117 @@ public class OrderManager : MonoBehaviour
         if (counter == null) return false;
         if (Customer.LineCount >= B.maxLine) return false;
         int pendingDropOffs = 0;
-        foreach (var o in ActiveOrders) if (o.Cloth != null && o.Customer != null && o.Cloth.transform.parent == o.Customer.transform) pendingDropOffs++;
-        if (counter.FreeSlotCount() - pendingDropOffs <= 0) return false;
+        foreach (var o in ActiveOrders) if (o.Cloth != null && o.Customer != null && o.Cloth.transform.parent == o.Customer.transform) pendingDropOffs += o.Items.Count;
+        if (counter.FreeSlotCount() - pendingDropOffs < nextCount) return false;
         if (ActiveOrders.Count == 0) return true; // never leave the player idle
         var est = PacingModel.For(nextType, nextStained);
+        est.Active *= nextCount; est.Handle *= nextCount; est.Walk *= nextCount; // roughly: more clothes, more work
         float capacity = PacingModel.TargetLoad(Elapsed) * B.capacityWindow * Pace;
         return Backlog + est.Busy * 0.5f <= capacity;
     }
 
     private void ChooseNext()
     {
+        nextType = PickType();
+        nextStained = Random.value < GameData.Cloth(nextType).stainChance;
+        nextCount = PickCount();
+    }
+
+    /// <summary>How many clothes the next customer brings: 1, later sometimes 2 or 3.</summary>
+    private int PickCount()
+    {
+        float r = Random.value;
+        var day = GameData.Day;
+        float two = day != null ? day.twoClothFrom : B.twoClothAfter;
+        float three = day != null ? day.threeClothFrom : B.threeClothAfter;
+        if (three >= 0f && Elapsed >= three && r < B.threeClothChance) return 3;
+        if (two >= 0f && Elapsed >= two && r < B.threeClothChance + B.twoClothChance) return 2;
+        return 1;
+    }
+
+    /// <summary>Extra pay for an order of n clothes that all come back done.</summary>
+    public static float MultiBonus(int n) => n >= 3 ? B.threeClothBonus : n == 2 ? B.twoClothBonus : 0f;
+
+    /// <summary>What the whole order pays when every cloth is done (the card shows this).</summary>
+    public static int OrderPayout(Order o)
+    {
+        if (!o.Multi) return o.Cloth != null ? Payout(o, o.Cloth, out _) : 0;
+        int sum = 0;
+        foreach (var c in o.Items) if (c != null) sum += Payout(o, c, out _);
+        return Mathf.RoundToInt(sum * (1f + MultiBonus(o.Items.Count)));
+    }
+
+    /// <summary>This cloth type comes now (today's settings; in free play its own unlock time).</summary>
+    public bool IsUnlocked(ClothType t)
+    {
+        var day = GameData.Day;
+        if (day == null) return GameData.Cloth(t).unlockAfter <= Elapsed;
+        float from = day.From(t);
+        return from >= 0f && from <= Elapsed;
+    }
+
+    private ClothType PickType()
+    {
         float total = 0f;
         var pool = new List<ClothData>();
         foreach (var t in GameData.AllTypes())
         {
             var d = GameData.Cloth(t);
-            if (d.unlockAfter <= Elapsed) { pool.Add(d); total += d.weight; }
+            if (IsUnlocked(t)) { pool.Add(d); total += d.weight; }
         }
         float r = Random.value * total;
-        nextType = pool.Count > 0 ? pool[0].type : ClothType.TShirt;
+        var type = pool.Count > 0 ? pool[0].type : ClothType.TShirt;
         foreach (var d in pool)
         {
             r -= d.weight;
-            if (r <= 0f) { nextType = d.type; break; }
+            if (r <= 0f) { type = d.type; break; }
         }
-        nextStained = Random.value < GameData.Cloth(nextType).stainChance;
+        return type;
     }
 
-    public Order SpawnOrder(ClothType? forcedType = null, bool? forcedStain = null, Station placeAt = null, bool vip = false)
+    /// <summary>A new order. count = how many clothes (0 = the director's choice for an automatic order, 1 for a
+    /// forced type); extra clothes are random unlocked types.</summary>
+    public Order SpawnOrder(ClothType? forcedType = null, bool? forcedStain = null, Station placeAt = null, bool vip = false, int count = 0)
     {
         var type = forcedType ?? nextType;
-        var go = new GameObject("Cloth_" + type);
-        ClothBase cloth;
-        switch (type)
-        {
-            case ClothType.Shirt: cloth = go.AddComponent<Shirt>(); break;
-            case ClothType.Sweater: cloth = go.AddComponent<Sweater>(); break;
-            case ClothType.Suit: cloth = go.AddComponent<Suit>(); break;
-            default: cloth = go.AddComponent<TShirt>(); break;
-        }
-
+        if (count <= 0) count = forcedType == null ? nextCount : 1;
         bool stained = forcedStain ?? (forcedType == null ? nextStained : Random.value < GameData.Cloth(type).stainChance);
-        cloth.SetStained(stained);
-        stained = cloth.IsStained;
 
-        var est = PacingModel.For(type, stained);
-        var order = new Order
+        var order = new Order { Id = nextId++, Type = type, Vip = vip };
+        var est = new PacingModel.Estimate();
+        var types = new List<ClothType>();
+        for (int i = 0; i < count; i++)
         {
-            Id = nextId++,
-            Cloth = cloth,
-            Type = type,
-            Stained = stained,
-            Vip = vip,
-            Estimate = est,
-            TotalTime = PacingModel.Patience(est, vip, PatienceBonus),
-            SpawnTime = Elapsed,
-            QueueAtSpawn = Backlog,
-        };
+            var t = i == 0 ? type : PickType();
+            bool st = i == 0 ? stained : Random.value < GameData.Cloth(t).stainChance;
+            var cloth = CreateCloth(t);
+            cloth.SetStained(st);
+            st = cloth.IsStained;
+            var e = PacingModel.For(t, st);
+            order.Items.Add(cloth);
+            order.ItemEstimates.Add(e);
+            order.ItemStained.Add(st);
+            types.Add(t);
+            // the player works on one cloth at a time, the machines run side by side (queueing when there are
+            // more clothes than machines of a kind)
+            est.Walk += e.Walk; est.Handle += e.Handle; est.Active += e.Active;
+        }
+        est.Passive = PacingModel.SharedPassive(types, order.ItemStained);
+        order.Cloth = order.Items[0];
+        order.Stained = order.ItemStained[0];
+        order.Estimate = est;
+        order.TotalTime = PacingModel.Patience(est, vip, PatienceBonus, count);
+        order.SpawnTime = Elapsed;
+        order.QueueAtSpawn = Backlog;
         order.TimeLeft = order.TotalTime;
         order.QueueLeft = B.queuePatience;
-        cloth.Order = order;
-        cloth.OnBroken += HandleBroken;
-        cloth.OnDefect += HandleDefect;
+        foreach (var c in order.Items)
+        {
+            c.Order = order;
+            c.OnBroken += HandleBroken;
+            c.OnDefect += HandleDefect;
+            c.RefreshTag();
+        }
 
         ActiveOrders.Add(order);
         sinceSpawn = 0f;
@@ -302,8 +386,9 @@ public class OrderManager : MonoBehaviour
 
         if (placeAt != null)
         {
-            // already taken (tests, debug): the cloth is at the station, the customer is away
-            placeAt.ForcePlace(cloth);
+            // already taken (tests, debug): the clothes are at the station (or the counter), the customer is away
+            foreach (var c in order.Items)
+                if (!placeAt.ForcePlace(c) && (counter == null || !counter.ForcePlace(c))) Destroy(c.gameObject);
             AudioManager.Play(AudioManager.Sfx.Order, 0.6f, 1.5f);
             HUD.NewOrder(order);
         }
@@ -314,6 +399,19 @@ public class OrderManager : MonoBehaviour
         }
         return order;
     }
+
+    private static ClothBase CreateCloth(ClothType type)
+    {
+        var go = new GameObject("Cloth_" + type);
+        switch (type)
+        {
+            case ClothType.Shirt: return go.AddComponent<Shirt>();
+            case ClothType.Sweater: return go.AddComponent<Sweater>();
+            case ClothType.Suit: return go.AddComponent<Suit>();
+            default: return go.AddComponent<TShirt>();
+        }
+    }
+
 
     /// <summary>Money for a delivered order: profit × stars × late × VIP.</summary>
     public static int Payout(Order o, ClothBase cloth, out string detail)
@@ -336,8 +434,31 @@ public class OrderManager : MonoBehaviour
         return pickupCounter == null || pickupCounter.FreeSlotIndex() >= 0;
     }
 
+    // ---------------- On-time streak ----------------
+
+    /// <summary>On-time deliveries in a row (the customer had not come back yet).</summary>
+    public int Streak { get; private set; }
+    /// <summary>Tip on top of the next on-time delivery's pay if the streak goes on (0.3 = +30%).</summary>
+    public static float TipRate(int streak) => Mathf.Min(streak, B.tipStreakMax) * B.tipPerStreak;
+    /// <summary>The streak was lost (the count it had), for the HUD.</summary>
+    public event System.Action<int> OnStreakBroken;
+
+    /// <summary>Tests / screenshots.</summary>
+    public void DebugSetStreak(int n) => Streak = n;
+    public void DebugBreakStreak() => BreakStreak("test");
+
+    private void BreakStreak(string why)
+    {
+        if (Streak <= 0) return;
+        int had = Streak;
+        Streak = 0;
+        OnStreakBroken?.Invoke(had);
+        if (had >= 2) HUD.Toast($"Streak of {had} lost ({why}) - tips start again from +{Mathf.RoundToInt(TipRate(1) * 100)}%.", HUD.Warn);
+    }
+
     public void Deliver(ClothBase cloth, Vector3 at)
     {
+        if (cloth.MultiOrder) { DeliverBag(cloth, at); return; }
         if (cloth.IsBroken || !cloth.IsFinished || cloth.NeedsRepair) { Return(cloth, at); return; }
         var order = cloth.Order;
         if (order != null && ActiveOrders.Contains(order))
@@ -345,12 +466,29 @@ public class OrderManager : MonoBehaviour
             int cash = Payout(order, cloth, out string detail);
             int score = Mathf.RoundToInt(cloth.ScoreGain * (cash / (float)Mathf.Max(1, cloth.Profit)));
             cloth.Deliver(cash, score);
-            if (order.Late && GameManager.Instance != null) GameManager.Instance.LateDeliveries++;
+            var gm = GameManager.Instance;
+            if (order.Late && gm != null) gm.LateDeliveries++;
+            // on time (the customer has not come back yet): the streak goes on and they tip
+            int tip = 0;
+            if (order.Late || order.Furious) BreakStreak("late");
+            else
+            {
+                Streak++;
+                tip = Mathf.RoundToInt(cash * TipRate(Streak));
+                if (gm != null)
+                {
+                    gm.ModifyCash(tip);
+                    gm.TipsEarned += tip;
+                    gm.BestStreak = Mathf.Max(gm.BestStreak, Streak);
+                }
+            }
             AudioManager.Play(AudioManager.Sfx.Deliver, 0.9f, 2f);
             order.Closed = true;
             ActiveOrders.Remove(order);
-            HUD.Toast($"{cloth.DisplayName} delivered! +${cash}{detail}", HUD.Good);
+            string tipText = tip > 0 ? $" +${tip} tip (x{Streak} on time)" : "";
+            HUD.Toast($"{cloth.DisplayName} delivered! +${cash}{detail}{tipText}", HUD.Good);
             FloatingText.Spawn(at + Vector3.up * 0.5f, $"+${cash}", HUD.Good);
+            if (tip > 0) FloatingText.Spawn(at + Vector3.up * 1.0f, $"+${tip} tip  x{Streak}", new Color(1f, 0.8f, 0.25f), 1.5f);
             Fx.Burst(at + Vector3.up * 0.3f, new Color(1f, 0.85f, 0.3f), 14, 3f);
             RecordPace(order);
             // the packed cloth stays on the Pickup counter until its customer picks it up
@@ -361,6 +499,73 @@ public class OrderManager : MonoBehaviour
             HUD.Toast("No customer is waiting for this anymore.", HUD.Warn);
         }
         Destroy(cloth.gameObject);
+    }
+
+    /// <summary>The bag of an order of several clothes (all of them in it, from the Bag Rack): the done ones are
+    /// paid now (+ the bonus when every one is done, + the streak tip when on time and nothing goes back); for the
+    /// ruined / unfinished ones the customer is paid compensation when they collect the bag.</summary>
+    private void DeliverBag(ClothBase bag, Vector3 at)
+    {
+        var order = bag.Order;
+        var gm = GameManager.Instance;
+        if (order == null || !ActiveOrders.Contains(order))
+        {
+            HUD.Toast("No customer is waiting for this anymore.", HUD.Warn);
+            Destroy(bag.gameObject);
+            return;
+        }
+        int pay = 0, score = 0, charge = 0, good = 0, returned = 0, ruined = 0;
+        foreach (var c in bag.Bundle)
+        {
+            bool done = c.IsFinished && !c.NeedsRepair && !c.IsBroken && !c.ReturnBagged;
+            if (done)
+            {
+                int p = Payout(order, c, out _);
+                pay += p;
+                score += Mathf.RoundToInt(c.ScoreGain * (p / (float)Mathf.Max(1, c.Profit)));
+                good++;
+            }
+            else
+            {
+                charge += ReturnCharge(c);
+                if (c.IsBroken) ruined++; else returned++;
+            }
+        }
+        bool allDone = good == order.Items.Count;
+        int bonus = allDone ? Mathf.RoundToInt(pay * MultiBonus(order.Items.Count)) : 0;
+        pay += bonus;
+        int tip = 0;
+        if (order.Late || order.Furious) BreakStreak("late");
+        else if (!allDone) BreakStreak("handed back");
+        else
+        {
+            Streak++;
+            tip = Mathf.RoundToInt(pay * TipRate(Streak));
+        }
+        if (gm != null)
+        {
+            gm.ModifyCash(pay + tip);
+            gm.ModifyScore(score);
+            gm.ClothesDelivered += good;
+            gm.ClothesReturned += returned;
+            if (order.Late) gm.LateDeliveries++;
+            gm.TipsEarned += tip;
+            if (tip > 0) gm.BestStreak = Mathf.Max(gm.BestStreak, Streak);
+        }
+        order.Closed = true;
+        ActiveOrders.Remove(order);
+        if (charge > 0) bag.MarkReturned(charge); // the customer is paid this when they collect the bag
+        AudioManager.Play(charge > 0 ? AudioManager.Sfx.Ruined : AudioManager.Sfx.Deliver, 0.9f, 2f);
+        string extra = (bonus > 0 ? $" (+${bonus} for all {order.Items.Count})" : "") + (tip > 0 ? $" +${tip} tip (x{Streak} on time)" : "");
+        string back = charge > 0 ? $"  {returned + ruined} going back: the customer gets ${charge} when they collect it." : "";
+        HUD.Toast($"Order #{order.Id} delivered: {good} of {order.Items.Count} done, +${pay}{extra}.{back}", charge > 0 ? HUD.Warn : HUD.Good);
+        if (pay > 0) FloatingText.Spawn(at + Vector3.up * 0.5f, $"+${pay}", HUD.Good);
+        if (tip > 0) FloatingText.Spawn(at + Vector3.up * 1.0f, $"+${tip} tip  x{Streak}", new Color(1f, 0.8f, 0.25f), 1.5f);
+        Fx.Burst(at + Vector3.up * 0.3f, new Color(1f, 0.85f, 0.3f), 14, 3f);
+        RecordPace(order);
+        if (HandOver(order, bag)) return;
+        if (gm != null) gm.ModifyCash(-charge);
+        Destroy(bag.gameObject);
     }
 
     /// <summary>What the customer is paid when they collect this cloth in a return bag (ruined: more).</summary>
@@ -380,6 +585,7 @@ public class OrderManager : MonoBehaviour
         }
         int charge = ReturnCharge(cloth);
         bool ruined = cloth.IsBroken;
+        BreakStreak(ruined ? "ruined" : "handed back");
         order.Closed = true;
         ActiveOrders.Remove(order);
         if (!ruined && GameManager.Instance != null) GameManager.Instance.ClothesReturned++;
@@ -404,6 +610,7 @@ public class OrderManager : MonoBehaviour
             if (order.Customer != null) order.Customer.Served(null);
             return false;
         }
+        order.HandedOver = cloth;
         cloth.ShowChargeTag();
         if (order.Customer != null) order.Customer.Served(cloth);
         else
@@ -436,8 +643,8 @@ public class OrderManager : MonoBehaviour
     private void HandleDefect(ClothBase cloth)
     {
         AudioManager.Play(AudioManager.Sfx.Ruined, 0.6f, 1.5f, 0.1f);
-        HUD.Toast($"{cloth.DefectReason}  -1★  Fix it at the Repair Bench!", HUD.Warn);
-        FloatingText.Spawn(cloth.transform.position + Vector3.up * 0.5f, "-1★ " + ClothBase.DefectName(cloth.CurrentDefect), HUD.Warn);
+        HUD.Toast($"{cloth.DefectReason}  -1★  Fix it at the Fix Bench!", HUD.Warn);
+        FloatingText.Spawn(cloth.transform.position + Vector3.up * 0.5f, "-1★ " + ClothBase.DefectName(cloth.LastDefect), HUD.Warn);
         Fx.Smoke(cloth.transform.position, 6);
     }
 
@@ -446,6 +653,7 @@ public class OrderManager : MonoBehaviour
     private void HandleBroken(ClothBase cloth)
     {
         if (GameManager.Instance != null) GameManager.Instance.ClothesRuined++;
+        BreakStreak("a cloth was ruined");
         AudioManager.Play(AudioManager.Sfx.Ruined, 0.8f, 1.5f);
         HUD.Toast(cloth.BrokenReason + $"  Bag it at the Pack station for its customer: they will be paid ${ReturnCharge(cloth)}.", HUD.Bad);
         FloatingText.Spawn(cloth.transform.position + Vector3.up * 0.5f, "RUINED", HUD.Bad);

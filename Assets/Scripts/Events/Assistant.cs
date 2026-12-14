@@ -5,7 +5,7 @@ using UnityEngine;
 /// Hired staff (TA feedback "金錢使用方式: 雇用員工"). Bought in the shop (B), paid a wage every 30 s.
 ///  - Runner : empties finished machines onto the workshop tables, brings ruined clothes to the Pack station, and carries bagged clothes
 ///             (green, or return bags) to the Pickup counter and hands them over.
-///  - Folder : helps at the Pack station (folds, bags ruined clothes) and the Stain Remover at half speed.
+///  - Folder : helps at the Pack station (folds, bags ruined clothes) and the Fix Bench at half speed.
 /// Assistants never fix mistakes and never put clothes INTO machines: the player keeps the decisions.
 /// </summary>
 public class Assistant : MonoBehaviour
@@ -78,7 +78,7 @@ public class Assistant : MonoBehaviour
     private bool FolderUpdate()
     {
         var fold = game.FoldTable;
-        var stain = game.StainStation;
+        var stain = game.FixBench;
         HoldWorkStation target = fold.HasWork ? fold : stain.HasWork ? stain : null;
         Vector2 spot = target == null ? (Vector2)fold.transform.position + new Vector2(-1.2f, 0.9f)
             : (Vector2)target.transform.position + new Vector2(-1.15f, 0f);
@@ -170,7 +170,7 @@ public class Assistant : MonoBehaviour
         // 1. packed clothes waiting in the workshop -> hand them over at the Pickup counter
         foreach (var st in game.Stations)
         {
-            if (st == null || st.Room != Room.Back || st is MachineStation) continue;
+            if (st == null || st.Room != Room.Back || st is MachineStation || st.IsBlocked) continue;
             foreach (var c in st.ClothesHere())
             {
                 if (ReadyToHandBack(c))
@@ -186,7 +186,7 @@ public class Assistant : MonoBehaviour
         {
             foreach (var st in game.Stations)
             {
-                if (st == null || st.Room != Room.Back || st is MachineStation || st == game.FoldTable) continue;
+                if (st == null || st.Room != Room.Back || st is MachineStation || st == game.FoldTable || st.IsBlocked) continue;
                 foreach (var c in st.ClothesHere())
                 {
                     if (!NeedsBag(c)) continue;
@@ -201,7 +201,7 @@ public class Assistant : MonoBehaviour
         if (table == null) return;
         foreach (var st in game.Stations)
         {
-            if (st is MachineStation m && m.HasFinishedCloth && !m.IsJammed)
+            if (st is MachineStation m && m.HasFinishedCloth && !m.IsBlocked)
             {
                 from = m;
                 to = table;
@@ -213,7 +213,8 @@ public class Assistant : MonoBehaviour
     /// <summary>In its bag from the Pack station: green (done) or a return bag. Either way it goes to the Pickup
     /// counter for its customer. (Giving one back unfinished is the player's call, never the Runner's.)</summary>
     private static bool ReadyToHandBack(ClothBase c)
-        => c != null && c.Order != null && !c.Order.Closed && (c.ReturnBagged || (c.IsFinished && !c.NeedsRepair && !c.IsBroken));
+        => c != null && c.Order != null && !c.Order.Closed && c.BagCarrier == null && c.BundleComplete
+           && (c.ReturnBagged || c.BundleCount > 1 || (c.IsFinished && !c.NeedsRepair && !c.IsBroken));
 
     /// <summary>Ruined and not bagged yet: it goes to the Pack station first.</summary>
     private static bool NeedsBag(ClothBase c)
@@ -225,7 +226,7 @@ public class Assistant : MonoBehaviour
         float bestD = float.MaxValue;
         foreach (var t in game.Tables)
         {
-            if (t == null || t.Room != Room.Back || !t.HasFreeSlot()) continue;
+            if (t == null || t.Room != Room.Back || !t.HasFreeSlot() || t.IsBlocked) continue;
             float d = Vector2.Distance(transform.position, t.transform.position);
             if (d < bestD) { bestD = d; best = t; }
         }
@@ -257,7 +258,7 @@ public class Assistant : MonoBehaviour
         }
         if (Vector2.Distance(pos, goal) < 0.06f) return false;
         Vector2 step = nav.Next(pos, goal); // around stations, not through them
-        Vector2 next = Vector2.MoveTowards(pos, step, speed * PuddleStation.SpeedAt(pos) * Time.deltaTime);
+        Vector2 next = Vector2.MoveTowards(pos, step, speed * Time.deltaTime);
         if (!RoomManager.NearDoorway(pos)) next = Crowd.Avoid(transform, next, goal);
         lastMove = next - pos;
         if (anim == null && Mathf.Abs(lastMove.x) > 0.001f) sr.flipX = lastMove.x < 0f;

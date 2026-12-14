@@ -95,7 +95,10 @@ public static class PixelArt
     private static readonly Color32 Outline = C(40, 34, 48);
     private static readonly Color32 Clear = C(0, 0, 0, 0);
 
-    public static Sprite Make(int w, int h, float ppu, Action<Painter> draw)
+    public static Sprite Make(int w, int h, float ppu, Action<Painter> draw) => Make(w, h, ppu, new Vector2(0.5f, 0.5f), draw);
+
+    /// <summary>Same, with the pivot somewhere else (0..1 of the sprite).</summary>
+    public static Sprite Make(int w, int h, float ppu, Vector2 pivot, Action<Painter> draw)
     {
         var p = new Painter(w, h);
         draw(p);
@@ -104,7 +107,7 @@ public static class PixelArt
         tex.wrapMode = TextureWrapMode.Clamp;
         tex.SetPixels32(p.Px);
         tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), ppu, 0, SpriteMeshType.FullRect);
+        return Sprite.Create(tex, new Rect(0, 0, w, h), pivot, ppu, 0, SpriteMeshType.FullRect);
     }
 
     // ---------------- Sprites ----------------
@@ -126,8 +129,17 @@ public static class PixelArt
             case "drycleaner": return DryCleaner();
             case "handwash": return HandWash();
             case "rack": return Rack();
-            case "stainstation": return StainStation();
             case "brush": return Brush();
+            // Fix Bench tools (each lies on the bench until it is used) and the defect marks on the clothes
+            case "spray_bottle": return SprayBottle();
+            case "sponge": return Sponge();
+            case "steamer": return Steamer();
+            case "dye_bottle": return DyeBottle();
+            case "tool_shadow": return ToolShadow();
+            case "mark_mold": return MarkMold();
+            case "mark_scorch": return MarkScorch();
+            case "mark_singe": return MarkSinge();
+            case "mark_wrinkle": return MarkWrinkle();
             // sewing needle (silver, eye at the top, a red thread tail) and one stitch of thread
             case "needle": return Make(4, 9, 16, p => { p.VLine(1, 0, 7, C(210, 215, 225)); p.Set(1, 0, C(150, 155, 165)); p.Set(1, 7, Outline); p.Set(1, 8, C(210, 215, 225)); p.Set(2, 8, C(220, 70, 70)); p.Set(3, 7, C(220, 70, 70)); });
             case "stitch": return Make(3, 2, 16, p => { p.Rect(0, 0, 3, 1, C(60, 40, 60)); p.Rect(0, 1, 3, 1, C(250, 240, 210)); });
@@ -183,7 +195,7 @@ public static class PixelArt
             });
             case "star": return Star();
             case "defect": return DefectIcon();
-            case "repair": return RepairBench();
+            case "fixbench": return FixBench();
             case "counter_h": return CounterH();
             case "counter_pickup": return CounterPickup();
             case "hand": return Make(4, 4, 24, p => { p.Rect(1, 0, 2, 4, Outline); p.Rect(0, 1, 4, 2, Outline); p.Rect(1, 1, 2, 2, C(255, 255, 255)); });
@@ -232,7 +244,17 @@ public static class PixelArt
 
             case "plant": return Plant();
             case "coffee": return Coffee();
-            case "puddle": return Puddle();
+            case "fire_0": return Flame(0);
+            case "fire_1": return Flame(1);
+            case "fire_2": return Flame(2);
+            case "extinguisher": return Extinguisher();
+            case "tag_chip": return TagChip();
+            case "pip": return Make(4, 4, 16, p => { p.Box(0, 0, 4, 4, C(255, 255, 255), Outline); p.Set(1, 2, C(255, 255, 255)); });
+            case "star_big": return BigStar();
+            case "bag_supply": return BagSupplyArt(true);
+            case "bag_supply_empty": return BagSupplyArt(false);
+            case "bag_rack": return BagRack();
+            case "ext_stand": return ExtinguisherStand();
             case "smoke": return Make(6, 6, 16, p => p.Circle(3, 3, 2.8f, C(120, 120, 130, 200)));
             case "suds_s": return Make(5, 5, 72, p => { p.Circle(2f, 2f, 2.2f, C(170, 215, 245)); p.Circle(2f, 2f, 1.4f, C(250, 252, 255)); p.Set(1, 3, C(255, 255, 255)); });
             case "suds_l": return Make(8, 8, 72, p => { p.Circle(3.5f, 3.5f, 3.6f, C(170, 215, 245)); p.Circle(3.5f, 3.5f, 2.7f, C(245, 250, 255)); p.Rect(2, 5, 2, 1, C(255, 255, 255)); });
@@ -394,37 +416,17 @@ public static class PixelArt
         });
     }
 
-    private static Sprite StainStation()
-    {
-        // 1.5 x 1.5 units: a light work table with a white cleaning mat in the middle (the cloth goes there),
-        // a spray bottle at the back right; the brush is its own sprite (it rests at the back left)
-        return Make(24, 24, 16, p =>
-        {
-            p.Box(0, 0, 24, 24, C(205, 210, 205), Outline);
-            p.Rect(1, 1, 22, 3, C(165, 170, 165));          // front face
-            p.HLine(1, 22, 4, Outline);
-            for (int y = 9; y < 23; y += 5) p.HLine(1, 22, y, C(190, 196, 190));
-            // cleaning mat (tiles)
-            p.Box(4, 7, 15, 11, C(245, 248, 250), C(150, 170, 185));
-            for (int x = 8; x < 18; x += 4) p.VLine(x, 8, 16, C(220, 232, 240));
-            for (int y = 10; y < 17; y += 3) p.HLine(5, 17, y, C(220, 232, 240));
-            // spray bottle (back right): body, label, trigger head, nozzle pointing at the mat
-            p.Box(19, 12, 4, 8, C(80, 170, 230), Outline);
-            p.Rect(20, 14, 2, 3, C(235, 245, 250));
-            p.Box(19, 19, 4, 3, C(240, 240, 240), Outline);
-            p.Rect(17, 20, 2, 1, Outline);
-            // a few drops on the mat
-            p.Set(16, 17, C(170, 215, 245)); p.Set(7, 8, C(170, 215, 245));
-        });
-    }
-
-    /// <summary>Scrub brush: wooden back on top, bristles below (pivot at the bristles).</summary>
+    /// <summary>Scrub brush lying on its side: the wooden back's top face, its darker front side, the bristles
+    /// below it (pivot at the bristles).</summary>
     private static Sprite Brush()
     {
         var p = new Painter(10, 7);
-        p.Box(0, 3, 10, 4, C(190, 130, 70), Outline);
-        p.HLine(1, 8, 5, C(220, 165, 100));
-        for (int x = 1; x < 9; x += 2) p.Rect(x, 0, 1, 3, C(240, 220, 160));
+        p.Box(0, 2, 10, 5, C(190, 130, 70), Outline);
+        p.HLine(1, 8, 5, C(225, 170, 105));   // top face, lit
+        p.HLine(1, 8, 4, C(205, 148, 85));    // top face
+        p.HLine(1, 8, 3, C(150, 98, 50));     // front side (shade)
+        for (int x = 1; x < 9; x += 2) { p.Rect(x, 0, 1, 2, C(240, 220, 160)); }
+        for (int x = 2; x < 9; x += 2) p.Set(x, 1, C(200, 180, 125)); // bristles behind, in the shade
         var tex = new Texture2D(10, 7, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
         tex.SetPixels32(p.Px);
         tex.Apply();
@@ -903,30 +905,187 @@ public static class PixelArt
         });
     }
 
-    private static Sprite RepairBench()
+    /// <summary>Extra table the Fix Bench has below its mat (px): it is deeper towards the front, so the brush
+    /// lying there has room. The pivot stays where it was, so the mat and the tools above did not move.</summary>
+    public const int FixBenchFront = 5;
+
+    private static Sprite FixBench()
     {
-        // 1.5 x 1.5 units: a sewing bench with a clear cutting mat in the middle (the cloth is mended there);
-        // pin cushion back left (the needle rests there), thread spools back right, scissors front right
-        return Make(24, 24, 16, p =>
+        // 2 x ~1.8 units: the Fix Bench, a work table with a cutting mat in the middle (the cloth goes there).
+        // The tools are their own sprites and lie around the mat (see HoldWorkStation): needle in the pin
+        // cushion back left, steamer left, sponge front left, brush on the front of the table, detergent spray
+        // back right, dye bottle front right. The bench only has the pin cushion; each tool casts its own small shadow.
+        const int F = FixBenchFront, H = 24 + F;
+        return Make(32, H, 16, new Vector2(0.5f, (12f + F) / H), p =>
         {
-            p.Box(0, 0, 24, 24, C(170, 130, 190), Outline);
-            p.Rect(1, 1, 22, 3, C(120, 90, 140));        // front face (depth)
-            p.HLine(1, 22, 4, Outline);
-            p.Rect(1, 21, 22, 2, C(205, 175, 220));      // lit back edge
+            p.Box(0, 0, 32, H, C(170, 130, 190), Outline);
+            p.Rect(1, 1, 30, 3, C(120, 90, 140));        // front face (depth)
+            p.HLine(1, 30, 4, Outline);
+            p.Rect(1, H - 3, 30, 2, C(205, 175, 220));   // lit back edge
             // cutting mat with a grid
-            p.Box(4, 7, 15, 11, C(120, 175, 150), C(80, 125, 105));
-            for (int x = 7; x < 18; x += 3) p.VLine(x, 8, 16, C(140, 195, 170));
-            for (int y = 10; y < 17; y += 3) p.HLine(5, 17, y, C(140, 195, 170));
+            p.Box(9, 7 + F, 15, 11, C(120, 175, 150), C(80, 125, 105));
+            for (int x = 12; x < 23; x += 3) p.VLine(x, 8 + F, 16 + F, C(140, 195, 170));
+            for (int y = 10; y < 17; y += 3) p.HLine(10, 22, y + F, C(140, 195, 170));
             // pin cushion (back left)
-            p.Circle(3f, 19.5f, 2.3f, C(220, 70, 70));
-            p.Set(2, 20, C(250, 230, 120)); p.Set(4, 19, C(250, 250, 250)); p.Set(3, 21, C(120, 200, 255));
-            // thread spools (back right)
-            p.Box(19, 17, 3, 5, C(80, 170, 230), Outline);
-            p.Box(21, 13, 3, 5, C(250, 210, 80), Outline);
-            // scissors (front right)
-            p.Set(20, 6, Outline); p.Set(21, 7, Outline); p.Set(22, 8, Outline);
-            p.Set(22, 6, Outline); p.Set(21, 7, Outline); p.Set(20, 8, Outline);
-            p.Set(19, 5, C(200, 200, 210)); p.Set(23, 5, C(200, 200, 210));
+            p.Circle(5f, 18f + F, 2.3f, C(140, 100, 160));   // its shadow on the bench (down right)
+            p.Circle(4f, 19f + F, 2.3f, C(220, 70, 70));
+            p.Circle(4.6f, 18.4f + F, 1.4f, C(170, 45, 50)); // shaded lower right
+            p.Circle(3.6f, 19.6f + F, 1.3f, C(220, 70, 70));
+            p.Set(3, 20 + F, C(250, 140, 130));              // lit top left
+            p.Set(2, 20 + F, C(250, 230, 120)); p.Set(5, 19 + F, C(250, 250, 250)); p.Set(4, 21 + F, C(120, 200, 255)); // pin heads
+        });
+    }
+
+    // Fix Bench tools, drawn in 3/4 view like everything else: standing ones have a lit left side, a shaded right
+    // side and a darker foot; lying ones show their top face and, under it, their front side (their thickness).
+
+    /// <summary>Detergent spray (blue), standing: shoulder, white trigger head, nozzle to the left.</summary>
+    private static Sprite SprayBottle()
+    {
+        return Make(8, 13, 16, p =>
+        {
+            var blue = C(80, 170, 230); var lit = C(160, 215, 248); var dark = C(45, 120, 180);
+            p.Box(1, 0, 7, 9, blue, Outline);
+            p.VLine(2, 1, 7, lit);                    // lit left side
+            p.VLine(6, 1, 7, dark);                   // shaded right side
+            p.HLine(2, 6, 1, dark);                   // foot
+            p.Rect(3, 3, 3, 3, C(240, 248, 252));     // label
+            p.VLine(5, 3, 5, C(200, 215, 225));       // label in the shade
+            p.Set(3, 4, blue); p.Set(4, 4, blue);
+            p.Box(2, 8, 5, 2, C(60, 140, 200), Outline); // shoulder / neck
+            p.Box(2, 9, 5, 4, C(245, 245, 248), Outline); // trigger head
+            p.HLine(3, 4, 11, C(255, 255, 255));      // its lit top
+            p.Set(5, 10, C(195, 195, 205)); p.Set(5, 11, C(195, 195, 205));
+            p.Rect(0, 11, 2, 1, Outline);             // nozzle
+            p.Set(6, 8, C(190, 190, 200));            // trigger
+        });
+    }
+
+    /// <summary>Kitchen sponge lying flat: yellow top with pores, its front side shows the yellow and the green
+    /// scrub layer.</summary>
+    private static Sprite Sponge()
+    {
+        return Make(9, 7, 16, p =>
+        {
+            p.Box(0, 0, 9, 7, C(240, 210, 80), Outline);
+            p.Rect(1, 3, 7, 3, C(250, 222, 100));     // top face
+            p.HLine(1, 7, 5, C(255, 238, 150));       // lit back edge of the top
+            p.Set(2, 4, C(220, 185, 60)); p.Set(5, 3, C(220, 185, 60)); p.Set(6, 5, C(220, 185, 60));
+            p.HLine(1, 7, 2, C(205, 170, 55));        // front side: yellow
+            p.HLine(1, 7, 1, C(70, 145, 80));         // front side: green scrub pad
+            p.HLine(1, 7, 0, Outline);
+        });
+    }
+
+    /// <summary>Handheld garment steamer standing on its steam plate: lit left side, water window, handle.</summary>
+    private static Sprite Steamer()
+    {
+        return Make(8, 11, 16, p =>
+        {
+            p.Box(0, 0, 8, 3, C(140, 145, 160), Outline);   // steam plate (its side)
+            p.HLine(1, 6, 2, C(185, 190, 205));             // its lit top
+            p.Box(1, 2, 6, 6, C(240, 240, 246), Outline);   // body
+            p.VLine(2, 3, 6, C(255, 255, 255));             // lit side
+            p.VLine(5, 3, 6, C(200, 200, 212));             // shaded side
+            p.Rect(3, 4, 2, 2, C(120, 200, 240));           // water window
+            p.Box(2, 7, 4, 4, C(90, 90, 104), Outline);     // handle
+            p.Set(3, 9, C(130, 130, 145));                  // lit handle
+            p.Set(3, 8, C(60, 60, 70)); p.Set(4, 8, C(60, 60, 70)); // grip hole
+        });
+    }
+
+    /// <summary>Fabric dye, standing: a brown glass dropper bottle with a shine, a coloured label, the cap and bulb.</summary>
+    private static Sprite DyeBottle()
+    {
+        return Make(6, 11, 16, p =>
+        {
+            p.Box(0, 0, 6, 7, C(150, 90, 50), Outline);
+            p.VLine(1, 1, 5, C(195, 130, 80));        // lit glass
+            p.VLine(4, 1, 5, C(105, 60, 32));         // shaded glass
+            p.Set(1, 5, C(240, 200, 160));            // shine
+            p.Rect(1, 2, 4, 2, C(230, 80, 120));      // label: the dye colour
+            p.VLine(4, 2, 3, C(175, 55, 90));
+            p.Box(1, 6, 4, 3, C(60, 55, 68), Outline); // cap
+            p.Set(2, 7, C(105, 100, 115));
+            p.Rect(2, 9, 2, 2, C(240, 240, 240));     // dropper bulb
+            p.Set(3, 9, C(200, 200, 205));
+        });
+    }
+
+    /// <summary>A small pixel shadow under a tool standing on a table (tinted and scaled by the tool).</summary>
+    private static Sprite ToolShadow()
+    {
+        return Make(8, 3, 16, p =>
+        {
+            var c = C(255, 255, 255);
+            p.HLine(0, 7, 1, c);
+            p.HLine(1, 6, 0, c);
+            p.HLine(1, 6, 2, c);
+        });
+    }
+
+    /// <summary>Mold: grey-green fuzzy blotches with dark spores (left wet in the washer).</summary>
+    private static Sprite MarkMold()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            var m = C(110, 140, 85, 200);
+            var d = C(55, 80, 45, 235);
+            p.Circle(5.5f, 9f, 2.2f, m); p.Circle(10f, 6f, 2.6f, m); p.Circle(10.5f, 10.5f, 1.5f, m); p.Circle(6.5f, 5f, 1.3f, m);
+            p.Set(5, 9, d); p.Set(6, 10, d); p.Set(10, 6, d); p.Set(9, 5, d); p.Set(11, 7, d); p.Set(10, 11, d); p.Set(7, 5, d);
+            p.Set(4, 8, d); p.Set(12, 5, d);
+        });
+    }
+
+    /// <summary>Iron scorch: a brown iron-shaped burn with a hole burnt through in the middle.</summary>
+    private static Sprite MarkScorch()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            var light = C(170, 110, 50, 200);
+            var dark = C(95, 55, 25, 235);
+            // iron shape: pointy at the top
+            for (int y = 4; y < 12; y++)
+            {
+                int half = Mathf.Min(4, (12 - y + 1) / 2 + 1);
+                p.HLine(8 - half, 7 + half, y, light);
+            }
+            p.Circle(8f, 7f, 2f, dark);
+            p.Rect(7, 6, 2, 2, C(35, 25, 20, 255)); // the hole
+        });
+    }
+
+    /// <summary>Dryer overheat: singed grey-brown edges and two small holes.</summary>
+    private static Sprite MarkSinge()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            var soot = C(90, 80, 75, 170);
+            var burn = C(120, 70, 35, 220);
+            p.Circle(5f, 10f, 2.4f, soot); p.Circle(11f, 6f, 2.6f, soot);
+            p.Circle(5f, 10f, 1.3f, burn); p.Circle(11f, 6f, 1.5f, burn);
+            p.Set(5, 10, C(35, 25, 20)); p.Set(11, 6, C(35, 25, 20)); p.Set(12, 6, C(35, 25, 20));
+        });
+    }
+
+    /// <summary>Wrinkles: dark crease lines with a light edge.</summary>
+    private static Sprite MarkWrinkle()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            var crease = C(0, 0, 0, 85);
+            var lit = C(255, 255, 255, 90);
+            int[,] lines = { { 4, 11, 1 }, { 5, 8, -1 }, { 6, 5, 1 } };
+            for (int l = 0; l < 3; l++)
+            {
+                int x0 = lines[l, 0], y = lines[l, 1], dir = lines[l, 2];
+                for (int i = 0; i < 8; i++)
+                {
+                    int yy = y + ((i / 2) % 2 == 0 ? 0 : dir);
+                    p.Set(x0 + i, yy, crease);
+                    p.Set(x0 + i, yy + 1, lit);
+                }
+            }
         });
     }
 
@@ -1231,16 +1390,148 @@ public static class PixelArt
         });
     }
 
-    private static Sprite Puddle()
+    /// <summary>One frame of a flame (three frames flicker): orange outside, yellow core.</summary>
+    private static Sprite Flame(int frame)
     {
-        return Make(28, 14, 16, p =>
+        return Make(12, 16, 16, p =>
         {
-            p.Circle(9, 7, 6.5f, C(150, 205, 240, 200));
-            p.Circle(18, 6, 6f, C(150, 205, 240, 200));
-            p.Circle(14, 9, 4f, C(170, 220, 250, 210));
-            p.Circle(7, 9, 1.5f, C(250, 250, 255));
-            p.Circle(20, 5, 1.2f, C(250, 250, 255));
-            p.Circle(15, 11, 1f, C(250, 250, 255));
+            var outer = C(235, 90, 30);
+            var mid = C(255, 160, 40);
+            var core = C(255, 235, 130);
+            int lean = frame == 0 ? 0 : frame == 1 ? 1 : -1;
+            p.Circle(6, 4.5f, 4.6f, outer);
+            p.Circle(6 + lean * 0.5f, 8f, 3.4f, outer);
+            p.Circle(6 + lean, 11f, 2.1f, outer);
+            p.Set(6 + lean * 2, 14, outer); p.Set(6 + lean * 2, 13, outer);
+            p.Set(frame == 2 ? 2 : 9, 10 + frame, outer);
+            p.Circle(6, 4.2f, 3.2f, mid);
+            p.Circle(6 + lean * 0.5f, 7.5f, 2.2f, mid);
+            p.Set(6 + lean, 10, mid);
+            p.Circle(6, 3.8f, 1.8f, core);
+            p.Set(6, 6, core);
+        });
+    }
+
+    /// <summary>A cardboard box of bag rolls (empty: just the open box).</summary>
+    private static Sprite BagSupplyArt(bool full)
+    {
+        return Make(18, 18, 16, p =>
+        {
+            var card = C(200, 160, 105);
+            var dark = C(160, 120, 75);
+            // rolls sticking out of the top
+            if (!full) p.Rect(1, 10, 16, 1, C(90, 65, 40)); // the dark inside of the empty box
+            for (int i = 0; full && i < 3; i++)
+            {
+                int x = 1 + i * 5;
+                p.Box(x, 10, 6, 6 + (i == 1 ? 2 : 0), C(170, 225, 180), C(70, 150, 85));
+                p.Rect(x + 2, 11, 2, 4 + (i == 1 ? 2 : 0), C(240, 225, 190));
+            }
+            p.Box(0, 0, 18, 12, card, Outline);
+            p.HLine(1, 16, 10, dark);
+            p.Rect(6, 3, 6, 4, C(250, 245, 230)); // label
+            p.HLine(7, 10, 5, edgeGreen);
+            p.HLine(7, 9, 4, edgeGreen);
+        });
+    }
+    private static readonly Color32 edgeGreen = new Color32(70, 150, 85, 255);
+
+    /// <summary>A big five-pointed star for the UI (day stars): gold with a light top, dark outline.</summary>
+    private static Sprite BigStar()
+    {
+        const int N = 24;
+        return Make(N, N, 16, p =>
+        {
+            // inside the star = inside the polygon of its 10 points (outer / inner radius)
+            var pts = new Vector2[10];
+            for (int i = 0; i < 10; i++)
+            {
+                float a = Mathf.PI / 2f + i * Mathf.PI / 5f;
+                float r = i % 2 == 0 ? 11.6f : 4.9f;
+                pts[i] = new Vector2(11.5f + Mathf.Cos(a) * r, 11f + Mathf.Sin(a) * r);
+            }
+            bool Inside(float x, float y)
+            {
+                bool c = false;
+                for (int i = 0, j = 9; i < 10; j = i++)
+                {
+                    if ((pts[i].y > y) != (pts[j].y > y) &&
+                        x < (pts[j].x - pts[i].x) * (y - pts[i].y) / (pts[j].y - pts[i].y) + pts[i].x) c = !c;
+                }
+                return c;
+            }
+            var gold = C(255, 205, 60);
+            var light = C(255, 235, 140);
+            var dark = C(225, 160, 30);
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    if (!Inside(x + 0.5f, y + 0.5f)) continue;
+                    bool edge = !Inside(x - 0.5f, y + 0.5f) || !Inside(x + 1.5f, y + 0.5f) || !Inside(x + 0.5f, y - 0.5f) || !Inside(x + 0.5f, y + 1.5f);
+                    p.Set(x, y, edge ? Outline : y > 13 ? light : y < 8 ? dark : gold);
+                }
+        });
+    }
+
+    /// <summary>White rounded chip under an order number (tinted with the order's colour).</summary>
+    private static Sprite TagChip()
+    {
+        return Make(12, 7, 16, p =>
+        {
+            p.Rect(1, 0, 10, 7, C(255, 255, 255));
+            p.VLine(0, 1, 5, C(255, 255, 255));
+            p.VLine(11, 1, 5, C(255, 255, 255));
+        });
+    }
+
+    /// <summary>The Bag Rack: a wooden bar on two legs with three hooks.</summary>
+    private static Sprite BagRack()
+    {
+        return Make(36, 22, 16, p =>
+        {
+            var wood = C(150, 100, 60);
+            var dark = C(110, 70, 40);
+            p.Box(1, 0, 3, 21, wood, Outline);    // left leg
+            p.Box(32, 0, 3, 21, wood, Outline);   // right leg
+            p.Box(0, 18, 36, 4, wood, Outline);   // top bar
+            p.HLine(1, 34, 19, dark);
+            p.Rect(0, 0, 5, 2, dark); p.Rect(31, 0, 5, 2, dark); // feet
+            foreach (int x in new[] { 7, 18, 29 })  // hooks, 11 px apart (the bags hang from them)
+            {
+                p.VLine(x, 15, 17, C(190, 195, 205));
+                p.Set(x + 1, 15, C(190, 195, 205));
+            }
+        });
+    }
+
+    /// <summary>A red fire extinguisher (black hose, silver valve).</summary>
+    private static Sprite Extinguisher()
+    {
+        return Make(10, 16, 16, p =>
+        {
+            p.Box(2, 0, 6, 12, C(215, 45, 40), Outline);
+            p.VLine(3, 1, 10, C(240, 110, 100));          // shine
+            p.Rect(3, 4, 4, 3, C(245, 245, 240));          // label
+            p.HLine(4, 5, 5, C(215, 45, 40));
+            p.Box(3, 11, 4, 3, C(190, 195, 205), Outline); // valve
+            p.HLine(6, 9, 14, Outline);                    // handle
+            p.VLine(8, 6, 13, C(50, 50, 55));              // hose
+            p.Set(9, 6, C(50, 50, 55));
+        });
+    }
+
+    /// <summary>The extinguisher's stand: a small post with a red "FIRE" plate on top.</summary>
+    private static Sprite ExtinguisherStand()
+    {
+        return Make(14, 20, 16, p =>
+        {
+            p.Box(1, 0, 12, 3, C(120, 125, 135), Outline);  // base
+            p.Box(5, 2, 4, 12, C(160, 165, 175), Outline);  // post
+            p.Box(1, 13, 12, 7, C(215, 45, 40), Outline);   // plate
+            // a little flame on the plate
+            p.Circle(7, 16, 2.2f, C(255, 235, 130));
+            p.Set(7, 19, C(255, 235, 130));
+            p.Set(7, 15, C(255, 160, 40)); p.Set(6, 16, C(255, 160, 40)); p.Set(8, 16, C(255, 160, 40));
         });
     }
 

@@ -61,6 +61,8 @@ public class RoomManager : MonoBehaviour
 
     public Room Current { get; private set; } = Room.Front;
     public bool InTransit { get; private set; }
+    /// <summary>Two players: the camera always shows both rooms (front desk below the workshop).</summary>
+    public bool BothRooms { get; private set; }
 
     private CameraFit cameraFit;
 
@@ -144,7 +146,7 @@ public class RoomManager : MonoBehaviour
         foreach (var (sr, room) in new[] { (frontCurtain, Room.Front), (backCurtain, Room.Back) })
         {
             if (sr == null) continue;
-            float want = !InTransit && Current != room ? 1f : 0f;
+            float want = !InTransit && !BothRooms && Current != room ? 1f : 0f;
             var c = sr.color;
             c.a = instant || want < c.a ? want : Mathf.MoveTowards(c.a, want, Time.unscaledDeltaTime / 0.2f);
             sr.color = c;
@@ -193,12 +195,18 @@ public class RoomManager : MonoBehaviour
             if (room != Current)
             {
                 Current = room;
-                AudioManager.Play(AudioManager.Sfx.PutDown, 0.5f, 0.5f);
+                if (PlayerController.All.Count < 2) AudioManager.Play(AudioManager.Sfx.PutDown, 0.5f, 0.5f);
             }
-            float k = CameraBlend(pos);
-            InTransit = k > 0.001f && k < 0.999f;
+            // one player: the camera follows them from room to room; two players: always both rooms (front desk
+            // below the workshop) on one screen
+            float kMin, kMax;
+            if (PlayerController.TwoPlayers) { kMin = 0f; kMax = 1f; }
+            else kMin = kMax = CameraBlend(pos);
+            BothRooms = kMax - kMin > 0.999f;
+            InTransit = !BothRooms && ((kMin > 0.001f && kMin < 0.999f) || (kMax > 0.001f && kMax < 0.999f) || kMax - kMin > 0.001f);
             Rect f = FrontBounds, bk = BackBounds;
-            SetCamera(new Rect(Vector2.Lerp(f.position, bk.position, k), bk.size));
+            Vector2 lo = Vector2.Lerp(f.position, bk.position, kMin), hi = Vector2.Lerp(f.position, bk.position, kMax);
+            SetCamera(new Rect(lo, new Vector2(bk.width, hi.y - lo.y + bk.height)));
         }
         UpdateCurtains(false);
     }

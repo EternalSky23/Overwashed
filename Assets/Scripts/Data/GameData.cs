@@ -23,6 +23,33 @@ public static class GameData
         }
     }
 
+    /// <summary>The day being played (0-based), set by the day select screen.</summary>
+    public static int DayIndex;
+    /// <summary>1 or 2 players (two on one keyboard), chosen on the day select screen.</summary>
+    public static int Players = 1;
+    /// <summary>Two players earn more: the star goals are this much higher.</summary>
+    public static float StarScale => Players > 1 ? 1.5f : 1f;
+
+    /// <summary>Tests and screenshots: no day, everything in it (the old 10-minute round).</summary>
+    public static bool FreePlay;
+
+    public static int DayCount => Balance.days != null ? Balance.days.Count : 0;
+
+    /// <summary>Playing the endless mode (no closing time) instead of a day.</summary>
+    public static bool Endless;
+
+    /// <summary>Today's settings, or null in free play.</summary>
+    public static DayConfig Day
+    {
+        get
+        {
+            if (FreePlay) return null;
+            if (Endless) return Balance.endless != null && Balance.endless.endless ? Balance.endless : (Balance.endless = DayConfig.EndlessDefault());
+            if (DayCount == 0) return null;
+            return Balance.days[Mathf.Clamp(DayIndex, 0, DayCount - 1)];
+        }
+    }
+
     public static ClothData Cloth(ClothType type)
     {
         if (clothes.TryGetValue(type, out var d) && d != null) return d;

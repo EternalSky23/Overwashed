@@ -111,6 +111,12 @@ public class CounterStation : Station
             HUD.Toast("The Pickup counter is full - wait for a customer to collect.", HUD.Warn);
             return;
         }
+        // an order of several clothes goes back in one bag, from the Bag Rack
+        if (cloth.MultiOrder && !cloth.BundleComplete && cloth.Order != null && !cloth.Order.Closed)
+        {
+            HUD.Toast($"Order #{cloth.Order.Id} has {cloth.Order.Items.Count} clothes: pack each one at the <b>Pack</b> station, they go into one bag on the Bag Rack.", HUD.Warn);
+            return;
+        }
         // everything leaves in a bag from the Pack station: a green one (done) or a return bag
         if (cloth.IsReturnCase && !cloth.ReturnBagged && cloth.Order != null && !cloth.Order.Closed)
         {
@@ -160,6 +166,6 @@ public class CounterStation : Station
         if (hint == null) hint = WorldText.Create(transform, new Vector2(0f, 1.25f), "", 0.3f, new Color(1f, 0.95f, 0.6f), 31);
         hint.SetText(!ForPickup && Customer.FirstDropOff() != null ? "E: take order" : "");
 
-        ShowPickMarker(IsHighlighted ? ActionSlot(PlayerController.Instance) : null);
+        ShowPickMarker(IsHighlighted ? ActionSlot(Highlighter) : null);
     }
 }

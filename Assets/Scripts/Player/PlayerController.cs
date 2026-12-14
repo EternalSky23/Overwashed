@@ -1,15 +1,62 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
 /// <summary>
-/// Top-down player.
-/// Move: WASD / Arrow keys
+/// Top-down player (the shop owner). One player, or two on one keyboard:
+/// - one player: WASD / arrow keys move, Space interacts, E / left mouse works.
+/// - two players: P1 = WASD, Space, E (and the mouse); P2 = IJKL (or the arrow keys), U (or Right Shift) interacts,
+///   O (or Enter) works.
 /// Space: interact (pick up / put down / use kit / deliver / shoo kid) with the station in front
 /// E or Left Mouse: work (scrub, remove stain, iron, fold). Mouse also clicks stations within reach.
 /// </summary>
 public class PlayerController : MonoBehaviour
 {
+    /// <summary>Player 1 (the only one in a one-player game).</summary>
     public static PlayerController Instance { get; private set; }
+    /// <summary>Every player in the shop (P1 first).</summary>
+    public static readonly List<PlayerController> All = new List<PlayerController>();
+    /// <summary>The player whose action a station is handling right now (null outside one: stations then use the
+    /// player looking at them, or P1).</summary>
+    public static PlayerController Acting { get; private set; }
+
+    /// <summary>0 = P1, 1 = P2.</summary>
+    public int Index { get; private set; }
+    /// <summary>"P1" / "P2".</summary>
+    public string Label => $"P{Index + 1}";
+    /// <summary>Colour of the player's name tag (and their card frame).</summary>
+    public Color TagColor => Index == 0 ? new Color(0.45f, 0.75f, 1f) : new Color(1f, 0.55f, 0.45f);
+
+    private static int spawnIndex;
+
+    /// <summary>A player at pos: index 0 = P1, 1 = P2 (a different character, its own keys).</summary>
+    public static PlayerController Spawn(int index, Vector2 pos)
+    {
+        spawnIndex = index;
+        var go = new GameObject(index == 0 ? "Player" : "Player" + (index + 1));
+        go.transform.position = pos;
+        var p = go.AddComponent<PlayerController>();
+        spawnIndex = 0;
+        return p;
+    }
+
+    /// <summary>The player holding this item (null = nobody).</summary>
+    public static PlayerController HolderOf(IHoldable item)
+    {
+        if (item == null) return null;
+        foreach (var p in All) if (p != null && p.Held == item) return p;
+        return null;
+    }
+
+    /// <summary>Someone (any player) is in this room.</summary>
+    public static bool AnyIn(Room room)
+    {
+        foreach (var p in All) if (p != null && RoomManager.RoomOf(p.transform.position) == room) return true;
+        return false;
+    }
+
+    /// <summary>Two players on one keyboard.</summary>
+    public static bool TwoPlayers => All.Count > 1;
 
     [SerializeField] private float moveSpeed = 5.2f;
     [SerializeField] private float reach = 0.75f;
@@ -34,14 +81,22 @@ public class PlayerController : MonoBehaviour
 
     /// <summary>Townsfolk sheet used for the player when the third-party art is present.</summary>
     public static string CharacterName = "Mailman";
+    /// <summary>Player 2's character.</summary>
+    public static string CharacterName2 = "Woman";
+
+    private WorldText nameTag;
 
     private void Awake()
     {
-        Instance = this;
+        Index = spawnIndex;
+        if (Index == 0) Instance = this;
+        All.Add(this);
+        All.Sort((a, b) => a.Index.CompareTo(b.Index));
         sr = gameObject.AddComponent<SpriteRenderer>();
         sr.sprite = PixelArt.Get("player");
         sr.sortingOrder = 10;
-        anim = CharacterAnimator.TryAttach(sr, CharacterName, 24f);
+        anim = CharacterAnimator.TryAttach(sr, Index == 0 ? CharacterName : CharacterName2, 24f);
+        if (anim == null && Index > 0) sr.color = new Color(1f, 0.8f, 0.75f); // no character art: tint P2
         Crowd.Register(gameObject);
 
         rb = gameObject.AddComponent<Rigidbody2D>();
@@ -68,13 +123,61 @@ public class PlayerController : MonoBehaviour
         transform.position = p;
     }
 
-    /// <summary>Speed multiplier from puddles etc.</summary>
-    public float SpeedMultiplier => PuddleStation.SpeedAt(transform.position);
+    /// <summary>Speed multiplier (1 = normal).</summary>
+    public float SpeedMultiplier => 1f;
 
     private void OnDestroy()
     {
         if (Instance == this) Instance = null;
+        All.Remove(this);
+        if (Acting == this) Acting = null;
     }
+
+    // ---------------- Keys ----------------
+
+    /// <summary>Tests / screenshots: walk this way instead of reading the keyboard (per player).</summary>
+    public Vector2? ScriptedInput;
+
+    private static bool Any(params KeyCode[] keys)
+    {
+        foreach (var k in keys) if (Input.GetKey(k)) return true;
+        return false;
+    }
+
+    private static bool AnyDown(params KeyCode[] keys)
+    {
+        foreach (var k in keys) if (Input.GetKeyDown(k)) return true;
+        return false;
+    }
+
+    private Vector2 ReadMove()
+    {
+        if (Index == 0 && ScriptedMove.HasValue) return ScriptedMove.Value;
+        if (ScriptedInput.HasValue) return ScriptedInput.Value;
+        if (!TwoPlayers) return new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+        float x, y;
+        if (Index == 0)
+        {
+            x = (Any(KeyCode.D) ? 1f : 0f) - (Any(KeyCode.A) ? 1f : 0f);
+            y = (Any(KeyCode.W) ? 1f : 0f) - (Any(KeyCode.S) ? 1f : 0f);
+        }
+        else
+        {
+            x = (Any(KeyCode.L, KeyCode.RightArrow) ? 1f : 0f) - (Any(KeyCode.J, KeyCode.LeftArrow) ? 1f : 0f);
+            y = (Any(KeyCode.I, KeyCode.UpArrow) ? 1f : 0f) - (Any(KeyCode.K, KeyCode.DownArrow) ? 1f : 0f);
+        }
+        return new Vector2(x, y);
+    }
+
+    private bool InteractDown => Index == 0 ? Input.GetKeyDown(KeyCode.Space) : AnyDown(KeyCode.U, KeyCode.RightShift);
+    private bool WorkDown => Index == 0 ? Input.GetKeyDown(KeyCode.E) : AnyDown(KeyCode.O, KeyCode.Return, KeyCode.KeypadEnter);
+    private bool WorkHeld => Index == 0 ? Input.GetKey(KeyCode.E) : Any(KeyCode.O, KeyCode.Return, KeyCode.KeypadEnter);
+    /// <summary>The mouse belongs to P1.</summary>
+    private bool UsesMouse => Index == 0;
+
+    /// <summary>What this player's keys are, for hints ("Space" / "U").</summary>
+    public string InteractKey => Index == 0 ? "Space" : "U";
+    public string WorkKey => Index == 0 ? "E" : "O";
 
     private bool CanAct => GameManager.Instance != null && GameManager.Instance.IsRunning && Time.timeScale > 0f;
 
@@ -87,7 +190,8 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        moveInput = ScriptedMove ?? new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+        Acting = this;
+        moveInput = ReadMove();
         if (moveInput.sqrMagnitude > 1f) moveInput.Normalize();
         if (moveInput.sqrMagnitude > 0.01f)
         {
@@ -106,22 +210,26 @@ public class PlayerController : MonoBehaviour
         UpdateHand();
         UpdateTarget();
 
+        UpdateNameTag();
+
         // ---- Space: interact ----
-        if (Input.GetKeyDown(KeyCode.Space))
+        if (InteractDown)
         {
             DoInteract(target, true);
         }
 
         // ---- E: work ----
-        if (Input.GetKeyDown(KeyCode.E))
+        if (WorkDown)
         {
-            if (target != null && target.WantsWork(this)) BeginWork(target, false);
+            if (CanSpray(target)) BeginWork(target, false);
+            else if (target != null && target.IsBlocked) BlockedByFire(target);
+            else if (target != null && target.WantsWork(this)) BeginWork(target, false);
             else if (target != null) target.WorkPress(this); // gives feedback (e.g. "no stain")
             else HUD.Toast("Nothing to work on here.", HUD.Info);
         }
 
         // ---- Mouse ----
-        if (Input.GetMouseButtonDown(0) && !IsPointerOverUI())
+        if (UsesMouse && Input.GetMouseButtonDown(0) && !IsPointerOverUI())
         {
             HandleMouseClick();
         }
@@ -129,17 +237,29 @@ public class PlayerController : MonoBehaviour
         // ---- Holding work ----
         if (workTarget != null)
         {
-            bool held = workByMouse ? Input.GetMouseButton(0) : Input.GetKey(KeyCode.E);
-            bool stillInRange = workByMouse ? InReach(workTarget, mouseReach) : workTarget == target;
-            if (!held || !stillInRange)
+            bool held = workByMouse ? Input.GetMouseButton(0) : WorkHeld;
+            bool stillInRange = workByMouse ? InReach(workTarget, mouseReach)
+                              : workTarget == target;
+            if (!held || !stillInRange || (spraying && !CanSpray(workTarget)))
             {
                 EndWork();
+            }
+            else if (spraying)
+            {
+                // facing up or sideways the spray comes out from behind the head (drawn behind the boss, so the
+                // head hides where it starts); facing the camera (down) it starts in front of the body
+                bool away = facing.y > -0.3f;
+                Vector2 nozzle = (Vector2)transform.position + (away ? Vector2.up * 0.3f : facing * 0.4f + Vector2.up * 0.1f);
+                var group = GetComponent<UnityEngine.Rendering.SortingGroup>();
+                int order = away && group != null ? group.sortingOrder - 1 : 45;
+                workTarget.Fire.Spray(Time.deltaTime, nozzle, order);
             }
             else
             {
                 workTarget.WorkHold(this, Time.deltaTime);
             }
         }
+        Acting = null;
     }
 
     private void FixedUpdate()
@@ -184,6 +304,18 @@ public class PlayerController : MonoBehaviour
         return item;
     }
 
+    /// <summary>Two players: "P1" / "P2" over the head in the player's colour.</summary>
+    private void UpdateNameTag()
+    {
+        if (!TwoPlayers)
+        {
+            if (nameTag != null) nameTag.SetText("");
+            return;
+        }
+        if (nameTag == null) nameTag = WorldText.Create(transform, new Vector2(0f, 1.05f), "", 0.3f, TagColor, 33);
+        nameTag.SetText(Label);
+    }
+
     /// <summary>Held item sits in both hands in front of the body (same carry pose as the customers).</summary>
     private void UpdateHand()
     {
@@ -218,9 +350,9 @@ public class PlayerController : MonoBehaviour
 
         if (best != target)
         {
-            if (target != null) target.SetHighlight(false);
+            if (target != null) target.SetHighlight(this, false);
             target = best;
-            if (target != null) target.SetHighlight(true);
+            if (target != null) target.SetHighlight(this, true);
         }
     }
 
@@ -256,8 +388,29 @@ public class PlayerController : MonoBehaviour
             }
         }
 
+        if (st != null && BlockedByFire(st)) return;
         if (st != null) st.Interact(this);
     }
+
+    /// <summary>A station on fire / cooling down can't be used: say what to do instead. True when it was.</summary>
+    private bool BlockedByFire(Station st)
+    {
+        if (st.IsBurning)
+        {
+            HUD.Toast(Held is FireExtinguisher ? "Hold E (or the mouse) to spray the fire!"
+                                               : "FIRE! Grab the extinguisher on the left wall, then hold E at the fire.", HUD.Bad);
+            return true;
+        }
+        if (st.IsCooling)
+        {
+            HUD.Toast($"The {st.Title} is still too hot - usable again in {Mathf.CeilToInt(st.CoolLeft)}s.", HUD.Warn);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>E / mouse on a burning station with the extinguisher: spray it.</summary>
+    private bool CanSpray(Station st) => st != null && st.IsBurning && Held is FireExtinguisher;
 
     private void HandleMouseClick()
     {
@@ -296,18 +449,23 @@ public class PlayerController : MonoBehaviour
                 HUD.Toast("Too far away - walk closer.", HUD.Warn);
                 return;
             }
+            if (CanSpray(st)) { BeginWork(st, true); return; }
+            if (BlockedByFire(st)) return;
             if (st.WantsWork(this)) BeginWork(st, true);
             else st.Interact(this);
             return;
         }
     }
 
+    private bool spraying;
+
     private void BeginWork(Station st, bool byMouse)
     {
         EndWork();
         workTarget = st;
         workByMouse = byMouse;
-        st.WorkPress(this);
+        spraying = CanSpray(st);
+        if (!spraying) st.WorkPress(this);
     }
 
     private void EndWork()
@@ -316,9 +474,25 @@ public class PlayerController : MonoBehaviour
         {
             var w = workTarget;
             workTarget = null;
-            w.WorkRelease(this);
+            if (!spraying) w.WorkRelease(this);
+            spraying = false;
         }
     }
+
+    /// <summary>Tests / screenshots: this player presses Space at a station (as if looking at it).</summary>
+    public void Use(Station st)
+    {
+        var before = Acting;
+        Acting = this;
+        DoInteract(st, true);
+        Acting = before;
+    }
+
+    /// <summary>Tests: the station this player is looking at.</summary>
+    public Station Target => target;
+
+    /// <summary>Tests: is the player spraying a fire right now?</summary>
+    public bool IsSpraying => spraying && workTarget != null;
 
     private static bool IsPointerOverUI()
     {

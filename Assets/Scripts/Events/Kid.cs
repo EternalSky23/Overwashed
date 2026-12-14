@@ -5,7 +5,7 @@ using UnityEngine;
 /// 小孩搗亂: smears ONE cloth that is not inside a machine, then runs out through the street entrance.
 /// The cloth goes back to the first step of its procedure. Its round:
 ///   1. coming in, it looks at the front desk (the Drop-off counter and the shelf behind it): a cloth there -> smear it;
-///   2. otherwise it goes into the workshop and looks at the rack, Repair Bench, Stain Remover, Pack station and
+///   2. otherwise it goes into the workshop and looks at the rack, Fix Bench, Pack station and
 ///      every table, one after another, always the nearest one it hasn't looked at yet: a cloth there -> smear it;
 ///   3. nothing anywhere: back to the front desk for one more look; still nothing -> it leaves.
 /// Press Space near the kid (or click it) to shoo them away.
@@ -369,7 +369,7 @@ public class Kid : MonoBehaviour
         float bestDist = float.MaxValue;
         foreach (var st in stations)
         {
-            if (st == null || !st.KidCanReach || !where(st)) continue;
+            if (st == null || !st.KidCanReach || st.IsBlocked || !where(st)) continue;
             foreach (var c in st.ClothesHere())
             {
                 if (!IsValidTarget(c)) continue;

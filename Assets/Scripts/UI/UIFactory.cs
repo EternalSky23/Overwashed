@@ -131,6 +131,13 @@ public class HoverGrow : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         sel = GetComponent<Selectable>();
     }
 
+    /// <summary>The button was moved: this is where it rests.</summary>
+    public void SetHome(Vector2 pos)
+    {
+        if (rt == null) Awake();
+        basePos = pos;
+    }
+
     public void OnPointerEnter(PointerEventData e) { if (sel == null || sel.interactable) target = 1.05f; }
     public void OnPointerExit(PointerEventData e) { target = 1f; press = 0f; }
     public void OnPointerDown(PointerEventData e) { if (sel == null || sel.interactable) press = 4f; }

@@ -25,15 +25,18 @@ Resources/ -> 其他可能無法分類到上述資料夾的檔案
 整個關卡由 `GameBootstrap` 在執行時用程式組出來。**所有數值**（機器時間、客人耐心、時段、商店價格…）都在 `Assets/Resources/Data/Balance.asset`，每種衣服的流程／價錢在 `Assets/Resources/Data/Cloth_*.asset`，直接在 Inspector 改。（檔案不在的話執行 `Overwashed > Create Data Assets`。）
 
 - 操作：WASD/方向鍵移動、Space 拿起／放下／交換、E 或滑鼠左鍵工作（長按或連點）、**Tab 展開／收合訂單列表**、**B 商店**、Esc 暫停、M 靜音
+- **自由選天**：5 天和無盡模式一開始就全部可以選，不用照順序打。每天只擺出當天用得到的站（Day 1 沒有手洗盆、乾洗機、Bag Rack，毛衣、西裝、多件訂單出現的那天才會有）。
+- **最佳成績和無盡模式**：選天卡片下面顯示每天賺最多的一次（Best $…）。第 6 張卡是 **ENDLESS**：沒有打烊時間、每 45 秒一波越來越忙，洗壞的衣服或等到離開的客人累積 5 個就關店，比撐多久、賺多少（細節見 Balancing.md §10）
+- **雙人模式（同一台鍵盤）**：選天畫面切到 2 PLAYERS（或按 P）。P1 = WASD 移動、Space 拿放、E 工作（滑鼠也是 P1 的）；P2 = IJKL（或方向鍵）移動、U（或右 Shift）拿放、O（或 Enter）工作。兩個老闆頭上有 P1／P2 名牌，訂單卡的框用拿著那件衣服的人的顏色。雙人時鏡頭固定拉遠，同一個畫面同時照到內場（上）和外場（下），HUD 顯示 BOTH ROOMS。星星門檻 ×1.5
 - 客人流程：進門在左邊 **Drop-off 櫃台**前排隊，第一個人按鈴（DING = 有人在櫃台需要你）→ 按 **E 接單**，衣服留在 Drop-off、客人離開 → 訂單卡倒數「客人回來的時間」→ 做好放到右邊 **Pickup 櫃台**先收錢，客人回來自己拿走；沒做好就在 Pickup 前排隊等、只付一半（等太久會暴怒，只付四分之一），但不會丟下衣服離開。每件衣服都要經過內場門邊的 **包裝台（Pack）**：做好的摺好裝綠色袋；沒有垃圾桶，洗壞的裝紅色袋、做不完想退件的長按 E 裝黃色袋（只裝袋、不摺，比較快），再交回 Pickup，客人來拿時賠錢（洗壞 1.5 倍、退件 0.5 倍）。細節見 Balancing.md
 - 地圖分 **外場 FRONT DESK**（客人排隊、櫃台接單交件）和 **內場 WORKSHOP**（所有機器），門在外場後牆正中間、內場下牆正中間，外場就在內場正下方，門是牆上真的開口，走過門口時鏡頭跟著老闆的位置上下移動到另一個房間（走到一半就停在一半，回頭就跟著回去）；外場兩個櫃台：Drop-off 7 格寬 5 個位置、Pickup 5 格寬 5 個位置；內場照工作流程排列（見 Balancing.md）
 - 角色動作：素材包只有站立／走路，店長四個方向的拿衣服動作由 `CharacterAnimator` 在執行時從原圖改出來；客人也會用雙手拿衣服進門、取件後拿著離開
-- 做錯不會直接丟掉：-1★ + 瑕疵 → **修補台 Repair Bench** 修好後從同一步繼續（三顆星扣光才壞）
+- 做錯不會直接丟掉：-1★ + 瑕疵 → **Fix Bench** 修好後從同一步繼續（三顆星扣光才壞）。去漬和修補是同一個站：衣服有問題（污漬或瑕疵）就拿去 Fix Bench，它會依問題用不同工具（噴劑＋刷子、海綿、針線、蒸氣機、染料），衣服上也看得出是哪種問題
 - **衣物流程圖**：[`docs/ClothFlow.md`](docs/ClothFlow.md)；**數值／節奏設計**：[`docs/Balancing.md`](docs/Balancing.md)（每張單耗時怎麼算、什麼時候來客人）
 - 美術：目前是 `PixelArt.cs` 程式產生的像素圖（加了陰影與立體面）；第三方角色素材見下方
 - 選單 `Overwashed > Setup Prototype Scenes / Create Data Assets / Build Mac / Build Windows`
-- Development build 作弊鍵：F1 生訂單、F2 小孩、F3 升級套件、F4 結束回合、F5 機器卡住、F6 肥皂水、F7 VIP、F8 +$500
-- 測試：執行檔加 `-selftest`（衣物流程＋節奏模型）或 `-playtest`（模擬完整遊玩流程：交件、修補、交換、遲到、卡住、滑倒、商店、員工、換房間），結果寫在 Player.log 的 `[SELFTEST]`／`[PLAYTEST]` 行；`[PACING]` 行是每張單的估算耗時
+- Development build 作弊鍵：F1 生訂單、F2 小孩、F3 升級套件、F4 結束回合、F7 VIP、F8 +$500
+- 測試：執行檔加 `-selftest`（衣物流程＋節奏模型）或 `-playtest`（模擬完整遊玩流程：交件、修補、交換、遲到、機器放太久（發霉、起火、滅火）、多件單、袋子、每天的設定、商店、員工、換房間），結果寫在 Player.log 的 `[SELFTEST]`／`[PLAYTEST]` 行；`[PACING]` 行是每張單的估算耗時
 - 新手教學：`Scripts/UI/TutorialPanel.cs`，精簡成 5 頁（← → / A D / Enter 翻頁），主選單 TUTORIAL、暫停選單、第一次開局會自動跳出
 
 ### 11/25 回饋 → 對應改動
@@ -42,12 +45,12 @@ Resources/ -> 其他可能無法分類到上述資料夾的檔案
 |---|---|---|
 | A 助教：Iron 成功的提示更明確 | 成功時 PERFECT! 大字、蒸氣、彈跳、音效、提示下一步；燙太久冒煙 BURNT!；集氣時即時提示 RELEASE NOW! / TOO HOT! | `IronStation` |
 | A 助教：手上的衣服跟 table 上的互換 | 拿著東西對滿的桌子／櫃台／完成的機器／還沒開始的工作台按 Space 會直接交換 | `Station.TrySwap`、`MachineStation` |
-| A 助教：流程更細緻，洗壞不要直接丟 | ★★★ 品質 + 瑕疵 + 修補台，修好從同一步繼續；遲到客人多等一下但付 50% | `ClothBase`、`HoldWorkStation`(Repair)、`OrderManager` |
+| A 助教：流程更細緻，洗壞不要直接丟 | ★★★ 品質 + 瑕疵 + Fix Bench，修好從同一步繼續；遲到客人多等一下但付 50% | `ClothBase`、`HoldWorkStation`(Fix)、`OrderManager` |
 | 物件貼圖更有立體感 | 所有物件／角色加陰影，桌子、櫃台、機器有正面與側面明暗 | `PixelArt`、`Fx.AddShadow` |
 | 訂單用右上角 pop-up + 快捷鍵叫出訂單管理 | 新訂單只在右上角跳出精簡通知約 4 秒後滑走；按 Tab 展開／收合完整訂單列表（每張單的步驟、在哪、耐心、星等、金額），不再固定佔用右側 | `HUD` |
 | 精簡教學 | 10 頁 → 5 頁，流程圖保留 | `TutorialPanel` |
 | 地圖分內外場，穿過門畫面轉換 | 外場有櫃台、紅龍柱、客人 NPC，通往內場的是雙向彈簧門（有人走過就往行進方向擺開、再彈回來），下牆有玻璃拉門的入口；內場只有機器；走過門鏡頭上下滑過去；上方一行顯示「另一個房間」發生的事 | `RoomManager`、`DoorPortal`、`Customer` |
-| 隨機事件補足 | 新增機器卡住、肥皂水滑倒、VIP 客人；事件照最短間隔排，rush 時延後 | `RandomEventManager`、`PuddleStation` |
+| 隨機事件補足 | 新增 VIP 客人；事件照最短間隔排，rush 時延後（原本的機器卡住、肥皂水滑倒後來拿掉了，改成機器放太久會發霉／起火） | `RandomEventManager` |
 | UI 按鈕風格 | 圓角像素面板、按鈕有立體底邊、滑鼠移上去放大、按下去下沉 | `UIFactory`、`HoverGrow` |
 | 金錢使用方式（雇用員工…） | B 商店：雇用 Runner（搬機器、把洗壞的衣服搬到包裝台、送件到 Pickup 櫃台）、Folder（幫忙在包裝台摺衣、幫洗壞的衣服裝袋／去漬），每 30 秒付薪水；機器升級、多一台洗衣機、咖啡角（客人耐心 +25%） | `ShopManager`、`Assistant` |
 | 教授：像 Overcooked 一樣計算耗時，而不是盲目丟衣服 | 依真實走路距離＋工作時間算出每張單的 Busy／Lead 時間；客人耐心由此推算；依一天的時段（含 rush）與玩家實際速度決定何時來客人；事件也照表排。詳見 [`docs/Balancing.md`](docs/Balancing.md) | `PacingModel`、`OrderManager`、`BalanceConfig` |
