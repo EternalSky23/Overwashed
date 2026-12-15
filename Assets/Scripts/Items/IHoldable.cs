@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Anything the player can carry (clothes, upgrade kits). The player carries one at a time.
+/// Anything the player can carry (clothes, upgrade kits). Tools always use the player's hands.
 /// </summary>
 public interface IHoldable
 {

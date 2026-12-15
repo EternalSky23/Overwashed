@@ -1907,9 +1907,91 @@ public class DebugTools : MonoBehaviour
         Application.Quit();
     }
 
+    internal static IEnumerator LaundryEventTest(GameBootstrap game)
+    {
+        yield return null;
+        var events = RandomEventManager.Instance;
+        var player = PlayerController.Instance;
+        events.AutoEvents = false;
+        OrderManager.Instance.AutoSpawn = false;
+        int failures = 0;
+
+        void Check(string name, bool passed)
+        {
+            if (!passed) failures++;
+            Debug.Log($"[EVENTTEST] {(passed ? "PASS" : "FAIL")} {name}");
+        }
+
+        var sample = new GameObject("Test T-shirt").AddComponent<TShirt>();
+        Check("Nano starts", events.Fire(RandomEventManager.EventKind.Nano));
+        Check("Laundry events are exclusive", !events.Fire(RandomEventManager.EventKind.Basket));
+        Check("Wrong step protects stars and leaves the recipe in place",
+            !sample.TryProcess(ProcessStep.MachineDry) && sample.Stars == ClothBase.MaxStars && sample.StepIndex == 0 && !sample.NeedsRepair);
+        sample.Break("test");
+        Check("Nano prevents immediate breakage and allows correct processing",
+            !sample.IsBroken && sample.TryProcess(ProcessStep.MachineWash));
+        events.AdvanceEffect(events.EffectDuration);
+        Check("Normal quality rules return at expiry",
+            !sample.TryProcess(ProcessStep.MachineWash) && sample.Stars == ClothBase.MaxStars - 1 && sample.NeedsRepair);
+        Destroy(sample.gameObject);
+
+        var first = new GameObject("Basket first").AddComponent<TShirt>();
+        var second = new GameObject("Basket second").AddComponent<TShirt>();
+        var third = new GameObject("Basket third").AddComponent<TShirt>();
+        var fourth = new GameObject("Basket fourth").AddComponent<TShirt>();
+        game.Tables[0].ForcePlace(first);
+        game.Tables[1].ForcePlace(second);
+        game.Tables[2].ForcePlace(third);
+        game.Counter.ForcePlace(fourth);
+        Check("Basket starts and can collect three garments", events.Fire(RandomEventManager.EventKind.Basket)
+            && player.TryBasketPickup(game.Tables[0]) && player.TryBasketPickup(game.Tables[1]) && player.TryBasketPickup(game.Tables[2]));
+        Check("Capacity, next garment, both other garments registered, and speed",
+            player.CarryCount == 3 && player.Held == (IHoldable)third && PlayerController.HolderOf(first) == player
+            && PlayerController.HolderOf(second) == player && Mathf.Approximately(player.SpeedMultiplier, 0.6f)
+            && !player.TryBasketPickup(game.Counter) && fourth.CurrentStation == game.Counter);
+        game.Counter.Interact(player);
+        // The counter has free slots. Standard interact deposits the top and leaves two in the basket.
+        Check("Ordinary interaction unloads the top", third.CurrentStation == game.Counter && player.Held == (IHoldable)second);
+        events.AdvanceEffect(events.EffectDuration);
+        Check("Expiry leaves cargo intact and disables collection",
+            player.CarryCount == 2 && !player.TryBasketPickup(game.Counter) && Mathf.Approximately(player.SpeedMultiplier, 0.8f));
+        var swap = new GameObject("Swap target").AddComponent<TShirt>();
+        game.Tables[1].ForcePlace(swap);
+        game.Tables[1].Interact(player);
+        Check("A full table exchanges only the top of the basket",
+            second.CurrentStation == game.Tables[1] && player.Held == (IHoldable)swap && player.CarryCount == 2);
+        game.WasherA.Interact(player);
+        Check("Washer accepts the top and keeps the remaining cargo", swap.CurrentStation == game.WasherA && player.Held == (IHoldable)first);
+
+        Check("Foam selects the running washer", events.Fire(RandomEventManager.EventKind.Foam) && events.Foam != null);
+        if (events.Foam != null)
+        {
+            Vector2 center = events.Foam.transform.position;
+            Check("Warning marks the spill without applying a speed penalty", events.Foam.IsWarning && Mathf.Approximately(events.FloorSpeed(center), 1f));
+            events.AdvanceEffect(GameData.Balance.foamWarning + 0.01f);
+            Check("An active patch slows only players inside its footprint",
+                Mathf.Approximately(events.FloorSpeed(center), GameData.Balance.foamSpeed)
+                && Mathf.Approximately(events.FloorSpeed(center + Vector2.right * 3f), 1f));
+            events.AdvanceEffect(events.EffectRemaining);
+            Check("Expiry removes the patch and its penalty", events.Foam == null && !events.ActiveEffect.HasValue
+                && Mathf.Approximately(events.FloorSpeed(center), 1f));
+        }
+
+        Debug.Log($"[EVENTTEST] DONE fail={failures}");
+        Application.Quit(failures == 0 ? 0 : 1);
+    }
+
     private static float FoldProgress(GameBootstrap g) => g.FoldTable.WorkProgress;
 
     // ---------------- Cheat keys ----------------
+
+    private static void PreviewEvent(RandomEventManager events, RandomEventManager.EventKind kind)
+    {
+        if (events.Fire(kind)) return;
+        HUD.Toast(events.ActiveEffect.HasValue
+            ? "Wait for the current laundry event to finish."
+            : "Start a fresh washer cycle to preview a foam spill.", HUD.Info);
+    }
 
     private void Update()
     {
@@ -1919,6 +2001,13 @@ public class DebugTools : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.F2)) RandomEventManager.Instance.SpawnKid();
         if (Input.GetKeyDown(KeyCode.F3)) RandomEventManager.Instance.SpawnKit();
         if (Input.GetKeyDown(KeyCode.F7)) RandomEventManager.Instance.SpawnVip();
+        if (Time.timeScale > 0f && GameManager.Instance.IsRunning)
+        {
+            var events = RandomEventManager.Instance;
+            if (Input.GetKeyDown(KeyCode.F5)) PreviewEvent(events, RandomEventManager.EventKind.Nano);
+            if (Input.GetKeyDown(KeyCode.F6)) PreviewEvent(events, RandomEventManager.EventKind.Basket);
+            if (Input.GetKeyDown(KeyCode.F9)) PreviewEvent(events, RandomEventManager.EventKind.Foam);
+        }
         if (Input.GetKeyDown(KeyCode.F8)) GameManager.Instance.Cash += 500;
         if (Input.GetKeyDown(KeyCode.F4)) GameManager.Instance.GameTime = 0.1f;
     }
