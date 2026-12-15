@@ -18,6 +18,7 @@ public class CounterStation : Station
     private float halfWidth = 3.5f;
 
     public override bool KidCanReach => !ForPickup;
+    protected override bool CanBasketTake(Slot slot) => !ForPickup && base.CanBasketTake(slot);
     protected override bool AcceptsDefective => true;
     protected override bool AcceptsBroken => true;
 

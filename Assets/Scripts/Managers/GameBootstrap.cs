@@ -105,7 +105,8 @@ public class GameBootstrap : MonoBehaviour
 
         // tests and screenshots: free play (everything, the long round) and their own saved-progress keys.
         // Set before the stations are built: which stations there are depends on the day.
-        if (DebugTools.HasArg("-selftest") || DebugTools.HasArg("-playtest") || DebugTools.HasArg("-autoshot") || DebugTools.HasArg("-dayshot"))
+        bool eventTest = DebugTools.HasArg("-eventtest");
+        if (eventTest || DebugTools.HasArg("-selftest") || DebugTools.HasArg("-playtest") || DebugTools.HasArg("-autoshot") || DebugTools.HasArg("-dayshot"))
         {
             GameData.FreePlay = true;
             GameData.Endless = false;
@@ -156,9 +157,10 @@ public class GameBootstrap : MonoBehaviour
         if (DebugTools.HasArg("-autoshot")) debug.StartGameShots(this);
         if (shotDay >= 0) debug.StartDayShot(shotDay);
         if (DebugTools.HasArg("-playtest")) debug.StartPlaytest(this);
+        if (eventTest) debug.StartCoroutine(DebugTools.LaundryEventTest(this));
 
         // 新手教學: show automatically the first time a round is started (time paused until closed)
-        bool automated = DebugTools.HasArg("-autoshot") || DebugTools.HasArg("-playtest");
+        bool automated = eventTest || DebugTools.HasArg("-autoshot") || DebugTools.HasArg("-playtest");
         if (!automated && (alwaysShowTutorial || !TutorialPanel.HasBeenSeen))
         {
             TutorialPanel.Open(true);

@@ -411,6 +411,12 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     public void AddDefect(Defect d, string reason)
     {
         if (IsBroken) return;
+        if (RandomEventManager.NanoActive)
+        {
+            string next = NextStep.HasValue ? $" Next: {ProcessStepUtil.ShortName(NextStep.Value)}." : "";
+            HUD.Toast($"Nano shield protected {DisplayName}.{next}", HUD.Info);
+            return;
+        }
         stars--;
         if (stars <= 0)
         {
@@ -452,6 +458,11 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
 
     public void Break(string reason)
     {
+        if (RandomEventManager.NanoActive)
+        {
+            HUD.Toast($"Nano shield protected {DisplayName}.", HUD.Info);
+            return;
+        }
         if (IsBroken) return;
         BrokenReason = reason;
         defects.Clear();

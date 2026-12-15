@@ -112,6 +112,73 @@ public static class PixelArt
 
     // ---------------- Sprites ----------------
 
+    private static Sprite FoamPatch()
+    {
+        return Make(48, 24, 16, p =>
+        {
+            for (int y = 0; y < p.H; y++)
+            {
+                for (int x = 0; x < p.W; x++)
+                {
+                    float dx = (x + 0.5f - p.W * 0.5f) / (p.W * 0.5f);
+                    float dy = (y + 0.5f - p.H * 0.5f) / (p.H * 0.5f);
+                    float distance = dx * dx + dy * dy;
+                    if (distance > 1f) continue;
+                    if (distance > 0.8f)
+                        p.Set(x, y, (x + y) % 5 < 3 ? C(208, 246, 255, 242) : C(77, 178, 217, 200));
+                    else
+                        p.Set(x, y, C(105, 201, 225, 170));
+                }
+            }
+            p.Circle(12f, 13f, 4.2f, C(211, 244, 249, 190));
+            p.Circle(17f, 11f, 3.1f, C(223, 249, 255, 220));
+            p.Circle(26f, 16f, 4.5f, C(227, 250, 255, 226));
+            p.Circle(30f, 10f, 3.3f, C(220, 249, 255, 205));
+            p.Circle(37f, 13f, 2.5f, C(210, 245, 255, 215));
+            p.Rect(11, 14, 3, 1, C(255, 255, 255, 220));
+            p.Rect(25, 17, 3, 1, C(255, 255, 255, 225));
+        });
+    }
+
+    private static Sprite EventNano()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Box(4, 2, 8, 9, C(78, 191, 165), C(141, 242, 203));
+            p.Rect(6, 11, 4, 2, C(154, 237, 216));
+            p.Rect(5, 13, 6, 2, C(221, 255, 243));
+            p.Rect(6, 5, 4, 4, C(211, 255, 231));
+            p.Set(8, 8, C(255, 255, 255));
+        });
+    }
+
+    private static Sprite EventBasket()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Rect(5, 10, 6, 2, C(211, 178, 254));
+            p.Rect(4, 9, 2, 3, C(211, 178, 254));
+            p.Rect(10, 9, 2, 3, C(211, 178, 254));
+            p.Box(2, 4, 12, 6, C(147, 107, 200), C(218, 189, 251));
+            p.Rect(3, 5, 10, 1, C(173, 137, 222));
+            p.Rect(5, 6, 1, 2, C(221, 198, 255));
+            p.Rect(8, 6, 1, 2, C(221, 198, 255));
+            p.Rect(11, 6, 1, 2, C(221, 198, 255));
+        });
+    }
+
+    private static Sprite EventFoam()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Circle(6f, 7f, 4.5f, C(125, 220, 248));
+            p.Circle(11f, 6f, 3.5f, C(105, 192, 234));
+            p.Circle(11f, 12f, 2.4f, C(167, 231, 252));
+            p.Rect(4, 8, 2, 1, C(237, 252, 255));
+            p.Set(10, 12, C(237, 252, 255));
+        });
+    }
+
     private static Sprite Build(string key)
     {
         if (key.StartsWith("swing_door_front_")) return SwingDoor(int.Parse(key.Substring("swing_door_front_".Length)), true);
@@ -143,6 +210,10 @@ public static class PixelArt
             // sewing needle (silver, eye at the top, a red thread tail) and one stitch of thread
             case "needle": return Make(4, 9, 16, p => { p.VLine(1, 0, 7, C(210, 215, 225)); p.Set(1, 0, C(150, 155, 165)); p.Set(1, 7, Outline); p.Set(1, 8, C(210, 215, 225)); p.Set(2, 8, C(220, 70, 70)); p.Set(3, 7, C(220, 70, 70)); });
             case "stitch": return Make(3, 2, 16, p => { p.Rect(0, 0, 3, 1, C(60, 40, 60)); p.Rect(0, 1, 3, 1, C(250, 240, 210)); });
+            case "foam_patch": return FoamPatch();
+            case "event_nano": return EventNano();
+            case "event_basket": return EventBasket();
+            case "event_foam": return EventFoam();
             case "foam_s": return Make(3, 3, 16, p => { p.Rect(0, 1, 3, 1, C(235, 245, 255)); p.Rect(1, 0, 1, 3, C(235, 245, 255)); p.Set(1, 1, C(255, 255, 255)); });
             case "foam_l": return Make(5, 5, 16, p => { p.Circle(2f, 2f, 2.3f, C(200, 228, 248)); p.Circle(2f, 2f, 1.5f, C(250, 252, 255)); p.Set(1, 3, C(255, 255, 255)); });
             case "iron": return IronBoard();
