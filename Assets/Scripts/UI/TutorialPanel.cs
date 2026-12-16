@@ -96,7 +96,7 @@ public class TutorialPanel : MonoBehaviour
                 new TutorialCard("Nano Detergent", "Protects clothing quality.\nFollow the recipe as usual.", "event_nano"),
                 new TutorialCard("Double-Deck Basket", "Press <b>Q</b> (<b>Y</b> for P2) to stack.\nCarry 3. Extra pieces slow you.", "event_basket"),
                 new TutorialCard("Foam Apocalypse", "Foam slows you down.\nWalk around the spill.", "event_foam"),
-                new TutorialCard("Blackout", "The shop lights dim briefly.\nKeep working as usual.", "event_blackout"),
+                new TutorialCard("Blackout", "Only the area around you is lit.\nKeep working as usual.", "event_blackout"),
             },
         },
     };

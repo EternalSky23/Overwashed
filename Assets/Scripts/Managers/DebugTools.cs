@@ -1977,25 +1977,79 @@ public class DebugTools : MonoBehaviour
                 && Mathf.Approximately(events.FloorSpeed(center), 1f));
         }
 
-        var dimmer = HUD.Instance.Canvas.transform.Find("Blackout lighting").GetComponent<UnityEngine.UI.Image>();
+        var dimmer = HUD.Instance.Canvas.transform.Find("Blackout lighting").GetComponent<UnityEngine.UI.RawImage>();
         var pendingOrder = OrderManager.Instance.SpawnOrder(ClothType.TShirt, false, game.Counter);
         float orderTimeBeforeBlackout = pendingOrder.TimeLeft;
         float elapsedBeforeBlackout = GameManager.Instance.Elapsed;
         float washLeftBeforeBlackout = game.WasherA.ProcessingSecondsLeft;
         Check("Blackout starts", events.Fire(RandomEventManager.EventKind.Blackout));
         yield return new WaitForSeconds(0.2f);
-        Check("Blackout shade is visible and does not block interaction", dimmer.enabled && !dimmer.raycastTarget);
+        Check("Blackout mask is active and does not block interaction", dimmer.isActiveAndEnabled && !dimmer.raycastTarget);
+        Check("Blackout renders round bright openings with black pixels outside", HasBlackoutCircles(dimmer));
+        var centerBeforeMove = dimmer.material.GetVector("_Spotlight1");
+        Check("Solo blackout only has one active spotlight", centerBeforeMove.z > 0f &&
+            dimmer.material.GetVector("_Spotlight2").z == 0f);
         Check("Blackout keeps the shift, order, washer and movement running",
             GameManager.Instance.Elapsed > elapsedBeforeBlackout &&
             pendingOrder.TimeLeft < orderTimeBeforeBlackout &&
             game.WasherA.ProcessingSecondsLeft < washLeftBeforeBlackout &&
             Mathf.Approximately(player.SpeedMultiplier, 1f));
+        player.Teleport((Vector2)player.transform.position + Vector2.right);
+        yield return new WaitForSeconds(0.1f);
+        var centerAfterMove = dimmer.material.GetVector("_Spotlight1");
+        var projectedPlayer = Camera.main.WorldToViewportPoint(player.transform.position + Vector3.up * 0.12f);
+        Check("The first opening follows the moved player",
+            centerAfterMove.x > centerBeforeMove.x + 0.01f &&
+            Vector2.Distance(new Vector2(centerAfterMove.x, centerAfterMove.y), projectedPlayer) < 0.002f);
+
+        var secondPlayer = PlayerController.Spawn(1, (Vector2)player.transform.position + Vector2.left * 3f);
+        yield return new WaitForSeconds(0.1f);
+        var partnerCenter = dimmer.material.GetVector("_Spotlight2");
+        var primaryCenter = dimmer.material.GetVector("_Spotlight1");
+        Check("The second player gets a separate opening", partnerCenter.z > 0f && partnerCenter.x < primaryCenter.x);
+        Destroy(secondPlayer.gameObject);
+
         events.AdvanceEffect(events.EffectRemaining);
         yield return null;
-        Check("Shop lighting returns at expiry", !dimmer.enabled && !events.ActiveEffect.HasValue);
+        Check("Shop lighting returns at expiry", !dimmer.isActiveAndEnabled && !events.ActiveEffect.HasValue);
 
         Debug.Log($"[EVENTTEST] DONE fail={failures}");
         Application.Quit(failures == 0 ? 0 : 1);
+    }
+
+    private static bool HasBlackoutCircles(UnityEngine.UI.RawImage image)
+    {
+        if (image.material.shader.name != "Overwashed/BlackoutMask") return false;
+
+        const int width = 160;
+        const int height = 80;
+        var target = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
+        var previous = RenderTexture.active;
+        var pixels = new Texture2D(width, height, TextureFormat.RGB24, false, true);
+        var material = new Material(image.material);
+        try
+        {
+            material.SetFloat("_ScreenAspect", (float)width / height);
+            material.SetVector("_Spotlight1", new Vector4(0.25f, 0.35f, 0.16f, 0f));
+            material.SetVector("_Spotlight2", new Vector4(0.75f, 0.65f, 0.16f, 0f));
+            RenderTexture.active = target;
+            GL.Clear(false, true, Color.white);
+            Graphics.Blit(Texture2D.whiteTexture, target, material);
+            RenderTexture.active = target;
+            pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+
+            return pixels.GetPixel(40, 28).r > 0.98f && pixels.GetPixel(120, 52).r > 0.98f
+                && pixels.GetPixel(48, 28).r > 0.98f && pixels.GetPixel(40, 36).r > 0.98f
+                && pixels.GetPixel(56, 28).r < 0.02f && pixels.GetPixel(40, 44).r < 0.02f
+                && pixels.GetPixel(80, 40).r < 0.02f && pixels.GetPixel(2, 78).r < 0.02f;
+        }
+        finally
+        {
+            RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(target);
+            Destroy(pixels);
+            Destroy(material);
+        }
     }
 
     private static float FoldProgress(GameBootstrap g) => g.FoldTable.WorkProgress;
