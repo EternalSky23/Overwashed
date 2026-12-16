@@ -10,7 +10,9 @@ internal sealed class LaundryEventHUD
     private static readonly Color Mint = new Color32(120, 243, 202, 255);
     private static readonly Color Lilac = new Color32(219, 184, 255, 255);
     private static readonly Color Cyan = new Color32(141, 224, 255, 255);
+    private static readonly Color Gold = new Color32(255, 209, 138, 255);
 
+    private readonly Image blackoutShade;
     private readonly Image card;
     private readonly Image icon;
     private readonly Image accent;
@@ -22,6 +24,11 @@ internal sealed class LaundryEventHUD
 
     internal LaundryEventHUD(Transform parent)
     {
+        // Dim the scene beneath the HUD, including sprites with unlit materials.
+        blackoutShade = UIFactory.Stretch(parent, "Blackout lighting", new Color(0.025f, 0.045f, 0.10f, 0.60f), false);
+        blackoutShade.transform.SetAsFirstSibling();
+        blackoutShade.enabled = false;
+
         var topLeft = new Vector2(0f, 1f);
         card = UIFactory.Round(UIFactory.Panel(parent, "Laundry Event", Surface, topLeft, topLeft, topLeft,
             new Vector2(20f, -111f), new Vector2(458f, 100f)));
@@ -58,13 +65,15 @@ internal sealed class LaundryEventHUD
     internal void Refresh(bool visible)
     {
         var events = RandomEventManager.Instance;
-        bool showing = visible && events != null && events.ActiveEffect.HasValue;
+        var effect = events != null ? events.ActiveEffect : null;
+        blackoutShade.enabled = effect == EventKind.Blackout;
+        bool showing = visible && effect.HasValue;
         card.gameObject.SetActive(showing);
         if (showing)
         {
             Color color;
             string iconKey;
-            switch (events.ActiveEffect.Value)
+            switch (effect.Value)
             {
                 case EventKind.Nano:
                     title.text = "Nano Detergent";
@@ -77,6 +86,12 @@ internal sealed class LaundryEventHUD
                     instruction.text = "Carry 3 pieces. Each extra slows you.";
                     color = Lilac;
                     iconKey = "event_basket";
+                    break;
+                case EventKind.Blackout:
+                    title.text = "Blackout";
+                    instruction.text = "The shop lights are out.";
+                    color = Gold;
+                    iconKey = "event_blackout";
                     break;
                 default:
                     title.text = "Foam Apocalypse";
