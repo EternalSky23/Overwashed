@@ -12,7 +12,7 @@ internal sealed class LaundryEventHUD
     private static readonly Color Cyan = new Color32(141, 224, 255, 255);
     private static readonly Color Gold = new Color32(255, 209, 138, 255);
 
-    private readonly Image blackoutShade;
+    private readonly BlackoutMask blackoutMask;
     private readonly Image card;
     private readonly Image icon;
     private readonly Image accent;
@@ -24,11 +24,6 @@ internal sealed class LaundryEventHUD
 
     internal LaundryEventHUD(Transform parent)
     {
-        // Dim the scene beneath the HUD, including sprites with unlit materials.
-        blackoutShade = UIFactory.Stretch(parent, "Blackout lighting", new Color(0.025f, 0.045f, 0.10f, 0.60f), false);
-        blackoutShade.transform.SetAsFirstSibling();
-        blackoutShade.enabled = false;
-
         var topLeft = new Vector2(0f, 1f);
         card = UIFactory.Round(UIFactory.Panel(parent, "Laundry Event", Surface, topLeft, topLeft, topLeft,
             new Vector2(20f, -111f), new Vector2(458f, 100f)));
@@ -60,13 +55,14 @@ internal sealed class LaundryEventHUD
 
         baskets = new BasketView[GameData.Players > 1 ? 2 : 1];
         for (int i = 0; i < baskets.Length; i++) baskets[i] = new BasketView(parent, i);
+        blackoutMask = BlackoutMask.Create(parent);
     }
 
     internal void Refresh(bool visible)
     {
         var events = RandomEventManager.Instance;
         var effect = events != null ? events.ActiveEffect : null;
-        blackoutShade.enabled = effect == EventKind.Blackout;
+        blackoutMask.gameObject.SetActive(effect == EventKind.Blackout);
         bool showing = visible && effect.HasValue;
         card.gameObject.SetActive(showing);
         if (showing)
