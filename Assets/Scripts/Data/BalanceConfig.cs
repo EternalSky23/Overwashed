@@ -165,6 +165,9 @@ public class BalanceConfig : ScriptableObject
     public float vipGap = 90f;
     [Tooltip("Power cut: the breaker trips at most every N seconds (only while a machine is running).")]
     public float powerGap = 150f;
+    [Tooltip("Blind steam (bad event): at most every N seconds steam hides what every cloth is for steamTime seconds.")]
+    public float steamGap = 90f;
+    public float steamTime = 10f;
     [Tooltip("Lavender haze (bad event): at most every N seconds the controls are reversed for lavenderTime seconds.")]
     public float lavenderGap = 75f;
     public float lavenderTime = 7f;

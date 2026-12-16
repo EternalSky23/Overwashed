@@ -332,6 +332,14 @@ public class DebugTools : MonoBehaviour
                 p.Teleport(was);
             }
         }
+        // blind steam: clouds of steam, every cloth wrapped in a puff, fogged order cards
+        if (RandomEventManager.Instance.StartSteam(true))
+        {
+            yield return new WaitForSeconds(1.5f);
+            yield return ShotNow("03t_blind_steam.png");
+            BlindSteam.Instance.End();
+            yield return new WaitForSeconds(1.5f);
+        }
         // lavender haze: purple, swaying, "???" over the boss
         if (RandomEventManager.Instance.StartLavender(true))
         {
@@ -1100,6 +1108,25 @@ public class DebugTools : MonoBehaviour
             if (held != null) Destroy(held.gameObject);
             if (kept != null) p.Hold(kept);
             p.Teleport(was);
+        }
+
+        // ---- blind steam: every cloth looks like a "?" box for a while ----
+        {
+            var so = om.SpawnOrder(ClothType.Shirt, false, g.Tables[0]);
+            var sc = so.Cloth;
+            var body = sc.GetComponent<SpriteRenderer>();
+            string normal = body.sprite.name;
+            Check("Blind steam starts", RandomEventManager.Instance.StartSteam(true) && BlindSteam.Active);
+            yield return null;
+            Check("In the steam a cloth is wrapped in a steam puff", body.sprite == PixelArt.Get("steam_puff") || body.sprite == PixelArt.Get("steam_puff_b"));
+            Check("Only one steam at a time", !RandomEventManager.Instance.StartSteam(true));
+            for (float t = 0f; t < GameData.Balance.steamTime + 1f && BlindSteam.Active; t += Time.deltaTime) yield return null;
+            yield return null;
+            Check("The steam clears: the cloth looks like itself again", !BlindSteam.Active && body.sprite != PixelArt.Get("steam_puff") && body.sprite != PixelArt.Get("steam_puff_b"));
+            var dd = DayConfig.Defaults();
+            Check("Days: blind steam from Day 4 (and Endless)", !dd[2].steam && dd[3].steam && DayConfig.EndlessDefault().steam);
+            var tn = g.Tables[0].NpcTake(sc);
+            if (tn != null) Destroy(sc.gameObject);
         }
 
         // ---- lavender haze: the controls are reversed for a few seconds ----
@@ -2193,6 +2220,7 @@ public class DebugTools : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.F11)) RandomEventManager.Instance.SpawnFoam(true);
         if (Input.GetKeyDown(KeyCode.F12)) RandomEventManager.Instance.StartOverclock(true);
         if (Input.GetKeyDown(KeyCode.F5)) RandomEventManager.Instance.StartLavender(true);
+        if (Input.GetKeyDown(KeyCode.F6)) RandomEventManager.Instance.StartSteam(true);
         if (Input.GetKeyDown(KeyCode.F8)) GameManager.Instance.Cash += 500;
         if (Input.GetKeyDown(KeyCode.F4)) GameManager.Instance.GameTime = 0.1f;
     }

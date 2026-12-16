@@ -11,6 +11,7 @@ using UnityEngine;
 ///  - Foam          : a running washer foams over, the floor in front of it is slippery for a while.
 ///  - Overclock     : a machine runs 4x faster, but shoots each finished cloth out of its door.
 ///  - Lavender haze : the controls are reversed for a few seconds, the world turns purple and sways.
+///  - Blind steam   : every cloth looks like a "?" box for a few seconds, the order cards are fogged too.
 ///
 /// Every event has a minimum gap (BalanceConfig), events never come closer than 12 s to each other,
 /// and they are postponed while the player load (OrderManager.Load) is above eventMaxLoad, so a rush
@@ -20,7 +21,7 @@ public class RandomEventManager : MonoBehaviour
 {
     public static RandomEventManager Instance { get; private set; }
 
-    public enum EventKind { Kid, Kit, Vip, Power, Focus, Foam, Overclock, Lavender }
+    public enum EventKind { Kid, Kit, Vip, Power, Focus, Foam, Overclock, Lavender, Steam }
 
     private Vector2 entrance;
     private Vector2[] floorPoints;
@@ -49,6 +50,7 @@ public class RandomEventManager : MonoBehaviour
         timers[EventKind.Foam] = B.foamGap * Random.Range(0.6f, 0.9f);
         timers[EventKind.Overclock] = B.overclockGap * Random.Range(0.6f, 0.9f);
         timers[EventKind.Lavender] = B.lavenderGap * Random.Range(0.6f, 0.9f);
+        timers[EventKind.Steam] = B.steamGap * Random.Range(0.6f, 0.9f);
     }
 
     private void OnDestroy()
@@ -67,6 +69,7 @@ public class RandomEventManager : MonoBehaviour
             case EventKind.Foam: return B.foamGap;
             case EventKind.Overclock: return B.overclockGap;
             case EventKind.Lavender: return B.lavenderGap;
+            case EventKind.Steam: return B.steamGap;
             default: return B.vipGap;
         }
     }
@@ -113,6 +116,7 @@ public class RandomEventManager : MonoBehaviour
             case EventKind.Foam: return SpawnFoam() != null;
             case EventKind.Overclock: return StartOverclock() != null;
             case EventKind.Lavender: return StartLavender();
+            case EventKind.Steam: return StartSteam();
         }
         return false;
     }
@@ -207,6 +211,14 @@ public class RandomEventManager : MonoBehaviour
     {
         if (LavenderHaze.Instance == null || LavenderHaze.Active || FocusTime.Active) return false;
         return LavenderHaze.Instance.Begin();
+    }
+
+    /// <summary>Blind steam - only with clothes in the shop to mix up.</summary>
+    public bool StartSteam(bool force = false)
+    {
+        if (BlindSteam.Instance == null || BlindSteam.Active) return false;
+        if (!force && (OrderManager.Instance == null || OrderManager.Instance.ActiveOrders.Count < 2)) return false;
+        return BlindSteam.Instance.Begin();
     }
 
     public Order SpawnVip()

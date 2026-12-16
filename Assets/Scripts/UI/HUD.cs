@@ -587,6 +587,17 @@ public class HUD : MonoBehaviour
         tk.Frame.enabled = held;
         if (held) tk.Frame.color = PlayerController.TwoPlayers ? holder.TagColor : HeldFrame;
         if (held) tk.Frame.rectTransform.localScale = Vector3.one * (1f + 0.015f * Mathf.Sin(Time.unscaledTime * 7f));
+        if (BlindSteam.Active) Fog(tk, o, vip, pay);
+    }
+
+    /// <summary>Blind steam: the card shows no cloth, no steps, no place - only the order, the pay and the time.</summary>
+    private static void Fog(Ticket tk, Order o, string vip, int pay)
+    {
+        tk.Icon.sprite = PixelArt.Get("steam_puff");
+        tk.Title.text = $"{vip}<b>???</b>  <size=20>${pay}</size>";
+        tk.Steps.text = "<i>Lost in the steam...</i>";
+        tk.Frame.enabled = false; // no hint which card the box in your hands belongs to
+        tk.Where.text = "@ ???" + (o.Late ? "  <color=#D04030><b>CUSTOMER WAITING!</b></color>" : $"  <color=#6A7080>back in {Mathf.CeilToInt(o.TimeLeft)}s</color>");
     }
 
     /// <summary>An order of several clothes: "#7 3 clothes $250", then one line per cloth with its next step.</summary>
@@ -619,6 +630,7 @@ public class HUD : MonoBehaviour
         tk.Frame.enabled = holder != null;
         if (holder != null) tk.Frame.color = PlayerController.TwoPlayers ? holder.TagColor : HeldFrame;
         if (tk.Frame.enabled) tk.Frame.rectTransform.localScale = Vector3.one * (1f + 0.015f * Mathf.Sin(Time.unscaledTime * 7f));
+        if (BlindSteam.Active) Fog(tk, o, vip, OrderManager.OrderPayout(o));
     }
 
     /// <summary>One cloth of an order of several, in a few words: what to do with it next.</summary>

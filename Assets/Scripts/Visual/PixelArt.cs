@@ -258,6 +258,9 @@ public static class PixelArt
             case "breaker": return BreakerBox();
             case "foam_blob": return FoamBlob(false);
             case "floor_drain": return FloorDrain();
+            case "steam_puff": return SteamPuff(false);
+            case "steam_puff_b": return SteamPuff(true);
+            case "steam_cloud": return SteamCloud();
             case "foam_blob_b": return FoamBlob(true);
             case "breaker_lever": return Make(5, 3, 16, p => { p.Box(0, 0, 5, 3, C(230, 230, 236), Outline); p.HLine(1, 3, 1, C(255, 255, 255)); });
             case "smoke": return Make(6, 6, 16, p => p.Circle(3, 3, 2.8f, C(120, 120, 130, 200)));
@@ -1557,6 +1560,32 @@ public static class PixelArt
             var y = C(250, 210, 60);
             p.Set(4, 11, y); p.Set(3, 10, y); p.Set(4, 10, y); p.Set(5, 10, y); p.Set(4, 9, y); p.Set(3, 8, y);
             p.Set(5, 11, y); p.Set(5, 12, y);
+        });
+    }
+
+    /// <summary>A thick puff of steam the size of a cloth (two frames that swirl).</summary>
+    private static Sprite SteamPuff(bool alt)
+    {
+        return Make(16, 14, 16, p =>
+        {
+            var edge = C(185, 195, 210); var white = C(245, 248, 252); var shade = C(215, 222, 232);
+            var puffs = alt
+                ? new[] { (4.5f, 6f, 3.8f), (10.5f, 5.5f, 4.2f), (7.5f, 9.5f, 3.6f), (12f, 9f, 2.6f) }
+                : new[] { (4f, 7f, 3.5f), (10f, 6f, 4.4f), (8f, 10f, 3.4f), (3.5f, 10.5f, 2.2f) };
+            foreach (var (x, y, r) in puffs) p.Circle(x, y, r + 0.9f, edge);
+            foreach (var (x, y, r) in puffs) p.Circle(x, y, r, white);
+            foreach (var (x, y, r) in puffs) p.Circle(x + r * 0.3f, y - r * 0.35f, r * 0.5f, shade);
+        });
+    }
+
+    /// <summary>A big soft puff of steam (semi-transparent white).</summary>
+    private static Sprite SteamCloud()
+    {
+        return Make(32, 20, 16, p =>
+        {
+            var a = C(255, 255, 255, 120); var b = C(255, 255, 255, 190);
+            p.Circle(9f, 9f, 7.5f, a); p.Circle(18f, 11f, 8.5f, a); p.Circle(25f, 8f, 6.5f, a);
+            p.Circle(10f, 9f, 5f, b); p.Circle(18f, 11f, 6f, b); p.Circle(24f, 8f, 4f, b);
         });
     }
 

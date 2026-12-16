@@ -568,6 +568,7 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
 
     private void UpdateTag()
     {
+        if (BlindSteam.Active && !hidden) { if (tagChip != null) tagChip.gameObject.SetActive(false); return; }
         // on the Bag Rack the rack itself shows "2/3" over each hook (the tags would overlap there)
         bool show = MultiOrder && !hidden && BagCarrier == null && !(CurrentStation is BagRackStation);
         if (!show)
@@ -786,11 +787,28 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
         RefreshVisual();
     }
 
+    /// <summary>Redraw (a random event changed how clothes look).</summary>
+    public void RefreshLook() => RefreshVisual();
+
     private void RefreshVisual()
     {
         if (bodyRenderer == null) return;
         bodyRenderer.enabled = !hidden;
         if (restShadow != null) restShadow.enabled = resting && !hidden;
+        if (!hidden && BlindSteam.Active)
+        {
+            // blind steam: wrapped in a puff of steam - no type, stars, stain, bag or order tag
+            stainRenderer.enabled = brokenRenderer.enabled = defectRenderer.enabled = false;
+            foreach (var m in markRenderers) m.enabled = false;
+            fadeRenderer.enabled = false;
+            foreach (var r in starRenderers) r.enabled = false;
+            if (bagRenderer != null) bagRenderer.enabled = false;
+            if (tagChip != null) tagChip.gameObject.SetActive(false);
+            bodyRenderer.color = Color.white;
+            bodyRenderer.sprite = PixelArt.Get(BlindSteam.PuffKey);
+            if (restShadow != null) restShadow.sprite = bodyRenderer.sprite;
+            return;
+        }
         if (hidden)
         {
             stainRenderer.enabled = brokenRenderer.enabled = defectRenderer.enabled = false;
