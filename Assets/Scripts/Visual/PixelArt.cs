@@ -179,6 +179,32 @@ public static class PixelArt
         });
     }
 
+    private static Sprite EventBlackout()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Circle(8f, 9.5f, 5.5f, C(115, 124, 156));
+            p.Circle(8f, 9.5f, 4.3f, C(53, 64, 92));
+            p.Rect(6, 3, 4, 3, C(115, 124, 156));
+            p.Rect(6, 3, 4, 1, C(232, 174, 104));
+            p.Rect(7, 2, 2, 1, C(232, 174, 104));
+            for (int x = 2; x < 14; x++)
+                p.Rect(x, 14 - x / 2, 1, 2, C(255, 218, 146));
+        });
+    }
+
+    private static Sprite OrderCard()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Box(1, 3, 14, 10, C(233, 241, 247), C(88, 126, 160));
+            p.Rect(3, 8, 4, 3, C(106, 163, 204));
+            p.HLine(9, 12, 10, C(86, 110, 137));
+            p.HLine(9, 12, 8, C(142, 161, 178));
+            p.HLine(3, 12, 5, C(104, 178, 156));
+        });
+    }
+
     private static Sprite Build(string key)
     {
         if (key.StartsWith("swing_door_front_")) return SwingDoor(int.Parse(key.Substring("swing_door_front_".Length)), true);
@@ -214,6 +240,8 @@ public static class PixelArt
             case "event_nano": return EventNano();
             case "event_basket": return EventBasket();
             case "event_foam": return EventFoam();
+            case "event_blackout": return EventBlackout();
+            case "order_card": return OrderCard();
             case "foam_s": return Make(3, 3, 16, p => { p.Rect(0, 1, 3, 1, C(235, 245, 255)); p.Rect(1, 0, 1, 3, C(235, 245, 255)); p.Set(1, 1, C(255, 255, 255)); });
             case "foam_l": return Make(5, 5, 16, p => { p.Circle(2f, 2f, 2.3f, C(200, 228, 248)); p.Circle(2f, 2f, 1.5f, C(250, 252, 255)); p.Set(1, 3, C(255, 255, 255)); });
             case "iron": return IronBoard();

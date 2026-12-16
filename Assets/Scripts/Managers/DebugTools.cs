@@ -1977,6 +1977,23 @@ public class DebugTools : MonoBehaviour
                 && Mathf.Approximately(events.FloorSpeed(center), 1f));
         }
 
+        var dimmer = HUD.Instance.Canvas.transform.Find("Blackout lighting").GetComponent<UnityEngine.UI.Image>();
+        var pendingOrder = OrderManager.Instance.SpawnOrder(ClothType.TShirt, false, game.Counter);
+        float orderTimeBeforeBlackout = pendingOrder.TimeLeft;
+        float elapsedBeforeBlackout = GameManager.Instance.Elapsed;
+        float washLeftBeforeBlackout = game.WasherA.ProcessingSecondsLeft;
+        Check("Blackout starts", events.Fire(RandomEventManager.EventKind.Blackout));
+        yield return new WaitForSeconds(0.2f);
+        Check("Blackout shade is visible and does not block interaction", dimmer.enabled && !dimmer.raycastTarget);
+        Check("Blackout keeps the shift, order, washer and movement running",
+            GameManager.Instance.Elapsed > elapsedBeforeBlackout &&
+            pendingOrder.TimeLeft < orderTimeBeforeBlackout &&
+            game.WasherA.ProcessingSecondsLeft < washLeftBeforeBlackout &&
+            Mathf.Approximately(player.SpeedMultiplier, 1f));
+        events.AdvanceEffect(events.EffectRemaining);
+        yield return null;
+        Check("Shop lighting returns at expiry", !dimmer.enabled && !events.ActiveEffect.HasValue);
+
         Debug.Log($"[EVENTTEST] DONE fail={failures}");
         Application.Quit(failures == 0 ? 0 : 1);
     }
@@ -2007,6 +2024,7 @@ public class DebugTools : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.F5)) PreviewEvent(events, RandomEventManager.EventKind.Nano);
             if (Input.GetKeyDown(KeyCode.F6)) PreviewEvent(events, RandomEventManager.EventKind.Basket);
             if (Input.GetKeyDown(KeyCode.F9)) PreviewEvent(events, RandomEventManager.EventKind.Foam);
+            if (Input.GetKeyDown(KeyCode.F10)) PreviewEvent(events, RandomEventManager.EventKind.Blackout);
         }
         if (Input.GetKeyDown(KeyCode.F8)) GameManager.Instance.Cash += 500;
         if (Input.GetKeyDown(KeyCode.F4)) GameManager.Instance.GameTime = 0.1f;

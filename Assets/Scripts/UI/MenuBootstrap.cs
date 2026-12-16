@@ -39,19 +39,19 @@ public class MenuBootstrap : MonoBehaviour
         UIFactory.Button(cover.transform, "TUTORIAL", new Vector2(-122, -179), new Vector2(224, 66), new Color32(51, 72, 102, 255), () => TutorialPanel.Open(false));
         UIFactory.Button(cover.transform, "QUIT", new Vector2(122, -179), new Vector2(224, 66), new Color32(51, 72, 102, 255), Quit);
 
-        string[] iconKeys = { "event_nano", "event_basket", "event_foam" };
-        string[] eventNames = { "Nano Detergent", "Double-Deck Basket", "Foam Apocalypse" };
+        string[] iconKeys = { "event_nano", "event_basket", "event_foam", "event_blackout" };
+        string[] eventNames = { "Nano Detergent", "Double-Deck Basket", "Foam Apocalypse", "Blackout" };
         for (int i = 0; i < eventNames.Length; i++)
         {
-            float x = (i - 1) * 285f;
+            float x = (i - (eventNames.Length - 1) * 0.5f) * 255f;
             var chip = UIFactory.Card(cover.transform, eventNames[i], new Color32(28, 45, 66, 255),
-                new Vector2(x, -304), new Vector2(268, 64), false);
+                new Vector2(x, -304), new Vector2(241, 64), false);
             var icon = UIFactory.Panel(chip.transform, "Event icon", Color.white, center, center, center,
-                new Vector2(-100, 0), new Vector2(30, 30));
+                new Vector2(-92, 0), new Vector2(28, 28));
             icon.sprite = PixelArt.Get(iconKeys[i]);
             icon.preserveAspect = true;
-            UIFactory.Label(chip.transform, "Event name", eventNames[i], 21, new Color32(190, 214, 233, 255), TextAnchor.MiddleLeft,
-                center, center, center, new Vector2(20, 0), new Vector2(198, 44));
+            UIFactory.Label(chip.transform, "Event name", eventNames[i], 20, new Color32(190, 214, 233, 255), TextAnchor.MiddleLeft,
+                center, center, center, new Vector2(19, 0), new Vector2(173, 44));
         }
 
         bool eventTest = DebugTools.HasArg("-eventtest");

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -13,65 +12,92 @@ public class TutorialPanel : MonoBehaviour
 {
     private const string SeenKey = "Overwashed.TutorialSeen";
 
-    private class Page
+    private sealed class Page
     {
         public string Title;
-        public string Body;
-        public string[] Icons;
-        public string[] IconCaptions;
-        public bool FlowChart; // draw the cloth flow chart instead of icons + text
+        public string Intro;
+        public TutorialCard[] Cards;
     }
 
-    // Short tutorial (feedback: 精簡教學) - 5 pages, details are learned while playing.
-    private static readonly List<Page> Pages = new List<Page>
+    private sealed class TutorialCard
+    {
+        public readonly string Title;
+        public readonly string Description;
+        public readonly string Icon;
+        public readonly string Key;
+
+        public TutorialCard(string title, string description, string icon = null, string key = null)
+        {
+            Title = title;
+            Description = description;
+            Icon = icon;
+            Key = key;
+        }
+    }
+
+    private static readonly Page[] Pages =
     {
         new Page
         {
-            Title = "Welcome to OVERWASHED!",
-            Body = "Run a laundromat for one day (<b>10 minutes</b>). Wash every cloth the <b>right way</b> and hand it back before the customer loses patience.\n\n" +
-                   "<b>WASD</b> move    <b>Space</b> pick up / put down / swap    <b>E</b> or <b>click</b> work (hold / mash)\n" +
-                   "<b>Tab</b> order list    <b>B</b> shop    <b>Esc</b> pause",
-            Icons = new[] { "player", "washer", "cloth_shirt_folded" },
-            IconCaptions = new[] { "You", "Machines", "Happy customer" },
+            Title = "Run the Laundromat",
+            Intro = "Finish each order before the customer returns.",
+            Cards = new[]
+            {
+                new TutorialCard("Move", "Walk around the shop.", key: "WASD"),
+                new TutorialCard("Carry", "Pick up, drop or swap clothes.", key: "SPACE"),
+                new TutorialCard("Work", "Tap or hold at a station.\nMouse clicks also work.", key: "E"),
+                new TutorialCard("Pause", "Open the pause menu.", key: "ESC"),
+            },
         },
         new Page
         {
             Title = "Front Desk & Workshop",
-            Body = "Customers queue at the <b>Drop-off</b> counter in the FRONT DESK and ring the <b>bell</b> - <b>DING</b> means someone at a counter needs you. " +
-                   "Press <b>E</b> there to take the order: the cloth stays on the counter and the customer leaves.\n" +
-                   "The machines are in the <b>WORKSHOP</b> behind the <b>door</b>. The order card (top right, <b>Tab</b> = full list) shows when the customer <b>comes back</b>. " +
-                   "Every cloth leaves the workshop through the <b>Pack</b> station (by the door). Put the bagged cloth on the <b>Pickup</b> counter (right) to get paid - customers back too early queue there.",
-            Icons = new[] { "counter_h", "counter_pickup", "door" },
-            IconCaptions = new[] { "Drop-off", "Pickup", "Workshop" },
+            Cards = new[]
+            {
+                new TutorialCard("Drop-off", "Hear the bell? Press <b>E</b>\nto take the order.", "counter_h"),
+                new TutorialCard("Workshop", "Go through the door\nto reach the machines.", "door"),
+                new TutorialCard("Pack", "Bag the clothes by the door\nbefore delivery.", "fold"),
+                new TutorialCard("Pickup", "Deliver bagged clothes here\nto get paid.", "counter_pickup"),
+                new TutorialCard("Order Card", "See steps and return time.\n<b>Tab</b> opens all orders.", "order_card"),
+            },
+        },
+        new Page { Title = "Recipes" },
+        new Page
+        {
+            Title = "Quality & Returns",
+            Cards = new[]
+            {
+                new TutorialCard("Stars", "Mistakes cost one star.\nZero stars means ruined.", "star_big"),
+                new TutorialCard("Fix Bench", "Hold <b>E</b> to repair the defect.\nResume from the same step.", "fixbench"),
+                new TutorialCard("Finished Bag", "Fold and use a green bag.", "bag_done"),
+                new TutorialCard("Unfinished Bag", "Hold <b>E</b> at Pack to bag it.\nGive a partial refund.", "bag_unfinished"),
+                new TutorialCard("Ruined Bag", "Bag ruined clothes at Pack.\nCompensate the customer.", "bag_ruined"),
+                new TutorialCard("Late Pickup", "Waiting customers pay half.\nFurious customers pay 25%.", "order_card"),
+            },
         },
         new Page
         {
-            Title = "Recipes",
-            FlowChart = true,
+            Title = "Hazards & Shop",
+            Cards = new[]
+            {
+                new TutorialCard("Finished Machines", "Take clothes out promptly.\nPrevent mold and fires.", "washer"),
+                new TutorialCard("Extinguisher", "Take it from the left wall.\nHold <b>E</b> at the fire.", "extinguisher"),
+                new TutorialCard("Kid", "Press <b>Space</b> to shoo them\nbefore they stain clothes.", "kid"),
+                new TutorialCard("VIP", "Pays double. Returns sooner.", "vip"),
+                new TutorialCard("Upgrade Kit", "Use it on a machine\nto double its speed.", "kit"),
+                new TutorialCard("Shop", "Press <b>B</b> to hire staff\nor buy upgrades.", "assistant"),
+            },
         },
         new Page
         {
-            Title = "Mistakes, Stars & Repair",
-            Body = "Every cloth has <color=#FFD040>★★★</color>. A mistake (wrong station, stain not removed, machine not emptied, iron burnt) " +
-                   "costs <b>one star</b> and a <b>defect</b>.\n" +
-                   "Fix it at the <b>Fix Bench</b> (hold E: it picks the right tool - spray & brush, sponge, needle, steamer or dye), then <b>continue where you were</b>. " +
-                   "Fewer stars = less money. Lose all three and the cloth is <b>ruined</b>.\n" +
-                   "Everything is bagged at the <b>Pack</b> station: done = folded into a <color=#5FC070>green</color> bag. Nothing is thrown away: " +
-                   "a ruined cloth is just bagged (quick) in a <color=#E06060>red</color> bag (customer paid <b>1.5x</b>). Can't finish one? " +
-                   "Hold E on it at Pack to bag it unfinished in a <color=#E0B040>yellow</color> bag (<b>0.5x</b> refund).\n" +
-                   "Not ready when the customer comes back? They wait, but pay only half (a quarter once furious).",
-            Icons = new[] { "star", "defect", "fixbench", "bag_ruined" },
-            IconCaptions = new[] { "Stars", "Defect", "Fix Bench", "Red bag: ruined" },
-        },
-        new Page
-        {
-            Title = "Events, Shop & Staff",
-            Body = "Don't leave clothes in a finished machine: in a washer they go <b>moldy</b>, a dryer <b>smokes</b> and then " +
-                   "<b>catches fire</b> - grab the <b>extinguisher</b> (left wall) and hold E at the fire.\n" +
-                   "Watch out for a <b>kid</b> (shoo with Space) and impatient <b>VIPs</b> who pay double. Upgrade kits make a machine 2x faster.\n\n" +
-                   "Press <b>B</b> to spend your money: hire a <b>Runner</b> or <b>Folder</b>, upgrade machines, buy a washer or a coffee corner.",
-            Icons = new[] { "kid", "extinguisher", "vip", "assistant" },
-            IconCaptions = new[] { "Kid", "Extinguisher", "VIP", "Staff" },
+            Title = "Temporary Events",
+            Cards = new[]
+            {
+                new TutorialCard("Nano Detergent", "Protects clothing quality.\nFollow the recipe as usual.", "event_nano"),
+                new TutorialCard("Double-Deck Basket", "Press <b>Q</b> (<b>Y</b> for P2) to stack.\nCarry 3. Extra pieces slow you.", "event_basket"),
+                new TutorialCard("Foam Apocalypse", "Foam slows you down.\nWalk around the spill.", "event_foam"),
+                new TutorialCard("Blackout", "The shop lights dim briefly.\nKeep working as usual.", "event_blackout"),
+            },
         },
     };
 
@@ -88,14 +114,10 @@ public class TutorialPanel : MonoBehaviour
     }
 
     private Text titleText;
-    private Text bodyText;
     private Text pageText;
     private Text nextLabel;
     private Button prevButton;
-    private readonly List<Image> iconImages = new List<Image>();
-    private readonly List<Text> iconCaptions = new List<Text>();
-    private RectTransform iconRow;
-    private RectTransform flowChart;
+    private RectTransform[] pageContents;
     private int page;
     private bool pauseGame;
     private float previousTimeScale = 1f;
@@ -126,46 +148,29 @@ public class TutorialPanel : MonoBehaviour
     {
         UIFactory.Stretch(root, "Dim", new Color(0.03f, 0.02f, 0.06f, 0.88f), true);
 
-        var card = UIFactory.Panel(root, "Card", new Color(0.16f, 0.14f, 0.24f, 0.98f),
+        var card = UIFactory.Panel(root, "Card", new Color32(22, 35, 53, 250),
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1400, 860), true);
         UIFactory.Round(card);
         var t = card.transform;
 
         // header strip
-        UIFactory.Panel(t, "Header", new Color(0.35f, 0.6f, 0.85f), new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1),
+        UIFactory.Panel(t, "Header", new Color32(103, 197, 186, 255), new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1),
             Vector2.zero, new Vector2(0, 12));
 
         UIFactory.Label(t, "Tag", "TUTORIAL", 26, new Color(0.6f, 0.85f, 1f), TextAnchor.UpperLeft,
             new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, -34), new Vector2(400, 40));
         pageText = UIFactory.Label(t, "Page", "", 26, new Color(0.75f, 0.75f, 0.85f), TextAnchor.UpperRight,
             new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-40, -34), new Vector2(300, 40));
-        titleText = UIFactory.Label(t, "Title", "", 64, new Color(1f, 0.9f, 0.45f), TextAnchor.MiddleCenter,
+        titleText = UIFactory.Label(t, "Title", "", 64, new Color32(224, 244, 250, 255), TextAnchor.MiddleCenter,
             new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -70), new Vector2(1300, 90));
 
-        iconRow = UIFactory.Rect(t, "Icons", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1),
-            new Vector2(0, -175), new Vector2(1300, 170));
-        for (int i = 0; i < 4; i++)
+        pageContents = new RectTransform[Pages.Length];
+        for (int i = 0; i < Pages.Length; i++)
         {
-            var img = UIFactory.Panel(iconRow, "Icon" + i, Color.white, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1),
-                Vector2.zero, new Vector2(120, 120));
-            img.preserveAspect = true;
-            iconImages.Add(img);
-            var cap = UIFactory.Label(iconRow, "Caption" + i, "", 24, new Color(0.85f, 0.88f, 1f), TextAnchor.UpperCenter,
-                new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(240, 36));
-            iconCaptions.Add(cap);
+            var setup = Pages[i];
+            pageContents[i] = setup.Cards != null ? BuildCards(t, setup) : BuildFlowChart(t);
+            pageContents[i].gameObject.SetActive(false);
         }
-
-        bodyText = UIFactory.Label(t, "Body", "", 34, Color.white, TextAnchor.UpperLeft,
-            new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -365), new Vector2(1240, 335));
-        bodyText.lineSpacing = 1.05f;
-        // shrink long pages so text never runs under the buttons
-        bodyText.verticalOverflow = VerticalWrapMode.Truncate;
-        bodyText.resizeTextForBestFit = true;
-        bodyText.resizeTextMinSize = 20;
-        bodyText.resizeTextMaxSize = 34;
-
-        flowChart = BuildFlowChart(t);
-        flowChart.gameObject.SetActive(false);
 
         // navigation
         prevButton = UIFactory.Button(t, "< Prev", new Vector2(-450, -340), new Vector2(240, 80), new Color(0.35f, 0.35f, 0.45f), Prev);
@@ -177,7 +182,61 @@ public class TutorialPanel : MonoBehaviour
             TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(1000, 30));
     }
 
-    // ---------------- Flow chart (last page) ----------------
+    private static RectTransform BuildCards(Transform parent, Page tutorialPage)
+    {
+        var top = new Vector2(0.5f, 1f);
+        var root = UIFactory.Rect(parent, tutorialPage.Title + " cards", top, top, top,
+            new Vector2(0f, -198f), new Vector2(1300f, 476f));
+
+        if (!string.IsNullOrEmpty(tutorialPage.Intro))
+        {
+            UIFactory.Label(root, "Goal", tutorialPage.Intro, 26, new Color32(187, 211, 230, 255),
+                TextAnchor.MiddleCenter, top, top, top, new Vector2(0f, 44f), new Vector2(1000f, 40f));
+        }
+
+        var cards = tutorialPage.Cards;
+        int columns = cards.Length > 4 ? 3 : 2;
+        float width = columns == 3 ? 410f : 502f;
+        const float height = 220f;
+        const float gap = 20f;
+        for (int i = 0; i < cards.Length; i++)
+        {
+            var item = cards[i];
+            int row = i / columns;
+            int inRow = Mathf.Min(columns, cards.Length - row * columns);
+            float x = (i % columns - (inRow - 1) * 0.5f) * (width + gap);
+            var tile = UIFactory.Round(UIFactory.Panel(root, item.Title, new Color32(38, 55, 77, 255),
+                top, top, top, new Vector2(x, -row * (height + gap)), new Vector2(width, height)));
+
+            var badge = UIFactory.Round(UIFactory.Panel(tile.transform, "Badge", new Color32(27, 41, 60, 255),
+                top, top, top, new Vector2(0f, -19f), new Vector2(item.Icon == null ? 125f : 112f, 78f)));
+            if (item.Icon != null)
+            {
+                var center = Vector2.one * 0.5f;
+                var icon = UIFactory.Panel(badge.transform, "Icon", Color.white, center, center, center,
+                    Vector2.zero, new Vector2(86f, 60f));
+                icon.sprite = PixelArt.Get(item.Icon);
+                icon.preserveAspect = true;
+            }
+            else
+            {
+                UIFactory.Label(badge.transform, "Key", item.Key, 26, new Color32(142, 231, 206, 255),
+                    TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.one * 0.5f, Vector2.zero, Vector2.zero);
+            }
+
+            var title = UIFactory.Label(tile.transform, "Title", item.Title, 32, Color.white, TextAnchor.MiddleCenter,
+                top, top, top, new Vector2(0f, -102f), new Vector2(width - 30f, 41f));
+            title.fontStyle = FontStyle.Bold;
+            var description = UIFactory.Label(tile.transform, "Description", item.Description, 24,
+                new Color32(201, 219, 234, 255), TextAnchor.MiddleCenter,
+                top, top, top, new Vector2(0f, -145f), new Vector2(width - 34f, 64f));
+            description.verticalOverflow = VerticalWrapMode.Truncate;
+        }
+
+        return root;
+    }
+
+    // ---------------- Recipe flow chart ----------------
 
     private static readonly Color ChipMachine = new Color(0.22f, 0.45f, 0.72f);
     private static readonly Color ChipHand = new Color(0.45f, 0.33f, 0.68f);
@@ -325,39 +384,21 @@ public class TutorialPanel : MonoBehaviour
 
     private void ShowPage(int index)
     {
-        page = Mathf.Clamp(index, 0, Pages.Count - 1);
-        var p = Pages[page];
-        titleText.text = p.Title;
-        bodyText.text = p.Body ?? "";
-        flowChart.gameObject.SetActive(p.FlowChart);
-        iconRow.gameObject.SetActive(!p.FlowChart);
-        bodyText.gameObject.SetActive(!p.FlowChart);
-        pageText.text = $"{page + 1} / {Pages.Count}";
+        pageContents[page].gameObject.SetActive(false);
+        page = Mathf.Clamp(index, 0, Pages.Length - 1);
+        pageContents[page].gameObject.SetActive(true);
+        titleText.text = Pages[page].Title;
+        pageText.text = $"{page + 1} / {Pages.Length}";
         prevButton.gameObject.SetActive(page > 0);
-        nextLabel.text = page == Pages.Count - 1 ? "Let's go!" : "Next >";
-
-        int count = p.Icons != null ? p.Icons.Length : 0;
-        float spacing = 280f;
-        float start = -(count - 1) * spacing * 0.5f;
-        for (int i = 0; i < iconImages.Count; i++)
-        {
-            bool on = i < count;
-            iconImages[i].gameObject.SetActive(on);
-            iconCaptions[i].gameObject.SetActive(on);
-            if (!on) continue;
-            iconImages[i].sprite = PixelArt.Get(p.Icons[i]);
-            iconImages[i].rectTransform.anchoredPosition = new Vector2(start + i * spacing, 0);
-            iconCaptions[i].text = p.IconCaptions != null && i < p.IconCaptions.Length ? p.IconCaptions[i] : "";
-            iconCaptions[i].rectTransform.anchoredPosition = new Vector2(start + i * spacing, -128);
-        }
+        nextLabel.text = page == Pages.Length - 1 ? "Let's go!" : "Next >";
     }
 
     public void NextPage() => Next();
-    public int PageCount => Pages.Count;
+    public int PageCount => Pages.Length;
 
     private void Next()
     {
-        if (page >= Pages.Count - 1) Close();
+        if (page >= Pages.Length - 1) Close();
         else ShowPage(page + 1);
     }
 
