@@ -33,6 +33,7 @@ public class DayConfig
     public bool focus = false;   // focus time: time stands still for a few seconds (good event)
     public bool foam = false;    // a washer foams over: slippery floor
     public bool overclock = false; // a machine runs 4x faster but shoots the clothes out
+    public bool lavender = false;  // reversed controls for a few seconds
 
     [Tooltip("Busier (> 1) or calmer (< 1) than the load curve.")]
     public float loadScale = 1f;
@@ -73,6 +74,7 @@ public class DayConfig
             case RandomEventManager.EventKind.Focus: return focus;
             case RandomEventManager.EventKind.Foam: return foam;
             case RandomEventManager.EventKind.Overclock: return overclock;
+            case RandomEventManager.EventKind.Lavender: return lavender;
             case RandomEventManager.EventKind.Kit: return kits;
             default: return vips;
         }
@@ -96,7 +98,7 @@ public class DayConfig
         title = "Endless", endless = true, length = 0f,
         intro = "No closing time. Every wave brings more customers.\nThe shop closes after 5 ruined clothes or lost customers.",
         shirtFrom = 0f, sweaterFrom = 0f, suitFrom = 0f, twoClothFrom = 60f, threeClothFrom = 180f,
-        kids = true, kits = true, vips = true, power = true, focus = true, foam = true, overclock = true, loadScale = 1f,
+        kids = true, kits = true, vips = true, power = true, focus = true, foam = true, overclock = true, lavender = true, loadScale = 1f,
     };
 
     private readonly List<BalanceConfig.LoadPhase> waves = new List<BalanceConfig.LoadPhase>();
@@ -132,23 +134,23 @@ public class DayConfig
         },
         new DayConfig
         {
-            title = "Suit Up", intro = "New: suits (Dry Cleaner).\nVIP customers pay double, but they are impatient.\nCareful: a washer may foam over - the floor gets slippery!",
+            title = "Suit Up", intro = "New: suits (Dry Cleaner).\nVIP customers pay double, but they are impatient.\nCareful: a washer may foam over - the floor gets slippery!\nA lavender scent may flip your controls!",
             shirtFrom = 0f, sweaterFrom = 0f, suitFrom = 40f, twoClothFrom = 60f,
-            kids = true, kits = true, vips = true, focus = true, foam = true, overclock = true, loadScale = 1f,
+            kids = true, kits = true, vips = true, focus = true, foam = true, overclock = true, lavender = true, loadScale = 1f,
             oneStar = 250, twoStars = 500, threeStars = 750,
         },
         new DayConfig
         {
             title = "Big Bags", intro = "New: customers bring up to 3 clothes.\nAll of them go into one bag!\nThe old wiring may trip: switch the power back on at the breaker box.",
             shirtFrom = 0f, sweaterFrom = 0f, suitFrom = 0f, twoClothFrom = 30f, threeClothFrom = 110f,
-            kids = true, kits = true, vips = true, power = true, focus = true, foam = true, overclock = true, loadScale = 1.05f,
+            kids = true, kits = true, vips = true, power = true, focus = true, foam = true, overclock = true, lavender = true, loadScale = 1.05f,
             oneStar = 300, twoStars = 600, threeStars = 900,
         },
         new DayConfig
         {
             title = "Rush Day", intro = "Everything, all day long. Good luck!",
             shirtFrom = 0f, sweaterFrom = 0f, suitFrom = 0f, twoClothFrom = 0f, threeClothFrom = 50f,
-            kids = true, kits = true, vips = true, power = true, focus = true, foam = true, overclock = true, loadScale = 1.15f,
+            kids = true, kits = true, vips = true, power = true, focus = true, foam = true, overclock = true, lavender = true, loadScale = 1.15f,
             oneStar = 350, twoStars = 700, threeStars = 1050,
         },
     };

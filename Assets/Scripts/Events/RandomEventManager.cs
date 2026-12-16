@@ -10,6 +10,7 @@ using UnityEngine;
 ///  - Focus time    : time stands still for a few seconds, only the players move (slowly).
 ///  - Foam          : a running washer foams over, the floor in front of it is slippery for a while.
 ///  - Overclock     : a machine runs 4x faster, but shoots each finished cloth out of its door.
+///  - Lavender haze : the controls are reversed for a few seconds, the world turns purple and sways.
 ///
 /// Every event has a minimum gap (BalanceConfig), events never come closer than 12 s to each other,
 /// and they are postponed while the player load (OrderManager.Load) is above eventMaxLoad, so a rush
@@ -19,7 +20,7 @@ public class RandomEventManager : MonoBehaviour
 {
     public static RandomEventManager Instance { get; private set; }
 
-    public enum EventKind { Kid, Kit, Vip, Power, Focus, Foam, Overclock }
+    public enum EventKind { Kid, Kit, Vip, Power, Focus, Foam, Overclock, Lavender }
 
     private Vector2 entrance;
     private Vector2[] floorPoints;
@@ -47,6 +48,7 @@ public class RandomEventManager : MonoBehaviour
         timers[EventKind.Focus] = B.focusGap * Random.Range(0.6f, 0.9f);
         timers[EventKind.Foam] = B.foamGap * Random.Range(0.6f, 0.9f);
         timers[EventKind.Overclock] = B.overclockGap * Random.Range(0.6f, 0.9f);
+        timers[EventKind.Lavender] = B.lavenderGap * Random.Range(0.6f, 0.9f);
     }
 
     private void OnDestroy()
@@ -64,6 +66,7 @@ public class RandomEventManager : MonoBehaviour
             case EventKind.Focus: return B.focusGap;
             case EventKind.Foam: return B.foamGap;
             case EventKind.Overclock: return B.overclockGap;
+            case EventKind.Lavender: return B.lavenderGap;
             default: return B.vipGap;
         }
     }
@@ -109,6 +112,7 @@ public class RandomEventManager : MonoBehaviour
             case EventKind.Focus: return StartFocus();
             case EventKind.Foam: return SpawnFoam() != null;
             case EventKind.Overclock: return StartOverclock() != null;
+            case EventKind.Lavender: return StartLavender();
         }
         return false;
     }
@@ -196,6 +200,13 @@ public class RandomEventManager : MonoBehaviour
         if (FocusTime.Instance == null || FocusTime.Active) return false;
         if (!force && (OrderManager.Instance == null || OrderManager.Instance.ActiveOrders.Count == 0)) return false;
         return FocusTime.Instance.Begin();
+    }
+
+    /// <summary>Reversed controls for a few seconds (not on top of focus time).</summary>
+    public bool StartLavender(bool force = false)
+    {
+        if (LavenderHaze.Instance == null || LavenderHaze.Active || FocusTime.Active) return false;
+        return LavenderHaze.Instance.Begin();
     }
 
     public Order SpawnVip()

@@ -165,6 +165,9 @@ public class BalanceConfig : ScriptableObject
     public float vipGap = 90f;
     [Tooltip("Power cut: the breaker trips at most every N seconds (only while a machine is running).")]
     public float powerGap = 150f;
+    [Tooltip("Lavender haze (bad event): at most every N seconds the controls are reversed for lavenderTime seconds.")]
+    public float lavenderGap = 75f;
+    public float lavenderTime = 7f;
     [Tooltip("Overclock (mixed event): at most every N seconds a workshop machine runs overclockSpeed x faster for " +
              "overclockTime seconds; each finished cloth shoots out of its door: caught by a player with free hands " +
              "within overclockCatch units of the door, else it flies across the room onto the floor.")]

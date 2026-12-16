@@ -201,7 +201,7 @@ public class PlayerController : MonoBehaviour
         }
 
         Acting = this;
-        moveInput = ReadMove();
+        moveInput = LavenderHaze.Apply(ReadMove()); // reversed while the lavender haze lasts
         if (moveInput.sqrMagnitude > 1f) moveInput.Normalize();
         if (moveInput.sqrMagnitude > 0.01f)
         {

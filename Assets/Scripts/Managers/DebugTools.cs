@@ -332,6 +332,14 @@ public class DebugTools : MonoBehaviour
                 p.Teleport(was);
             }
         }
+        // lavender haze: purple, swaying, "???" over the boss
+        if (RandomEventManager.Instance.StartLavender(true))
+        {
+            yield return new WaitForSeconds(1.2f);
+            yield return ShotNow("03s_lavender.png");
+            LavenderHaze.Instance.End();
+            yield return new WaitForSeconds(1.5f);
+        }
         // foam: a washer foaming over, the boss sliding through the bubbles
         {
             FoamBurst.DebugClearAll();
@@ -1092,6 +1100,19 @@ public class DebugTools : MonoBehaviour
             if (held != null) Destroy(held.gameObject);
             if (kept != null) p.Hold(kept);
             p.Teleport(was);
+        }
+
+        // ---- lavender haze: the controls are reversed for a few seconds ----
+        {
+            Check("Lavender haze starts", RandomEventManager.Instance.StartLavender(true) && LavenderHaze.Active);
+            Check("Only one haze at a time", !RandomEventManager.Instance.StartLavender(true));
+            Check("Mirror mode: W walks down, A walks right", LavenderHaze.Apply(Vector2.up) == Vector2.down && LavenderHaze.Apply(Vector2.left) == Vector2.right);
+            for (float t = 0f; t < GameData.Balance.lavenderTime + 1f && LavenderHaze.Active; t += Time.deltaTime) yield return null;
+            Check("The haze wears off: the controls are normal again", !LavenderHaze.Active && LavenderHaze.Apply(Vector2.up) == Vector2.up);
+            yield return new WaitForSeconds(1f);
+            Check("The room stops swaying", Camera.main == null || Quaternion.Angle(Camera.main.transform.rotation, Quaternion.identity) < 0.1f);
+            var dd = DayConfig.Defaults();
+            Check("Days: lavender haze from Day 3 (and Endless)", !dd[1].lavender && dd[2].lavender && DayConfig.EndlessDefault().lavender);
         }
 
         // ---- foam: a running washer foams over, the floor in front of it is slippery for a while ----
@@ -2171,6 +2192,7 @@ public class DebugTools : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.F10)) RandomEventManager.Instance.StartFocus(true);
         if (Input.GetKeyDown(KeyCode.F11)) RandomEventManager.Instance.SpawnFoam(true);
         if (Input.GetKeyDown(KeyCode.F12)) RandomEventManager.Instance.StartOverclock(true);
+        if (Input.GetKeyDown(KeyCode.F5)) RandomEventManager.Instance.StartLavender(true);
         if (Input.GetKeyDown(KeyCode.F8)) GameManager.Instance.Cash += 500;
         if (Input.GetKeyDown(KeyCode.F4)) GameManager.Instance.GameTime = 0.1f;
     }
