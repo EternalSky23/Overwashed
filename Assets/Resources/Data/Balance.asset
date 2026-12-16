@@ -71,16 +71,6 @@ MonoBehaviour:
   spillGap: 65
   vipGap: 90
   eventMaxLoad: 0.9
-  nanoGap: 65
-  nanoDuration: 24
-  basketGap: 80
-  basketDuration: 32
-  foamGap: 70
-  foamWarning: 1.6
-  foamDuration: 12
-  foamSpeed: 0.45
-  blackoutGap: 95
-  blackoutDuration: 10
   runnerHire: 200
   folderHire: 150
   wagePer30s: 15

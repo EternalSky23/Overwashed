@@ -149,9 +149,6 @@ public class BagRackStation : Station
         player.Hold(Take(s));
     }
 
-    // Bags on the rack still use the normal pickup interaction and its completeness checks.
-    protected override bool CanBasketTake(Slot slot) => false;
-
     protected override void Update()
     {
         base.Update();

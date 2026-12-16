@@ -1,6 +1,4 @@
-using System;
 using System.Collections.Generic;
-using Random = UnityEngine.Random;
 using UnityEngine;
 
 /// <summary>
@@ -17,20 +15,7 @@ public class RandomEventManager : MonoBehaviour
 {
     public static RandomEventManager Instance { get; private set; }
 
-    public enum EventKind { Kid, Kit, Vip, Nano, Basket, Foam, Blackout }
-
-    private static readonly EventKind[] EventOrder =
-        { EventKind.Kid, EventKind.Kit, EventKind.Vip, EventKind.Nano, EventKind.Basket, EventKind.Foam, EventKind.Blackout };
-
-    public EventKind? ActiveEffect { get; private set; }
-    public float EffectRemaining { get; private set; }
-    public float EffectDuration { get; private set; }
-    internal FoamZone Foam { get; private set; }
-
-    public static bool NanoActive => Instance != null && Instance.ActiveEffect == EventKind.Nano;
-    public static bool BasketActive => Instance != null && Instance.ActiveEffect == EventKind.Basket;
-
-    public float FloorSpeed(Vector2 feet) => Foam != null && Foam.Contains(feet) ? B.foamSpeed : 1f;
+    public enum EventKind { Kid, Kit, Vip }
 
     private Vector2 entrance;
     private Vector2[] floorPoints;
@@ -54,15 +39,10 @@ public class RandomEventManager : MonoBehaviour
         timers[EventKind.Kid] = B.kidGap * Random.Range(0.8f, 1.2f);
         timers[EventKind.Kit] = B.kitGap * Random.Range(0.8f, 1.2f);
         timers[EventKind.Vip] = B.vipGap * Random.Range(1.2f, 1.5f);
-        timers[EventKind.Nano] = 26f;
-        timers[EventKind.Basket] = 61f;
-        timers[EventKind.Foam] = 105f;
-        timers[EventKind.Blackout] = B.blackoutGap * Random.Range(0.85f, 1.15f);
     }
 
     private void OnDestroy()
     {
-        ClearEffect();
         if (Instance == this) Instance = null;
     }
 
@@ -72,44 +52,30 @@ public class RandomEventManager : MonoBehaviour
         {
             case EventKind.Kid: return B.kidGap;
             case EventKind.Kit: return B.kitGap;
-            case EventKind.Vip: return B.vipGap;
-            case EventKind.Nano: return B.nanoGap;
-            case EventKind.Basket: return B.basketGap;
-            case EventKind.Foam: return B.foamGap;
-            case EventKind.Blackout: return B.blackoutGap;
-            default: throw new ArgumentOutOfRangeException(nameof(k));
+            default: return B.vipGap;
         }
     }
 
     private void Update()
     {
-        if (GameManager.Instance == null || !GameManager.Instance.IsRunning)
-        {
-            if (ActiveEffect.HasValue) ClearEffect();
-            return;
-        }
-
+        if (GameManager.Instance == null || !GameManager.Instance.IsRunning || !AutoEvents) return;
         float dt = Time.deltaTime;
-        AdvanceEffect(dt);
-        if (!AutoEvents || dt <= 0f) return;
         sinceLastEvent += dt;
 
-        foreach (var k in EventOrder) timers[k] -= dt;
+        var keys = new List<EventKind>(timers.Keys);
+        foreach (var k in keys) timers[k] -= dt;
 
         if (sinceLastEvent < 12f) return;
         float load = OrderManager.Instance != null ? OrderManager.Instance.Load : 0f;
 
-        foreach (var k in EventOrder)
+        foreach (var k in keys)
         {
             if (timers[k] > 0f) continue;
-            if (GameData.Day != null && !GameData.Day.Allows(k)) continue;
-            bool hasTimedEffect = k == EventKind.Nano || k == EventKind.Basket ||
-                k == EventKind.Foam || k == EventKind.Blackout;
-            if (hasTimedEffect && ActiveEffect.HasValue) continue;
-            // Helpful events may still offer relief during a rush.
-            if (k != EventKind.Kit && k != EventKind.Nano && k != EventKind.Basket && load > B.eventMaxLoad) continue;
+            if (GameData.Day != null && !GameData.Day.Allows(k)) continue; // not today
+            // good events (kit) are allowed during a rush, bad ones wait
+            if (k != EventKind.Kit && load > B.eventMaxLoad) continue;
             bool fired = Fire(k);
-            timers[k] = !fired && k == EventKind.Foam ? 3f : Gap(k) * Random.Range(1f, 1.4f);
+            timers[k] = Gap(k) * Random.Range(1f, 1.4f);
             if (fired)
             {
                 sinceLastEvent = 0f;
@@ -126,64 +92,8 @@ public class RandomEventManager : MonoBehaviour
             case EventKind.Kid: return SpawnKid() != null;
             case EventKind.Kit: return SpawnKit() != null;
             case EventKind.Vip: return SpawnVip() != null;
-            case EventKind.Nano: return StartEffect(k, B.nanoDuration);
-            case EventKind.Basket: return StartEffect(k, B.basketDuration);
-            case EventKind.Foam: return StartFoam();
-            case EventKind.Blackout: return StartEffect(k, B.blackoutDuration);
         }
         return false;
-    }
-
-    private bool StartEffect(EventKind kind, float duration)
-    {
-        if (ActiveEffect.HasValue || GameManager.Instance == null || !GameManager.Instance.IsRunning) return false;
-        ActiveEffect = kind;
-        EffectRemaining = EffectDuration = duration;
-        return true;
-    }
-
-    private bool StartFoam()
-    {
-        if (ActiveEffect.HasValue) return false;
-        var washers = new List<MachineStation>();
-        foreach (var s in stations)
-        {
-            if (s is MachineStation washer && washer.Kind == MachineKind.Washer && washer.IsRunning &&
-                !washer.IsBlocked && washer.ProcessingSecondsLeft >= B.foamWarning &&
-                washer.ClothInside != null && !washer.ClothInside.IsBroken)
-                washers.Add(washer);
-        }
-        if (washers.Count == 0 || !StartEffect(EventKind.Foam, B.foamWarning + B.foamDuration)) return false;
-
-        var source = washers[Random.Range(0, washers.Count)];
-        Foam = new GameObject("Foam Spill").AddComponent<FoamZone>();
-        Foam.transform.SetParent(transform, false);
-        Foam.Init(source.Collider.bounds, B.foamWarning, B.foamDuration);
-        return true;
-    }
-
-    internal void AdvanceEffect(float dt)
-    {
-        if (!ActiveEffect.HasValue) return;
-        EffectRemaining = Mathf.Max(0f, EffectRemaining - dt);
-        if (EffectRemaining <= 0f)
-        {
-            ClearEffect();
-            return;
-        }
-        if (Foam != null) Foam.ShowAt(EffectDuration - EffectRemaining);
-    }
-
-    private void ClearEffect()
-    {
-        if (Foam != null)
-        {
-            Foam.gameObject.SetActive(false);
-            Destroy(Foam.gameObject);
-        }
-        Foam = null;
-        ActiveEffect = null;
-        EffectRemaining = 0f;
     }
 
     public Kid SpawnKid()

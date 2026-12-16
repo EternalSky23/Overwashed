@@ -36,7 +36,6 @@ public class MachineStation : Station
     public bool HasFinishedCloth => slot != null && !slot.IsEmpty && slot.Done && slot.Cloth != null && !slot.Cloth.IsBroken;
     public bool IsRunning => slot != null && !slot.IsEmpty && !slot.Done;
     public override bool Animating => IsRunning;
-    internal float ProcessingSecondsLeft => IsRunning ? Mathf.Max(0f, 1f - slot.Progress) * duration / speedMultiplier : 0f;
     public ClothBase ClothInside => slot != null && !slot.IsEmpty ? slot.Cloth : null;
 
     private Slot slot;
@@ -151,7 +150,7 @@ public class MachineStation : Station
                 var incoming = player.Release();
                 var outgoing = Take(slot);
                 Place(incoming, slot);
-                player.HoldSwap(outgoing);
+                player.Hold(outgoing);
                 return;
             }
             HUD.Toast($"The {title} is busy.", HUD.Warn);
@@ -358,19 +357,16 @@ public class MachineStation : Station
         overdueHits = overdue >= GameData.Balance.overdueSecondHit ? 2 : overdue >= overdueLimit ? 1 : 0;
     }
 
-    protected override bool CanBasketTake(Slot itemSlot) => itemSlot.Done;
-
     private void ApplyStep(ClothBase cloth)
     {
         if (cloth == null || cloth.IsBroken) return;
-        int previousStep = cloth.StepIndex;
         switch (kind)
         {
             case MachineKind.Washer: cloth.Wash(WashMethod.MachineWash, null); break;
             case MachineKind.DryCleaner: cloth.Wash(WashMethod.DryClean, null); break;
             case MachineKind.Dryer: cloth.Dry(DryMethod.MachineDry, null); break;
         }
-        if (cloth.StepIndex > previousStep && !cloth.IsBroken && !cloth.NeedsRepair)
+        if (!cloth.IsBroken && !cloth.NeedsRepair)
         {
             HUD.Toast($"{cloth.DisplayName} is done in the {title}! Take it out soon.", HUD.Info);
         }

@@ -29,7 +29,7 @@ public class HUD : MonoBehaviour
     public static readonly Color Warn = new Color(1f, 0.8f, 0.35f);
     public static readonly Color Info = new Color(0.85f, 0.92f, 1f);
 
-    private static readonly Color PanelColor = new Color32(20, 31, 48, 248);
+    private static readonly Color PanelColor = new Color(0.12f, 0.1f, 0.17f, 0.92f);
     private static readonly Color TicketColor = new Color(0.98f, 0.96f, 0.89f, 0.97f);
     private static readonly Color HeldFrame = new Color(1f, 0.9f, 0.3f); // the pick marker's yellow
     private const int MaxTickets = 6;
@@ -74,7 +74,6 @@ public class HUD : MonoBehaviour
     private readonly List<Toasty> toasts = new List<Toasty>();
 
     private GameBootstrap game;
-    private LaundryEventHUD laundryEvents;
     private GameObject pausePanel;
     private GameObject resultPanel;
     private Text resultTitle;
@@ -167,7 +166,7 @@ public class HUD : MonoBehaviour
         toastRoot = UIFactory.Rect(root, "Toasts", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-RightBand / 2, 62), new Vector2(1300, 200));
 
         // ---- Controls hint ----
-        var hintBg = UIFactory.Panel(root, "Controls", new Color32(20, 31, 48, 235), new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0),
+        var hintBg = UIFactory.Panel(root, "Controls", new Color(0f, 0f, 0f, 0.6f), new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0),
             new Vector2(0, 0), new Vector2(0, 46));
         UIFactory.Label(hintBg.transform, "Text", GameData.Players > 1
             ? "<color=#73BFFF><b>P1</b></color> <b>WASD</b> move  <b>Space</b> pick up  <b>E</b> work     " +
@@ -175,7 +174,6 @@ public class HUD : MonoBehaviour
             : "<b>WASD</b> move   <b>Space</b> pick up / put down / swap   <b>E</b> / <b>Click</b> work   <b>Tab</b> orders   <b>B</b> shop   <b>Esc</b> pause   <b>M</b> mute",
             23, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
 
-        laundryEvents = new LaundryEventHUD(root);
         BuildPausePanel(root);
         BuildResultPanel(root);
     }
@@ -394,7 +392,6 @@ public class HUD : MonoBehaviour
         UpdateTickets();
         UpdateToasts();
         UpdateBanner();
-        laundryEvents.Refresh(gm.IsRunning && !pausePanel.activeSelf && !ShopManager.IsOpen && !TutorialPanel.IsOpen);
 
         bool blocked = resultShown || TutorialPanel.IsOpen || ShopManager.IsOpen || ShopManager.ClosedFrame == Time.frameCount;
         if (Input.GetKeyDown(KeyCode.Tab) && !blocked) ToggleOrdersPanel();

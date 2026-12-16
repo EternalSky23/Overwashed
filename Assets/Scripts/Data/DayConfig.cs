@@ -66,8 +66,7 @@ public class DayConfig
         {
             case RandomEventManager.EventKind.Kid: return kids;
             case RandomEventManager.EventKind.Kit: return kits;
-            case RandomEventManager.EventKind.Vip: return vips;
-            default: return true;
+            default: return vips;
         }
     }
 

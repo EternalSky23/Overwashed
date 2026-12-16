@@ -163,18 +163,6 @@ public class BalanceConfig : ScriptableObject
     [Tooltip("Events are skipped while the player load is above this (no pile-ups during a rush).")]
     public float eventMaxLoad = 0.9f;
 
-    [Header("Laundry events")]
-    [Min(5f)] public float nanoGap = 65f;
-    [Min(1f)] public float nanoDuration = 24f;
-    [Min(5f)] public float basketGap = 80f;
-    [Min(1f)] public float basketDuration = 32f;
-    [Min(5f)] public float foamGap = 70f;
-    [Min(0.5f)] public float foamWarning = 1.6f;
-    [Min(1f)] public float foamDuration = 12f;
-    [Range(0.25f, 1f)] public float foamSpeed = 0.45f;
-    [Min(5f)] public float blackoutGap = 95f;
-    [Min(1f)] public float blackoutDuration = 10f;
-
     [Header("Shop & staff")]
     public int runnerHire = 200;
     public int folderHire = 150;
