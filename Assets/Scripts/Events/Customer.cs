@@ -208,6 +208,7 @@ public class Customer : MonoBehaviour
 
     private void Update()
     {
+        if (FocusTime.Active) return; // frozen mid-step
         bool moving = false;
         switch (mode)
         {

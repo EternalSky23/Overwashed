@@ -176,6 +176,11 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     private Sprite[] stainFrames;
 
     /// <summary>Stain removal progress 0..1 (set by the stain remover): the stain sprite fades with it.</summary>
+    /// <summary>Back to the whole stain (a new stain, or scrubbing stopped halfway and starts over).</summary>
+    public void ResetStainFade() => SetStainFade(0f);
+    /// <summary>Which stain picture is shown (0 = the whole stain); tests.</summary>
+    public int StainFrameIndex => stainFrames == null || stainRenderer == null ? 0 : System.Array.IndexOf(stainFrames, stainRenderer.sprite);
+
     public void SetStainFade(float progress)
     {
         if (stainFrames == null || stainRenderer == null) return;
@@ -334,6 +339,7 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     public void SetStained(bool stained)
     {
         isStained = stained && CanBeStained && !ReturnBagged;
+        if (isStained) ResetStainFade();
         RefreshVisual();
         OnChanged?.Invoke(this);
     }
@@ -446,6 +452,7 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     {
         if (IsBroken) return;
         isStained = true;
+        ResetStainFade(); // a fresh, whole stain (not the last speck of one scrubbed off before)
         stepIndex = 0;
         ChangeState(ClothState.NotHandled);
     }
@@ -670,6 +677,7 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
         SetSorting(sortingOrder);
         SetHidden(false);
         fixProgress = 0f; // a half-done fix starts over (the Fix Bench sets it again while it works)
+        ResetStainFade(); // the same for a half-scrubbed stain
         RefreshVisual();
         SetBadgeTransform(Quaternion.identity, Vector3.one);
     }

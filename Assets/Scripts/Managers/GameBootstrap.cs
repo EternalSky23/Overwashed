@@ -51,6 +51,7 @@ public class GameBootstrap : MonoBehaviour
     public HoldWorkStation FoldTable { get; private set; }
     public ExtinguisherStand ExtStand { get; private set; }
     public BagRackStation BagRack { get; private set; }
+    public BreakerBoxStation Breaker { get; private set; }
     public TableStation FrontTable { get; private set; }
     /// <summary>The automatic glass door of the street entrance.</summary>
     public SwingDoor SwingDoor { get; private set; }
@@ -63,6 +64,7 @@ public class GameBootstrap : MonoBehaviour
     private static readonly Vector2 HandWashPos = new Vector2(1.1f, 2.5f);
     private static readonly Vector2 DryCleanerPos = new Vector2(-1.2f, 2.5f);
     private static readonly Vector2 RackPos = new Vector2(4.9f, 2.6f);
+    private static readonly Vector2 BreakerPos = new Vector2(9.15f, 1.2f);
     private static readonly Vector2 IronPos = new Vector2(8.1f, -3.7f); // against the right wall, clear of the Bag Rack
 
     /// <summary>The stations a day needs (only those are built, so a day shows nothing it does not use).</summary>
@@ -73,13 +75,14 @@ public class GameBootstrap : MonoBehaviour
         public bool Rack;       // shirts, sweaters
         public bool Iron;       // shirts, suits
         public bool BagRack;    // orders of several clothes
+        public bool Breaker;    // days with power cuts
     }
 
     /// <summary>What a day needs; free play (null) and the endless mode have everything.</summary>
     public static DayStations StationsFor(DayConfig day)
     {
         if (day == null || day.endless)
-            return new DayStations { HandWash = true, DryCleaner = true, Rack = true, Iron = true, BagRack = true };
+            return new DayStations { HandWash = true, DryCleaner = true, Rack = true, Iron = true, BagRack = true, Breaker = true };
         bool shirt = day.shirtFrom >= 0f, sweater = day.sweaterFrom >= 0f, suit = day.suitFrom >= 0f;
         return new DayStations
         {
@@ -88,6 +91,7 @@ public class GameBootstrap : MonoBehaviour
             Rack = shirt || sweater,
             Iron = shirt || suit,
             BagRack = day.twoClothFrom >= 0f || day.threeClothFrom >= 0f,
+            Breaker = day.power,
         };
     }
 
@@ -280,6 +284,8 @@ public class GameBootstrap : MonoBehaviour
         Walls(r, RoomManager.BackDoor.x, RoomManager.RoomDoorGap, null, 0f);
         // the opening in the middle of the bottom wall leads straight down through the swing door to the front desk
         Deco("DoorMat", "doormat", new Vector2(RoomManager.BackDoor.x, r.yMin + 0.32f), -98);
+        // a drain in the floor, on the walkway below the washers: spilled foam runs down it
+        Deco("FloorDrain", "floor_drain", FoamBurst.Drain, -98);
     }
 
     private static GameObject MakeWall(Vector2 pos, Vector2 size)
@@ -384,6 +390,16 @@ public class GameBootstrap : MonoBehaviour
         ExtStand = NewStation<ExtinguisherStand>("ExtinguisherStand", new Vector2(-9.15f, -0.6f));
         ExtStand.Setup("Extinguisher", "ext_stand", new Vector2(0.75f, 1.1f));
         ExtStand.Init();
+
+        // the breaker box against the right wall (days with power cuts)
+        if (today.Breaker)
+        {
+            Breaker = NewStation<BreakerBoxStation>("BreakerBox", BreakerPos);
+            Breaker.Setup("Breaker", "breaker", new Vector2(0.75f, 1.1f));
+            Breaker.Init();
+        }
+        PowerCut.Create();
+        FocusTime.Create();
 
         // ---- middle: tables ----
         NewTable(new Vector2(-5.2f, -0.6f));

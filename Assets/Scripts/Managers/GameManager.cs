@@ -110,7 +110,7 @@ public class GameManager : MonoBehaviour
     {
         if (!IsRunning) return;
 
-        if (GameTime > 0f)
+        if (GameTime > 0f && !FocusTime.Active) // focus time: the shop clock stands still too
         {
             GameTime = Mathf.Max(0f, GameTime - Time.fixedDeltaTime);
         }

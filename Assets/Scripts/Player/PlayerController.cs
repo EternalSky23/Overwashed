@@ -124,7 +124,17 @@ public class PlayerController : MonoBehaviour
     }
 
     /// <summary>Speed multiplier (1 = normal).</summary>
-    public float SpeedMultiplier => 1f;
+    public float SpeedMultiplier => FocusTime.PlayerSpeed; // slow while time stands still
+    /// <summary>Tests: press Space with no station in front (shoo a kid / pick something up from the floor).</summary>
+    public void DebugInteract() => DoInteract(null, true);
+
+    /// <summary>Tests: give the player a push (as if they were walking that way).</summary>
+    public void DebugPush(Vector2 v) { if (rb != null) rb.velocity = v; }
+    public float DebugSpeed => rb != null ? rb.velocity.magnitude : 0f;
+
+    /// <summary>Sliding on foam right now.</summary>
+    public bool Slipping { get; private set; }
+    private float slideFx, wetShoes;
 
     private void OnDestroy()
     {
@@ -264,7 +274,39 @@ public class PlayerController : MonoBehaviour
 
     private void FixedUpdate()
     {
-        rb.velocity = (moveInput + DoorAssist()) * moveSpeed * SpeedMultiplier;
+        Vector2 want = (moveInput + DoorAssist()) * moveSpeed * SpeedMultiplier;
+        // on foam: slide like on ice - a bit faster, but slow to turn and slow to stop
+        float slip = FoamBurst.SlipAt(rb.position);
+        if (slip > 0f) wetShoes = GameData.Balance.foamWetShoes;
+        else wetShoes -= Time.fixedDeltaTime; // wet shoes: still slippery for a moment after stepping off
+        Slipping = slip > 0f || wetShoes > 0f;
+        if (Slipping)
+        {
+            // ice physics: the keys only push, they don't set the speed. Holding a key keeps speeding up towards a
+            // high top speed, the old momentum fades very slowly (wide drifting turns), and the feet skid from side
+            // to side - slippery even while a key is held
+            var b = GameData.Balance;
+            float dt = Time.fixedDeltaTime;
+            var v = rb.velocity;
+            v += want.normalized * Mathf.Min(1f, want.magnitude / Mathf.Max(0.01f, moveSpeed)) * moveSpeed * b.foamPush * dt;
+            v *= Mathf.Max(0f, 1f - b.foamDrag * dt);
+            float speed = v.magnitude;
+            if (speed > 0.3f)
+            {
+                var side = new Vector2(-v.y, v.x) / speed;
+                v += side * Mathf.Sin(Time.time * 6.5f + Index * 2f) * b.foamWobble * speed * dt;
+            }
+            float cap = moveSpeed * b.foamSpeed * SpeedMultiplier;
+            if (v.magnitude > cap) v = v.normalized * cap;
+            rb.velocity = v;
+            slideFx -= Time.fixedDeltaTime;
+            if (slideFx <= 0f && rb.velocity.sqrMagnitude > 1f)
+            {
+                slideFx = 0.12f;
+                Fx.Burst(rb.position + new Vector2(0f, -0.3f), new Color(0.9f, 0.97f, 1f), 2, 0.8f);
+            }
+        }
+        else rb.velocity = want;
     }
 
     /// <summary>
@@ -388,6 +430,18 @@ public class PlayerController : MonoBehaviour
             }
         }
 
+        // 3. pick up a cloth lying on the floor (shot out of an overclocked machine)
+        if (!IsHolding)
+        {
+            var fc = FloorCloth.FindNear(transform.position, 1.0f);
+            if (fc != null)
+            {
+                FloorCloth.PickedUp(fc);
+                Hold(fc);
+                return;
+            }
+        }
+
         if (st != null && BlockedByFire(st)) return;
         if (st != null) st.Interact(this);
     }
@@ -415,6 +469,18 @@ public class PlayerController : MonoBehaviour
     private void HandleMouseClick()
     {
         Vector2 world = Camera.main.ScreenToWorldPoint(Input.mousePosition);
+        var floorCloth = FloorCloth.FindNear(world, 0.5f);
+        if (floorCloth != null)
+        {
+            if (IsHolding) HUD.Toast("Your hands are full.", HUD.Warn);
+            else if (Vector2.Distance(transform.position, floorCloth.transform.position) <= mouseReach + 0.4f)
+            {
+                FloorCloth.PickedUp(floorCloth);
+                Hold(floorCloth);
+            }
+            else HUD.Toast("Too far away.", HUD.Warn);
+            return;
+        }
         var hits = Physics2D.OverlapPointAll(world);
         foreach (var h in hits)
         {

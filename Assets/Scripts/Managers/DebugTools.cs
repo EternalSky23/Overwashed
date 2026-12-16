@@ -313,6 +313,66 @@ public class DebugTools : MonoBehaviour
             p.Teleport(was);
         }
         while (g.Dryer.IsBlocked) yield return null;
+        // overclock: sparks flying, a cloth shooting out across the room
+        {
+            var w = g.WasherA;
+            if (!w.IsBlocked && RandomEventManager.Instance.StartOverclock(true, w) != null)
+            {
+                foreach (var c in new List<ClothBase>(w.ClothesHere())) { w.NpcTake(c); Destroy(c.gameObject); }
+                om.SpawnOrder(ClothType.Shirt, false, w);
+                Vector3 was = p.transform.position;
+                yield return new WaitForSeconds(GameData.Balance.overclockWarn + 0.1f);
+                p.Teleport((Vector2)w.transform.position + new Vector2(5f, -3.5f));
+                float t0 = Time.time;
+                while (w.ClothesHere().GetEnumerator().MoveNext() && Time.time - t0 < 6f) yield return null;
+                yield return new WaitForSeconds(0.25f);
+                yield return ShotNow("03q_overclock.png");
+                yield return new WaitForSeconds(1.2f);
+                yield return ShotNow("03r_overclock_landed.png");
+                p.Teleport(was);
+            }
+        }
+        // foam: a washer foaming over, the boss sliding through the bubbles
+        {
+            FoamBurst.DebugClearAll();
+            var foam = RandomEventManager.Instance.SpawnFoam(true);
+            if (foam != null)
+            {
+                Vector3 was = p.transform.position;
+                yield return new WaitForSeconds(1.2f);
+                p.Teleport((Vector2)foam.transform.position + new Vector2(-0.6f, -0.2f));
+                p.DebugPush(new Vector2(4f, 0f));
+                yield return new WaitForSeconds(0.25f);
+                yield return ShotNow("03o_foam.png");
+                p.DebugPush(Vector2.zero);
+                yield return new WaitForSeconds(7f);
+                yield return ShotNow("03p_foam_drain.png");
+                p.Teleport(was);
+                FoamBurst.DebugClearAll();
+            }
+        }
+        // focus time: the world in black and white, the boss with the seconds left over the head
+        {
+            RandomEventManager.Instance.StartFocus(true);
+            yield return new WaitForSeconds(0.8f);
+            yield return ShotNow("03n_focus_time.png");
+            FocusTime.Instance.End();
+            yield return new WaitForSeconds(0.8f);
+        }
+        // power cut: the workshop goes dark, the breaker box lit up on the right wall, the boss on the way to it
+        {
+            RandomEventManager.Instance.CutPower(true);
+            Vector3 was = p.transform.position;
+            p.Teleport(g.Breaker.transform.position + new Vector3(-1.1f, -0.3f, 0f));
+            p.Face(Vector2.right);
+            yield return new WaitForSeconds(1.2f);
+            g.Breaker.WorkHold(p, 0.5f);
+            yield return null;
+            yield return ShotNow("03m_power_cut.png");
+            PowerCut.Instance.Restore();
+            p.Teleport(was);
+            yield return new WaitForSeconds(0.3f);
+        }
         // orders of several clothes: tagged clothes on a table, an open bag (1/3) and a complete one on the Bag Rack
         {
             var free = g.Tables.Find(t => t != null && t.Room == Room.Back && t.FreeSlotCount() > 0);
@@ -968,7 +1028,193 @@ public class DebugTools : MonoBehaviour
             Check("Shrunk + singed suit: sewn first", FirstTool(ClothType.Suit) == HoldWorkStation.FixTool.Sew);
         }
 
-        // ---- Fix Bench: every problem has its own tool, and every defect is fixed there ----
+        // ---- a smoking dryer goes on smoking after its cloth is taken out, then cools down by itself ----
+        {
+            var boot = FindObjectOfType<GameBootstrap>();
+            var dryer = boot != null ? boot.Dryer : null;
+            if (dryer != null && dryer.FreeSlotCount() > 0 && !dryer.IsBlocked)
+            {
+                OrderManager.Instance.SpawnOrder(ClothType.Shirt, false, dryer);
+                yield return null;
+                dryer.DebugSkip(GameData.Balance.machineOverdue + 0.5f);
+                yield return null; yield return null;
+                var got = dryer.NpcTakeFinished();
+                Check("Took the cloth out of a smoking dryer: it keeps smoking", got != null && dryer.Smoking);
+                Check("Nothing can go into it while it smokes", got != null && !dryer.ForcePlace(got));
+                for (float t = 0f; t < GameData.Balance.smokeCoolTime + 1f && dryer.Smoking; t += Time.deltaTime) yield return null;
+                Check($"It stops smoking by itself after {GameData.Balance.smokeCoolTime:0}s, without catching fire, and can be used again",
+                    !dryer.Smoking && !dryer.IsBurning && got != null && dryer.ForcePlace(got));
+                if (got != null) { dryer.NpcTake(got); Destroy(got.gameObject); }
+            }
+            else Check("Smoking dryer test: the dryer is free", false);
+        }
+
+        // ---- overclock: a machine runs 4x faster and shoots its finished clothes out of the door ----
+        {
+            var w = g.WasherB;
+            foreach (var c in new List<ClothBase>(w.ClothesHere())) { w.NpcTake(c); Destroy(c.gameObject); }
+            var kept = p.IsHolding ? p.Release() : null;
+            Vector3 was = p.transform.position;
+            var ocCloth = om.SpawnOrder(ClothType.TShirt, false, g.Tables[0]);
+            g.Tables[0].NpcTake(ocCloth.Cloth);
+            p.Hold(ocCloth.Cloth);
+            w.Interact(p);
+            var oc = RandomEventManager.Instance.StartOverclock(true, w);
+            Check("Overclock: a warning first (winding up, not fast yet)", oc == w && w.OverclockCharging && !w.Overclocked);
+            yield return new WaitForSeconds(GameData.Balance.overclockWarn + 0.1f);
+            Check("After the warning the machine is overclocked", w.Overclocked);
+            Check("Only one overclocked machine at a time", RandomEventManager.Instance.StartOverclock(true) == null);
+            // nobody at the door: the cloth flies off and lands on the floor
+            p.Teleport((Vector2)w.transform.position + new Vector2(6f, -4f));
+            float t0 = Time.time;
+            while (w.ClothesHere().GetEnumerator().MoveNext() && Time.time - t0 < GameData.Balance.washerTime) yield return null;
+            float ocTook = Time.time - t0;
+            Check($"Overclocked: the washer is done in {ocTook:0.0}s (normally {GameData.Balance.washerTime:0}s)", ocTook < GameData.Balance.washerTime / 3f);
+            yield return new WaitForSeconds(1f);
+            Check("Nobody at the door: the cloth shoots out and lands on the floor", FloorCloth.Count == 1 && ocCloth.Cloth.transform.parent == null);
+            var lie = ocCloth.Cloth.transform.position;
+            p.Teleport(lie + new Vector3(0.4f, 0f, 0f));
+            yield return new WaitForFixedUpdate();
+            p.DebugInteract();
+            Check("Space next to it picks the cloth up from the floor", p.Held == (IHoldable)ocCloth.Cloth && FloorCloth.Count == 0);
+            // someone with free hands at the door catches the next one
+            w.Interact(p);
+            p.Teleport((Vector2)w.transform.position + new Vector2(0f, -1.1f));
+            t0 = Time.time;
+            while (w.ClothesHere().GetEnumerator().MoveNext() && Time.time - t0 < GameData.Balance.washerTime) yield return null;
+            yield return null;
+            Check("Standing at the door with free hands: CATCH! straight into the hands", p.Held == (IHoldable)ocCloth.Cloth && FloorCloth.Count == 0);
+            for (float t = 0f; t < GameData.Balance.overclockTime + 1f && w.Overclocked; t += Time.deltaTime) yield return null;
+            Check("The overclock wears off", !w.Overclocked);
+            var dd = DayConfig.Defaults();
+            Check("Days: overclock from Day 2 (and Endless)", !dd[0].overclock && dd[1].overclock && DayConfig.EndlessDefault().overclock);
+            var held = p.Release();
+            if (held != null) Destroy(held.gameObject);
+            if (kept != null) p.Hold(kept);
+            p.Teleport(was);
+        }
+
+        // ---- foam: a running washer foams over, the floor in front of it is slippery for a while ----
+        {
+            FoamBurst.DebugClearAll();
+            var foam = RandomEventManager.Instance.SpawnFoam(true);
+            Check("A washer foams over", foam != null && FoamBurst.AnyActive);
+            Check("Only one foam patch at a time", RandomEventManager.Instance.SpawnFoam(true) == null);
+            yield return new WaitForSeconds(1.1f); // it spreads
+            Vector2 mid = foam.transform.position;
+            Check("The floor in front of the washer is slippery, far away it is not",
+                FoamBurst.SlipAt(mid) > 0f && FoamBurst.SlipAt(mid + new Vector2(0f, -6f)) == 0f);
+            Vector3 was = p.transform.position;
+            // off the foam the boss stops at once; on it they keep sliding
+            p.Teleport(mid + new Vector2(0f, -6f));
+            yield return new WaitForFixedUpdate();
+            p.DebugPush(Vector2.right * 5f);
+            yield return new WaitForFixedUpdate(); yield return new WaitForFixedUpdate();
+            float dry = p.DebugSpeed;
+            p.Teleport(mid + new Vector2(-1f, 0f));
+            yield return new WaitForFixedUpdate();
+            p.DebugPush(Vector2.right * 5f);
+            yield return new WaitForFixedUpdate(); yield return new WaitForFixedUpdate();
+            float wet = p.DebugSpeed;
+            Check($"On the foam the boss keeps sliding with no key held ({wet:0.0} vs {dry:0.0} on a dry floor)", p.Slipping && wet > 3f && dry < 0.1f);
+            p.DebugPush(Vector2.zero);
+            p.Teleport(was);
+            float startDist = foam.MeanDrainDistance;
+            int startBlobs = foam.BlobsLeft;
+            yield return new WaitForSeconds(6f);
+            Check($"The foam creeps to the floor drain ({startDist:0.0} -> {(foam != null ? foam.MeanDrainDistance : 0f):0.0} away)",
+                foam == null || foam.MeanDrainDistance < startDist - 0.5f);
+            float tt = 0f;
+            for (; tt < GameData.Balance.foamTime + 2f && FoamBurst.AnyActive; tt += Time.deltaTime) yield return null;
+            Check($"All {startBlobs} clumps run down the drain and the foam is gone ({tt + 7.1f:0}s in all)",
+                !FoamBurst.AnyActive && FoamBurst.SlipAt(mid) == 0f && tt < GameData.Balance.foamTime);
+            var dd = DayConfig.Defaults();
+            Check("Days: foam from Day 3 (and Endless)", !dd[1].foam && dd[2].foam && DayConfig.EndlessDefault().foam);
+        }
+
+        // ---- focus time: everything stands still for a few seconds, only the players move (slowly) ----
+        {
+            var w = g.WasherB;
+            foreach (var c in new List<ClothBase>(w.ClothesHere())) { w.NpcTake(c); Destroy(c.gameObject); }
+            var fo = om.SpawnOrder(ClothType.TShirt, false, g.Tables[0]);
+            g.Tables[0].NpcTake(fo.Cloth);
+            var kept = p.IsHolding ? p.Release() : null;
+            p.Hold(fo.Cloth);
+            w.Interact(p);
+            yield return new WaitForSeconds(0.3f);
+            var waiting = om.SpawnOrder(ClothType.Shirt, false);
+            Check("Focus time starts (time stands still)", RandomEventManager.Instance.StartFocus(true) && FocusTime.Active);
+            Check("Focus time can't stack", !RandomEventManager.Instance.StartFocus(true));
+            float wash = w.RunProgress, clock = gm.GameTime, orderLeft = fo.TimeLeft, queue = waiting.QueueLeft;
+            yield return new WaitForSeconds(1f);
+            Check("Focus time: the washer, the shop clock, the order and the queue all wait",
+                Mathf.Abs(w.RunProgress - wash) < 0.001f && Mathf.Abs(gm.GameTime - clock) < 0.001f
+                && Mathf.Abs(fo.TimeLeft - orderLeft) < 0.001f && Mathf.Abs(waiting.QueueLeft - queue) < 0.001f && !w.Animating);
+            Check("Focus time: the boss moves slowly", Mathf.Approximately(p.SpeedMultiplier, GameData.Balance.focusPlayerSpeed));
+            for (float t = 0f; t < GameData.Balance.focusTime + 1f && FocusTime.Active; t += Time.deltaTime) yield return null;
+            Check("Focus time ends by itself, the boss walks normally again", !FocusTime.Active && Mathf.Approximately(p.SpeedMultiplier, 1f));
+            wash = w.RunProgress; clock = gm.GameTime;
+            yield return new WaitForSeconds(0.4f);
+            Check("Afterwards everything runs again", w.RunProgress > wash && gm.GameTime < clock);
+            w.NpcTake(fo.Cloth); Destroy(fo.Cloth.gameObject); fo.Closed = true; om.ActiveOrders.Remove(fo);
+            waiting.QueueLeft = 0.01f; // the waiting customer leaves (as one who gave up)
+            yield return null; yield return null;
+            if (kept != null) p.Hold(kept);
+            var dd = DayConfig.Defaults();
+            Check("Days: focus time from Day 2 (and Endless), not on Day 1",
+                !dd[0].focus && dd[1].focus && dd[4].focus && DayConfig.EndlessDefault().focus);
+        }
+
+        // ---- a stain scrubbed off, then a new one: it is drawn whole again (not the last speck of the old one) ----
+        {
+            var so = om.SpawnOrder(ClothType.TShirt, true, g.Tables[0]);
+            var sc = so.Cloth;
+            sc.SetStainFade(1f);                       // scrubbed down to the last speck
+            sc.TryProcess(ProcessStep.StainRemoval);   // clean
+            sc.MakeDirty();                            // the kid smears it again
+            Check("A new stain on a cloth that was scrubbed before is drawn whole", sc.IsStained && sc.StainFrameIndex == 0);
+            sc.SetStainFade(0.8f);
+            g.Tables[0].NpcTake(sc);
+            var other = g.Tables.Find(t => t != null && t != g.Tables[0] && t.FreeSlotCount() > 0);
+            bool placed = other != null && other.ForcePlace(sc);
+            Check("A half-scrubbed stain taken off the bench is drawn whole again", placed && sc.StainFrameIndex == 0);
+            if (sc.CurrentStation != null) sc.CurrentStation.NpcTake(sc);
+            Destroy(sc.gameObject); so.Closed = true; om.ActiveOrders.Remove(so);
+        }
+
+        // ---- power cut: the workshop machines stop until the breaker is switched back on ----
+        {
+            var w = g.WasherB;
+            foreach (var c in new List<ClothBase>(w.ClothesHere())) { w.NpcTake(c); Destroy(c.gameObject); }
+            var po = om.SpawnOrder(ClothType.TShirt, false, g.Tables[0]);
+            g.Tables[0].NpcTake(po.Cloth);
+            var kept = p.IsHolding ? p.Release() : null; // the player's own item, given back after
+            p.Hold(po.Cloth);
+            w.Interact(p);
+            yield return new WaitForSeconds(0.3f);
+            Check("The breaker trips: power out in the workshop", w.IsRunning && RandomEventManager.Instance.CutPower(true) && PowerCut.Out);
+            float before = w.RunProgress;
+            yield return new WaitForSeconds(1f);
+            Check($"Power out: the running washer stops where it is ({before:0.00} -> {w.RunProgress:0.00})", Mathf.Abs(w.RunProgress - before) < 0.001f && w.NoPower && !w.Animating);
+            Check("Power out: another cut can't stack on it", !RandomEventManager.Instance.CutPower(true));
+            float held = 0f;
+            g.Breaker.WorkHold(p, 0.3f); held += 0.3f;
+            for (int i = 0; i < 60 && PowerCut.Out; i++) yield return null; // let go for a moment: it springs back
+            Check("Letting go of the breaker halfway: still no power", PowerCut.Out);
+            held = 0f;
+            for (int i = 0; i < 200 && PowerCut.Out; i++) { g.Breaker.WorkHold(p, 0.05f); held += 0.05f; yield return null; }
+            Check($"Holding E at the breaker box switches the power back on ({held:0.00}s)", !PowerCut.Out && held <= GameData.Balance.breakerTime * 1.5f);
+            before = w.RunProgress;
+            yield return new WaitForSeconds(0.5f);
+            Check("Power back: the washer carries on", w.RunProgress > before && w.Animating);
+            w.NpcTake(po.Cloth); Destroy(po.Cloth.gameObject); po.Closed = true; om.ActiveOrders.Remove(po);
+            if (kept != null) p.Hold(kept);
+            var dd = DayConfig.Defaults();
+            Check("Days: power cuts from Day 4 (and Endless), the breaker box only on those days",
+                !dd[2].power && dd[3].power && dd[4].power && DayConfig.EndlessDefault().power
+                && !GameBootstrap.StationsFor(dd[2]).Breaker && GameBootstrap.StationsFor(dd[3]).Breaker);
+        }
+
         {
             var cases = new (Defect d, HoldWorkStation.FixTool tool)[]
             {
@@ -1162,6 +1408,8 @@ public class DebugTools : MonoBehaviour
         bool opened = g.StreetDoor.IsOpen;
         p.Teleport(standWas);
         yield return new WaitForSeconds(1.2f);
+        // a customer walking in or out right then holds it open a little longer
+        for (float t = 0f; t < 4f && g.StreetDoor.IsOpen; t += Time.deltaTime) yield return null;
         Check("Entrance glass door opens for someone near and closes again", opened && !g.StreetDoor.IsOpen);
         if (kidR != null) Destroy(kidR.gameObject);
         g.FrontTable.NpcTake(behind.Cloth);
@@ -1919,6 +2167,10 @@ public class DebugTools : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.F2)) RandomEventManager.Instance.SpawnKid();
         if (Input.GetKeyDown(KeyCode.F3)) RandomEventManager.Instance.SpawnKit();
         if (Input.GetKeyDown(KeyCode.F7)) RandomEventManager.Instance.SpawnVip();
+        if (Input.GetKeyDown(KeyCode.F9)) RandomEventManager.Instance.CutPower(true);
+        if (Input.GetKeyDown(KeyCode.F10)) RandomEventManager.Instance.StartFocus(true);
+        if (Input.GetKeyDown(KeyCode.F11)) RandomEventManager.Instance.SpawnFoam(true);
+        if (Input.GetKeyDown(KeyCode.F12)) RandomEventManager.Instance.StartOverclock(true);
         if (Input.GetKeyDown(KeyCode.F8)) GameManager.Instance.Cash += 500;
         if (Input.GetKeyDown(KeyCode.F4)) GameManager.Instance.GameTime = 0.1f;
     }

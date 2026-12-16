@@ -167,7 +167,7 @@ public class StationFire : MonoBehaviour
                 bar.SetValue(Progress, new Color(0.85f, 0.95f, 1f));
                 if (Progress <= 0f) bar.Show(false);
             }
-            spreadIn -= Time.deltaTime;
+            if (!FocusTime.Active) spreadIn -= Time.deltaTime;
             if (spreadIn <= 0f)
             {
                 spreadIn = GameData.Balance.fireSpreadEvery;
@@ -177,7 +177,7 @@ public class StationFire : MonoBehaviour
         }
         if (Cooling)
         {
-            coolLeft -= Time.deltaTime;
+            if (!FocusTime.Active) coolLeft -= Time.deltaTime;
             float left = Mathf.Clamp01(coolLeft / Mathf.Max(0.1f, GameData.Balance.fireCoolTime));
             station.SetScorch(left * 0.6f);
             bar.SetValue(1f - left, CoolColor);

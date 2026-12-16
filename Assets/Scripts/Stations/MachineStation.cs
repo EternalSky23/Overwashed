@@ -35,7 +35,14 @@ public class MachineStation : Station
     public float Duration => duration;
     public bool HasFinishedCloth => slot != null && !slot.IsEmpty && slot.Done && slot.Cloth != null && !slot.Cloth.IsBroken;
     public bool IsRunning => slot != null && !slot.IsEmpty && !slot.Done;
-    public override bool Animating => IsRunning;
+    /// <summary>How far the current run is (0 - 1).</summary>
+    public float RunProgress => slot != null ? slot.Progress : 0f;
+    public override bool Animating => IsRunning && !Halted;
+    /// <summary>A power cut in its room: it stands still (a running wash pauses, a finished cloth stops counting
+    /// towards mold / smoke) until the power is back.</summary>
+    public bool NoPower => PowerCut.Out && Room == Room.Back;
+    /// <summary>Stands still: no power, or time stands still (focus time).</summary>
+    public bool Halted => NoPower || FocusTime.Active;
     public ClothBase ClothInside => slot != null && !slot.IsEmpty ? slot.Cloth : null;
 
     private Slot slot;
@@ -131,6 +138,17 @@ public class MachineStation : Station
             return;
         }
 
+        if (player.IsHolding && smokeLeft > 0f)
+        {
+            HUD.Toast($"The {title} is still smoking - usable again in {Mathf.CeilToInt(smokeLeft)}s.", HUD.Warn);
+            return;
+        }
+        if (player.IsHolding && slot.Done && kind != MachineKind.Washer && overdueHits >= 1)
+        {
+            HUD.Toast($"The {title} is smoking: take the cloth out with empty hands first.", HUD.Warn);
+            return;
+        }
+
         if (player.IsHolding)
         {
             var why = Rejection(player.Held);
@@ -181,6 +199,8 @@ public class MachineStation : Station
 
     protected override void OnTaken(Slot s)
     {
+        // a dryer / dry cleaner that was smoking goes on smoking for a while after the cloth is out
+        if (kind != MachineKind.Washer && overdueHits >= 1 && !IsBurning) smokeLeft = GameData.Balance.smokeCoolTime;
         overdueHits = 0;
         warning = false;
         SetAlert(0f);
@@ -193,18 +213,55 @@ public class MachineStation : Station
         base.Update();
         if (slot == null) return;
         UpdateDrum();
+        TickOverclock();
 
         if (IsBlocked)
         {
             // on fire / cooling down: StationFire shows it; the machine is dead meanwhile
             warning = false;
+            smokeLeft = 0f; // the fire took over
             slot.Bar.Show(false);
             statusText.SetText("");
             return;
         }
 
+        if (smokeLeft > 0f && slot.IsEmpty)
+        {
+            // still smoking with nothing inside: it cools down by itself, the bar fills up as it does
+            if (!FocusTime.Active) smokeLeft -= Time.deltaTime;
+            overdueSmokeIn -= Time.deltaTime;
+            if (overdueSmokeIn <= 0f)
+            {
+                overdueSmokeIn = 0.35f;
+                Fx.Smoke(transform.position + new Vector3(Random.Range(-0.3f, 0.3f), 0.6f, 0f), 1);
+            }
+            transform.localPosition = basePos;
+            slot.Bar.Show(true);
+            slot.Bar.SetValue(1f - smokeLeft / GameData.Balance.smokeCoolTime, new Color(0.62f, 0.62f, 0.66f));
+            statusText.SetText("SMOKING");
+            statusText.SetColor(new Color(0.8f, 0.8f, 0.85f));
+            if (smokeLeft <= 0f)
+            {
+                smokeLeft = 0f;
+                slot.Bar.Show(false);
+                statusText.SetText("");
+                FloatingText.Spawn(transform.position + Vector3.up * 0.9f, "READY", HUD.Good, 0.9f);
+            }
+            return;
+        }
+
         // the warning only lasts while a finished cloth waits inside (set again below while it does)
         if (warning) { warning = false; SetAlert(0f); }
+
+        if (Halted)
+        {
+            transform.localPosition = basePos;
+            if (!slot.IsEmpty && !slot.Done) { slot.Bar.Show(true); slot.Bar.SetValue(slot.Progress, new Color(0.45f, 0.5f, 0.6f)); }
+            else slot.Bar.Show(false);
+            statusText.SetText(!NoPower || slot.IsEmpty || Mathf.Repeat(Time.time, 1f) < 0.35f ? "" : "NO POWER");
+            statusText.SetColor(new Color(0.75f, 0.8f, 0.95f));
+            return;
+        }
 
         if (slot.IsEmpty)
         {
@@ -216,11 +273,11 @@ public class MachineStation : Station
         var cloth = slot.Cloth;
         if (!slot.Done)
         {
-            slot.Progress += Time.deltaTime * speedMultiplier / duration;
+            slot.Progress += Time.deltaTime * speedMultiplier * (Overclocked ? GameData.Balance.overclockSpeed : 1f) / duration;
             slot.Bar.Show(true);
             slot.Bar.SetValue(slot.Progress, new Color(0.3f, 0.7f, 1f));
-            // shake while running
-            transform.localPosition = basePos + (Vector3)(Random.insideUnitCircle * 0.03f);
+            // shake while running (wildly when overclocked)
+            transform.localPosition = basePos + (Vector3)(Random.insideUnitCircle * (Overclocked ? 0.07f : 0.03f));
             statusText.SetText("");
 
             if (slot.Progress >= 1f)
@@ -229,6 +286,7 @@ public class MachineStation : Station
                 transform.localPosition = basePos;
                 ApplyStep(cloth);
                 if (cloth != null && !cloth.IsBroken) AudioManager.Play(AudioManager.Sfx.MachineDone, 0.7f, 2.5f);
+                if (Overclocked && cloth != null) Eject(cloth);
             }
             return;
         }
@@ -294,8 +352,123 @@ public class MachineStation : Station
         }
     }
 
+    // ---------------- overclock (random event) ----------------
+
+    private float overclockLeft, warmLeft, sparkIn;
+    private int lastWarnBeep;
+    private WorldText overclockText;
+
+    /// <summary>Running at overclockSpeed x speed; every finished cloth is shot out of the door.</summary>
+    public bool Overclocked => overclockLeft > 0f && warmLeft <= 0f;
+    /// <summary>Winding up: the warning before the overclock starts.</summary>
+    public bool OverclockCharging => warmLeft > 0f;
+    /// <summary>Winding up or overclocked.</summary>
+    public bool OverclockActive => overclockLeft > 0f;
+    public float OverclockLeft => overclockLeft;
+
+    /// <summary>The warning first (overclockWarn seconds: shaking, beeping, "OVERCLOCK IN 3"), then the overclock.</summary>
+    public void StartOverclock()
+    {
+        overclockLeft = GameData.Balance.overclockTime;
+        warmLeft = GameData.Balance.overclockWarn;
+        lastWarnBeep = -1;
+        if (overclockText == null)
+            overclockText = WorldText.Create(transform, new Vector2(0f, 1.62f), "", 0.28f, new Color(1f, 0.6f, 0.15f), 55);
+        FloatingText.Spawn(transform.position + Vector3.up * 1.6f, "WINDING UP...", new Color(1f, 0.75f, 0.3f), 1.1f);
+        if (warmLeft <= 0f) BeginOverclock();
+    }
+
+    private void BeginOverclock()
+    {
+        warmLeft = 0f;
+        HUD.Banner("OVERCLOCK!", new Color(1f, 0.6f, 0.15f));
+        if (overclockText == null)
+            overclockText = WorldText.Create(transform, new Vector2(0f, 1.62f), "", 0.28f, new Color(1f, 0.6f, 0.15f), 55);
+        Fx.Burst(transform.position + Vector3.up * 0.3f, new Color(1f, 0.85f, 0.2f), 20, 3.4f);
+        FloatingText.Spawn(transform.position + Vector3.up * 1.6f, "OVERCLOCK!", new Color(1f, 0.6f, 0.15f), 1.4f);
+        AudioManager.Play(AudioManager.Sfx.Upgrade, 0.9f, 1.3f);
+    }
+
+    /// <summary>Counts down (paused while the machine is halted) and throws sparks.</summary>
+    private void TickOverclock()
+    {
+        if (overclockLeft <= 0f) return;
+        if (warmLeft > 0f)
+        {
+            // the warning: a whine getting faster, a few sparks, the countdown over the machine
+            if (!Halted && !IsBlocked) warmLeft -= Time.deltaTime;
+            int sec = Mathf.CeilToInt(warmLeft);
+            if (sec != lastWarnBeep && warmLeft > 0f)
+            {
+                lastWarnBeep = sec;
+                AudioManager.Play(AudioManager.Sfx.Beep, 0.6f, 1f + (GameData.Balance.overclockWarn - sec) * 0.25f);
+            }
+            if (!IsRunning) transform.localPosition = basePos + (Vector3)(Random.insideUnitCircle * 0.02f);
+            sparkIn -= Time.deltaTime;
+            if (sparkIn <= 0f && !Halted)
+            {
+                sparkIn = 0.35f;
+                Fx.Burst(transform.position + new Vector3(Random.Range(-0.4f, 0.4f), Random.Range(0.2f, 0.6f), 0f), new Color(1f, 0.85f, 0.3f), 1, 1.4f);
+            }
+            if (overclockText != null) overclockText.SetText(Mathf.Repeat(Time.time * 3f, 1f) < 0.65f ? $"OVERCLOCK IN {Mathf.Max(1, sec)}" : "");
+            if (warmLeft <= 0f) BeginOverclock();
+            return;
+        }
+        if (!Halted && !IsBlocked) overclockLeft -= Time.deltaTime;
+        sparkIn -= Time.deltaTime;
+        if (sparkIn <= 0f && !Halted)
+        {
+            sparkIn = 0.15f;
+            Fx.Burst(transform.position + new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(0.1f, 0.7f), 0f),
+                new Color(1f, Random.Range(0.6f, 0.95f), 0.2f), 2, 2f);
+        }
+        // about to shoot a cloth out: shout it, so the players can run to the door
+        bool incoming = !slot.IsEmpty && !slot.Done && slot.Progress > 0.6f;
+        if (overclockText != null)
+            overclockText.SetText(overclockLeft <= 0f ? "" : incoming ? (Mathf.Repeat(Time.time * 6f, 1f) < 0.6f ? "INCOMING!" : "")
+                : Mathf.Repeat(Time.time * 4f, 1f) < 0.7f ? $"OVERCLOCK {Mathf.CeilToInt(overclockLeft)}" : "");
+        if (overclockLeft <= 0f)
+        {
+            overclockLeft = 0f;
+            if (overclockText != null) overclockText.SetText("");
+            FloatingText.Spawn(transform.position + Vector3.up * 1.2f, "back to normal", new Color(0.8f, 0.85f, 0.9f), 0.9f);
+        }
+    }
+
+    /// <summary>Overclock: the finished cloth bursts out of the door. A player with free hands standing at the door
+    /// catches it; otherwise it flies across the workshop and lands on the floor.</summary>
+    private void Eject(ClothBase cloth)
+    {
+        Take(slot);
+        Vector2 door = (Vector2)transform.position + new Vector2(0f, -0.7f);
+        PlayerController catcher = null;
+        float best = GameData.Balance.overclockCatch;
+        foreach (var p in PlayerController.All)
+        {
+            if (p == null || p.IsHolding) continue;
+            float d = Vector2.Distance(p.transform.position, door);
+            if (d <= best) { best = d; catcher = p; }
+        }
+        Fx.Burst(door, new Color(1f, 0.85f, 0.3f), 10, 2.6f);
+        if (catcher != null)
+        {
+            catcher.Hold(cloth);
+            FloatingText.Spawn(catcher.transform.position + Vector3.up * 1.1f, "CATCH!", HUD.Good, 1.1f);
+            return;
+        }
+        var land = FloorCloth.LandingSpot(door, 1.5f, 9f);
+        FloorCloth.Launch(cloth, door, land);
+        FloatingText.Spawn(door + Vector2.up * 0.4f, "WHOOSH!", new Color(1f, 0.6f, 0.15f), 0.9f);
+    }
+
     private int overdueHits;
     private float overdueSmokeIn;
+    private float smokeLeft;
+
+    /// <summary>Smoking with nothing inside (after its overheated cloth was taken out): seconds until it has cooled.</summary>
+    public float SmokeLeft => smokeLeft;
+    public bool Smoking => smokeLeft > 0f;
+    protected override bool PlaceBlocked => smokeLeft > 0f;
 
     /// <summary>How many times the cloth inside has been hit for waiting too long (0, 1, 2).</summary>
     public int OverdueHits => overdueHits;
@@ -366,7 +539,7 @@ public class MachineStation : Station
             case MachineKind.DryCleaner: cloth.Wash(WashMethod.DryClean, null); break;
             case MachineKind.Dryer: cloth.Dry(DryMethod.MachineDry, null); break;
         }
-        if (!cloth.IsBroken && !cloth.NeedsRepair)
+        if (!cloth.IsBroken && !cloth.NeedsRepair && !Overclocked) // overclocked: it shoots out at once instead
         {
             HUD.Toast($"{cloth.DisplayName} is done in the {title}! Take it out soon.", HUD.Info);
         }

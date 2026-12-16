@@ -64,6 +64,7 @@ public class Assistant : MonoBehaviour
     {
         if (body != null) body.enabled = !RoomManager.NearDoorway(transform.position); // the player passes in the doorway
         if (GameManager.Instance == null || !GameManager.Instance.IsRunning) { Animate(false); return; }
+        if (FocusTime.Active) return; // frozen mid-step
         bool moving = Kind == Role.Runner ? RunnerUpdate() : FolderUpdate();
         Animate(moving);
     }

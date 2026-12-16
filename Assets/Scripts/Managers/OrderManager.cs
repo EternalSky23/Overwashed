@@ -122,6 +122,7 @@ public class OrderManager : MonoBehaviour
     private void Update()
     {
         if (GameManager.Instance == null || !GameManager.Instance.IsRunning) return;
+        if (FocusTime.Active) return; // time stands still: no new customers, every order timer waits
         float dt = Time.deltaTime;
 
         UpdatePhase();

@@ -102,6 +102,7 @@ public class Kid : MonoBehaviour
 
     private void Update()
     {
+        if (FocusTime.Active) return; // frozen mid-step
         if (GameManager.Instance == null || !GameManager.Instance.IsRunning) return;
 
         lifeTime += Time.deltaTime;

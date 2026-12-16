@@ -6,6 +6,10 @@ using UnityEngine;
 ///  - Kid           : runs in from the street and smears a cloth that is not inside a machine.
 ///  - Upgrade kit   : appears on the floor; use it on a machine for 2x speed.
 ///  - VIP customer  : pays double, but has less patience.
+///  - Power cut     : the breaker trips, the workshop machines stop until someone switches it back on.
+///  - Focus time    : time stands still for a few seconds, only the players move (slowly).
+///  - Foam          : a running washer foams over, the floor in front of it is slippery for a while.
+///  - Overclock     : a machine runs 4x faster, but shoots each finished cloth out of its door.
 ///
 /// Every event has a minimum gap (BalanceConfig), events never come closer than 12 s to each other,
 /// and they are postponed while the player load (OrderManager.Load) is above eventMaxLoad, so a rush
@@ -15,7 +19,7 @@ public class RandomEventManager : MonoBehaviour
 {
     public static RandomEventManager Instance { get; private set; }
 
-    public enum EventKind { Kid, Kit, Vip }
+    public enum EventKind { Kid, Kit, Vip, Power, Focus, Foam, Overclock }
 
     private Vector2 entrance;
     private Vector2[] floorPoints;
@@ -39,6 +43,10 @@ public class RandomEventManager : MonoBehaviour
         timers[EventKind.Kid] = B.kidGap * Random.Range(0.8f, 1.2f);
         timers[EventKind.Kit] = B.kitGap * Random.Range(0.8f, 1.2f);
         timers[EventKind.Vip] = B.vipGap * Random.Range(1.2f, 1.5f);
+        timers[EventKind.Power] = B.powerGap * Random.Range(0.6f, 0.9f);
+        timers[EventKind.Focus] = B.focusGap * Random.Range(0.6f, 0.9f);
+        timers[EventKind.Foam] = B.foamGap * Random.Range(0.6f, 0.9f);
+        timers[EventKind.Overclock] = B.overclockGap * Random.Range(0.6f, 0.9f);
     }
 
     private void OnDestroy()
@@ -52,6 +60,10 @@ public class RandomEventManager : MonoBehaviour
         {
             case EventKind.Kid: return B.kidGap;
             case EventKind.Kit: return B.kitGap;
+            case EventKind.Power: return B.powerGap;
+            case EventKind.Focus: return B.focusGap;
+            case EventKind.Foam: return B.foamGap;
+            case EventKind.Overclock: return B.overclockGap;
             default: return B.vipGap;
         }
     }
@@ -59,6 +71,7 @@ public class RandomEventManager : MonoBehaviour
     private void Update()
     {
         if (GameManager.Instance == null || !GameManager.Instance.IsRunning || !AutoEvents) return;
+        if (FocusTime.Active) return; // the event clock stands still too
         float dt = Time.deltaTime;
         sinceLastEvent += dt;
 
@@ -72,8 +85,8 @@ public class RandomEventManager : MonoBehaviour
         {
             if (timers[k] > 0f) continue;
             if (GameData.Day != null && !GameData.Day.Allows(k)) continue; // not today
-            // good events (kit) are allowed during a rush, bad ones wait
-            if (k != EventKind.Kit && load > B.eventMaxLoad) continue;
+            // good events (kit, focus time) are allowed during a rush, bad ones wait
+            if (k != EventKind.Kit && k != EventKind.Focus && k != EventKind.Overclock && load > B.eventMaxLoad) continue;
             bool fired = Fire(k);
             timers[k] = Gap(k) * Random.Range(1f, 1.4f);
             if (fired)
@@ -92,6 +105,10 @@ public class RandomEventManager : MonoBehaviour
             case EventKind.Kid: return SpawnKid() != null;
             case EventKind.Kit: return SpawnKit() != null;
             case EventKind.Vip: return SpawnVip() != null;
+            case EventKind.Power: return CutPower();
+            case EventKind.Focus: return StartFocus();
+            case EventKind.Foam: return SpawnFoam() != null;
+            case EventKind.Overclock: return StartOverclock() != null;
         }
         return false;
     }
@@ -125,6 +142,60 @@ public class RandomEventManager : MonoBehaviour
         HUD.Toast("An upgrade kit appeared in the workshop! Bring it to a machine for 2x speed.", HUD.Good);
         FloatingText.Spawn(go.transform.position + Vector3.up * 0.6f, "UPGRADE KIT!", HUD.Good);
         return kit;
+    }
+
+    /// <summary>The breaker trips - only when it matters (a machine in the workshop is running) and there is a
+    /// breaker box to switch it back on.</summary>
+    public bool CutPower(bool force = false)
+    {
+        if (PowerCut.Instance == null || PowerCut.Out || FindObjectOfType<BreakerBoxStation>() == null) return false;
+        bool running = false;
+        foreach (var s in stations) if (s is MachineStation m && m.Room == Room.Back && m.IsRunning) running = true;
+        if (!running && !force) return false;
+        return PowerCut.Instance.Trip();
+    }
+
+    /// <summary>A workshop machine (washer, dryer, dry cleaner) is overclocked - preferably one that is running.</summary>
+    public MachineStation StartOverclock(bool force = false, MachineStation which = null)
+    {
+        var running = new List<MachineStation>();
+        var any = new List<MachineStation>();
+        foreach (var s in stations)
+        {
+            if (!(s is MachineStation m) || m.Room != Room.Back || m.IsBlocked || m.OverclockActive) continue;
+            any.Add(m);
+            if (m.IsRunning) running.Add(m);
+        }
+        foreach (var s in stations) if (s is MachineStation m && m.OverclockActive) return null; // one at a time
+        MachineStation pick = which;
+        if (pick == null)
+        {
+            if (running.Count > 0) pick = running[Random.Range(0, running.Count)];
+            else if (force && any.Count > 0) pick = any[Random.Range(0, any.Count)];
+        }
+        if (pick == null) return null;
+        pick.StartOverclock();
+        HUD.Toast($"The {pick.Title} is about to overclock: 4x speed for {GameData.Balance.overclockTime:0}s, and it shoots the clothes out! Stand at its door with free hands to catch them.", HUD.Warn);
+        return pick;
+    }
+
+    /// <summary>A running washer in the workshop foams over (one foam patch at a time).</summary>
+    public FoamBurst SpawnFoam(bool force = false)
+    {
+        if (FoamBurst.AnyActive) return null;
+        var pick = new List<MachineStation>();
+        foreach (var s in stations)
+            if (s is MachineStation m && m.Kind == MachineKind.Washer && m.Room == Room.Back && !m.IsBlocked && (m.IsRunning || force)) pick.Add(m);
+        if (pick.Count == 0) return null;
+        return FoamBurst.Create(pick[Random.Range(0, pick.Count)]);
+    }
+
+    /// <summary>Time stands still - only when there is something to set straight (an order open).</summary>
+    public bool StartFocus(bool force = false)
+    {
+        if (FocusTime.Instance == null || FocusTime.Active) return false;
+        if (!force && (OrderManager.Instance == null || OrderManager.Instance.ActiveOrders.Count == 0)) return false;
+        return FocusTime.Instance.Begin();
     }
 
     public Order SpawnVip()

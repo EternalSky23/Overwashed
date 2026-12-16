@@ -164,6 +164,8 @@ public abstract class Station : MonoBehaviour
     public float CoolLeft => fire != null ? fire.CoolLeft : 0f;
     /// <summary>On fire or cooling down: nobody can use it.</summary>
     public bool IsBlocked => IsBurning || IsCooling;
+    /// <summary>Nothing can be put in right now for a station's own reason (a smoking dryer).</summary>
+    protected virtual bool PlaceBlocked => false;
 
     /// <summary>Set this station on fire: every cloth on it is ruined. Returns false if it can't burn now.</summary>
     public bool Ignite(string why)
@@ -368,7 +370,7 @@ public abstract class Station : MonoBehaviour
     /// <summary>Put an item on the first free slot (used by orders, NPCs and debug tools).</summary>
     public bool ForcePlace(IHoldable item)
     {
-        if (IsBlocked) return false;
+        if (IsBlocked || PlaceBlocked) return false;
         var free = FreeSlot();
         if (free == null) return false;
         Place(item, free);

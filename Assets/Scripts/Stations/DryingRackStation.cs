@@ -79,7 +79,7 @@ public class DryingRackStation : Station
                 s.Bar.SetValue(1f, HUD.Good);
                 continue;
             }
-            s.Progress += Time.deltaTime / duration;
+            if (!FocusTime.Active) s.Progress += Time.deltaTime / duration;
             s.Bar.Show(true);
             s.Bar.SetValue(s.Progress, new Color(0.55f, 0.85f, 1f));
             if (s.Progress >= 1f)

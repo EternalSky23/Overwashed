@@ -255,6 +255,11 @@ public static class PixelArt
             case "bag_supply_empty": return BagSupplyArt(false);
             case "bag_rack": return BagRack();
             case "ext_stand": return ExtinguisherStand();
+            case "breaker": return BreakerBox();
+            case "foam_blob": return FoamBlob(false);
+            case "floor_drain": return FloorDrain();
+            case "foam_blob_b": return FoamBlob(true);
+            case "breaker_lever": return Make(5, 3, 16, p => { p.Box(0, 0, 5, 3, C(230, 230, 236), Outline); p.HLine(1, 3, 1, C(255, 255, 255)); });
             case "smoke": return Make(6, 6, 16, p => p.Circle(3, 3, 2.8f, C(120, 120, 130, 200)));
             case "suds_s": return Make(5, 5, 72, p => { p.Circle(2f, 2f, 2.2f, C(170, 215, 245)); p.Circle(2f, 2f, 1.4f, C(250, 252, 255)); p.Set(1, 3, C(255, 255, 255)); });
             case "suds_l": return Make(8, 8, 72, p => { p.Circle(3.5f, 3.5f, 3.6f, C(170, 215, 245)); p.Circle(3.5f, 3.5f, 2.7f, C(245, 250, 255)); p.Rect(2, 5, 2, 1, C(255, 255, 255)); });
@@ -1532,6 +1537,61 @@ public static class PixelArt
             p.Circle(7, 16, 2.2f, C(255, 235, 130));
             p.Set(7, 19, C(255, 235, 130));
             p.Set(7, 15, C(255, 160, 40)); p.Set(6, 16, C(255, 160, 40)); p.Set(8, 16, C(255, 160, 40));
+        });
+    }
+
+    /// <summary>The breaker box: a grey metal box on a post, a lightning sign, a lamp (a child) and the lever's
+    /// slot (the lever is a child that moves up and down in it).</summary>
+    private static Sprite BreakerBox()
+    {
+        return Make(14, 20, 16, p =>
+        {
+            p.Box(2, 0, 10, 3, C(110, 115, 125), Outline);  // foot
+            p.Box(5, 2, 4, 6, C(150, 155, 165), Outline);   // post
+            p.Box(1, 6, 12, 14, C(170, 176, 186), Outline); // box
+            p.VLine(2, 7, 18, C(205, 210, 218));             // lit left side
+            p.VLine(11, 7, 18, C(135, 140, 152));            // shaded right side
+            p.HLine(2, 11, 18, C(205, 210, 218));            // lit top edge
+            p.Rect(7, 7, 4, 7, C(60, 62, 72));               // the lever's slot
+            // lightning sign
+            var y = C(250, 210, 60);
+            p.Set(4, 11, y); p.Set(3, 10, y); p.Set(4, 10, y); p.Set(5, 10, y); p.Set(4, 9, y); p.Set(3, 8, y);
+            p.Set(5, 11, y); p.Set(5, 12, y);
+        });
+    }
+
+    /// <summary>A round floor drain: a metal ring with a dark slotted grate, seen from above.</summary>
+    private static Sprite FloorDrain()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            var rim = C(120, 126, 134); var rimHi = C(176, 182, 190); var hole = C(38, 42, 48); var bar = C(104, 110, 118);
+            p.Circle(7.5f, 7.5f, 7.4f, C(70, 74, 80));   // outline
+            p.Circle(7.5f, 7.5f, 6.6f, rim);
+            p.Circle(7.2f, 7.9f, 5.9f, rimHi);           // light from the top left
+            p.Circle(7.5f, 7.5f, 5.2f, rim);
+            p.Circle(7.5f, 7.5f, 4.5f, hole);
+            // round grate: a ring of slots around a little hub
+            p.Circle(7.5f, 7.5f, 3.2f, bar);
+            p.Circle(7.5f, 7.5f, 2.4f, hole);
+            p.Circle(7.5f, 7.5f, 1.2f, bar);
+            p.HLine(3, 12, 7, bar); p.VLine(7, 3, 12, bar);
+        });
+    }
+
+    /// <summary>A clump of soap bubbles on the floor: white with a pale blue shade at the bottom right and a shine.</summary>
+    private static Sprite FoamBlob(bool alt)
+    {
+        return Make(14, 10, 16, p =>
+        {
+            var edge = C(150, 185, 215); var white = C(250, 252, 255); var shade = C(205, 225, 242);
+            var bubbles = alt
+                ? new[] { (4f, 4.5f, 3.4f), (9.5f, 4f, 3.2f), (7f, 6.5f, 2.6f) }
+                : new[] { (3.5f, 4f, 3f), (7.5f, 5.5f, 3.8f), (11f, 3.8f, 2.6f) };
+            foreach (var (x, y, r) in bubbles) p.Circle(x, y, r + 0.9f, edge);
+            foreach (var (x, y, r) in bubbles) p.Circle(x, y, r, white);
+            foreach (var (x, y, r) in bubbles) { p.Circle(x + r * 0.35f, y - r * 0.35f, r * 0.45f, shade); }
+            foreach (var (x, y, r) in bubbles) p.Set(Mathf.RoundToInt(x - r * 0.4f), Mathf.RoundToInt(y + r * 0.4f), C(255, 255, 255));
         });
     }
 

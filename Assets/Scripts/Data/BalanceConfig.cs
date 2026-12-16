@@ -38,6 +38,9 @@ public class BalanceConfig : ScriptableObject
     [Tooltip("Second hit: a washer's cloth gets more mold (-1 star), a dryer / dry cleaner catches fire (the cloth is ruined). " +
              "The first hit is machineOverdue: moldy in a washer, overheated (smoking) in a dryer (-1 star).")]
     public float overdueSecondHit = 35f;
+    [Tooltip("A dryer / dry cleaner that was smoking keeps smoking this many seconds after its cloth is taken out " +
+             "(nothing can go in meanwhile), then it has cooled down by itself.")]
+    public float smokeCoolTime = 8f;
     [Tooltip("A fire spreads to the nearest machine / table within fireSpreadRange every N seconds.")]
     public float fireSpreadEvery = 10f;
     public float fireSpreadRange = 2.4f;
@@ -160,6 +163,41 @@ public class BalanceConfig : ScriptableObject
     public float kidGap = 50f;
     public float kitGap = 70f;
     public float vipGap = 90f;
+    [Tooltip("Power cut: the breaker trips at most every N seconds (only while a machine is running).")]
+    public float powerGap = 150f;
+    [Tooltip("Overclock (mixed event): at most every N seconds a workshop machine runs overclockSpeed x faster for " +
+             "overclockTime seconds; each finished cloth shoots out of its door: caught by a player with free hands " +
+             "within overclockCatch units of the door, else it flies across the room onto the floor.")]
+    public float overclockGap = 40f;
+    public float overclockTime = 15f;
+    [Tooltip("Overclock: seconds of warning (shaking, beeping, \"OVERCLOCK IN 3\") before it starts.")]
+    public float overclockWarn = 3f;
+    public float overclockSpeed = 4f;
+    public float overclockCatch = 1.3f;
+    [Tooltip("Foam (bad event): at most every N seconds a running washer foams over. foamBlobs clumps of bubbles land " +
+             "in front of it and start creeping to the floor drain at once: very slowly at first, speeding up over " +
+             "foamRamp seconds to foamFlow units per second. foamTime is a safety net: after it the rest hurries down.")]
+    public float foamGap = 50f;
+    public int foamBlobs = 55;
+    public float foamRamp = 9f;
+    public float foamFlow = 0.55f;
+    public float foamTime = 40f;
+    public float foamRadius = 2.6f;
+    [Tooltip("On foam (ice physics): top speed x moveSpeed; how hard the keys push (x moveSpeed per second); how fast " +
+             "the speed fades by itself (per second, low = keeps sliding); how much the feet skid sideways.")]
+    public float foamSpeed = 1.9f;
+    public float foamPush = 0.9f;
+    public float foamDrag = 0.3f;
+    public float foamWobble = 1.4f;
+    [Tooltip("Wet shoes: the players stay slippery this many seconds after stepping off the foam.")]
+    public float foamWetShoes = 0.6f;
+    [Tooltip("Focus time (good event): at most every N seconds time stands still for focusTime seconds.")]
+    public float focusGap = 110f;
+    public float focusTime = 6f;
+    [Tooltip("The players' speed while time stands still (1 = normal).")]
+    [Range(0.1f, 1f)] public float focusPlayerSpeed = 0.35f;
+    [Tooltip("Seconds of holding E at the breaker box to switch the power back on.")]
+    public float breakerTime = 1.2f;
     [Tooltip("Events are skipped while the player load is above this (no pile-ups during a rush).")]
     public float eventMaxLoad = 0.9f;
 
