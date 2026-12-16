@@ -37,17 +37,18 @@ Resources/ -> 其他可能無法分類到上述資料夾的檔案
 - 選單 `Overwashed > Setup Prototype Scenes / Create Data Assets / Build Mac / Build Windows`
 - Development build 作弊鍵：F1 生訂單、F2 小孩、F3 升級套件、F4 結束回合、F7 VIP、F8 +$500
 - 測試：執行檔加 `-selftest`（衣物流程＋節奏模型）或 `-playtest`（模擬完整遊玩流程：交件、修補、交換、遲到、機器放太久（發霉、起火、滅火）、多件單、袋子、每天的設定、商店、員工、換房間），結果寫在 Player.log 的 `[SELFTEST]`／`[PLAYTEST]` 行；`[PACING]` 行是每張單的估算耗時
-- 新手教學：`Scripts/UI/TutorialPanel.cs`，精簡成 5 頁（← → / A D / Enter 翻頁），主選單 TUTORIAL、暫停選單、第一次開局會自動跳出
+- 新手教學：`Scripts/UI/TutorialPanel.cs`，共 6 頁，使用圖文卡與衣物流程圖（← → / A D / Enter 翻頁），主選單 TUTORIAL、暫停選單、第一次開局會自動跳出
 
 ### 洗衣店事件試玩版
 
-使用 **Unity 2021.3.5f1** 開啟專案根目錄，開 `Assets/Scenes/Menu.unity`，按 Play 後選 **START SHIFT**。三個事件會在營業期間自動出現，並在左上角顯示效果和剩餘時間。事件的間隔與持續時間可在 `Assets/Resources/Data/Balance.asset` 調整。
+使用 **Unity 2021.3.5f1** 開啟專案根目錄，開 `Assets/Scenes/Menu.unity`，按 Play 後選 **START SHIFT**。四個事件會在營業期間自動出現，並在左上角顯示效果和剩餘時間。事件的間隔與持續時間可在 `Assets/Resources/Data/Balance.asset` 調整。
 
 | 事件 | 遊戲效果 | Editor／Development Build 預覽 |
 |---|---|---|
 | 奈米萬能洗劑 | 24 秒內保護衣物品質。做錯工序不扣星，也不跳過正確步驟。 | **F5** |
 | 雙層洗衣籃 | 32 秒內可帶 3 件。P1 按 **Q**、P2 按 **Y** 收衣，用 **Space**／**U** 取用最上面一件。搬 1／2／3 件時分別有 100%／80%／60% 移速。到期後仍可卸下已收進籃子的衣物。 | **F6** |
 | 泡泡大暴走 | 運轉中的洗衣機先冒泡預警，接著在前方留下 12 秒泡泡。踩進泡泡時，移速為原本的 45%。 | 先啟動洗衣機，再按 **F9** |
+| 停電 | 店內變暗 10 秒。玩家操作、機器和訂單照常運作。 | **F10** |
 
 要輸出 Windows 版本，在 Unity 選 **Overwashed → Build Windows**。以 `-eventtest` 啟動輸出的遊戲，可執行事件和持有流程的測試，結果記在 Player.log 的 `[EVENTTEST]` 行。
 
@@ -60,7 +61,7 @@ Resources/ -> 其他可能無法分類到上述資料夾的檔案
 | A 助教：流程更細緻，洗壞不要直接丟 | ★★★ 品質 + 瑕疵 + Fix Bench，修好從同一步繼續；遲到客人多等一下但付 50% | `ClothBase`、`HoldWorkStation`(Fix)、`OrderManager` |
 | 物件貼圖更有立體感 | 所有物件／角色加陰影，桌子、櫃台、機器有正面與側面明暗 | `PixelArt`、`Fx.AddShadow` |
 | 訂單用右上角 pop-up + 快捷鍵叫出訂單管理 | 新訂單只在右上角跳出精簡通知約 4 秒後滑走；按 Tab 展開／收合完整訂單列表（每張單的步驟、在哪、耐心、星等、金額），不再固定佔用右側 | `HUD` |
-| 精簡教學 | 10 頁 → 5 頁，流程圖保留 | `TutorialPanel` |
+| 精簡教學 | 長段落改成個別圖文卡，另有衣物流程圖 | `TutorialPanel` |
 | 地圖分內外場，穿過門畫面轉換 | 外場有櫃台、紅龍柱、客人 NPC，通往內場的是雙向彈簧門（有人走過就往行進方向擺開、再彈回來），下牆有玻璃拉門的入口；內場只有機器；走過門鏡頭上下滑過去；上方一行顯示「另一個房間」發生的事 | `RoomManager`、`DoorPortal`、`Customer` |
 | 隨機事件補足 | 新增 VIP 客人；事件照最短間隔排，rush 時延後（原本的機器卡住、肥皂水滑倒後來拿掉了，改成機器放太久會發霉／起火） | `RandomEventManager` |
 | UI 按鈕風格 | 圓角像素面板、按鈕有立體底邊、滑鼠移上去放大、按下去下沉 | `UIFactory`、`HoverGrow` |

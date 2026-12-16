@@ -172,6 +172,8 @@ public class BalanceConfig : ScriptableObject
     [Min(0.5f)] public float foamWarning = 1.6f;
     [Min(1f)] public float foamDuration = 12f;
     [Range(0.25f, 1f)] public float foamSpeed = 0.45f;
+    [Min(5f)] public float blackoutGap = 95f;
+    [Min(1f)] public float blackoutDuration = 10f;
 
     [Header("Shop & staff")]
     public int runnerHire = 200;

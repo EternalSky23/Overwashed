@@ -79,6 +79,8 @@ MonoBehaviour:
   foamWarning: 1.6
   foamDuration: 12
   foamSpeed: 0.45
+  blackoutGap: 95
+  blackoutDuration: 10
   runnerHire: 200
   folderHire: 150
   wagePer30s: 15

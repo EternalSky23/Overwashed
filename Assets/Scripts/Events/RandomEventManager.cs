@@ -17,10 +17,10 @@ public class RandomEventManager : MonoBehaviour
 {
     public static RandomEventManager Instance { get; private set; }
 
-    public enum EventKind { Kid, Kit, Vip, Nano, Basket, Foam }
+    public enum EventKind { Kid, Kit, Vip, Nano, Basket, Foam, Blackout }
 
     private static readonly EventKind[] EventOrder =
-        { EventKind.Kid, EventKind.Kit, EventKind.Vip, EventKind.Nano, EventKind.Basket, EventKind.Foam };
+        { EventKind.Kid, EventKind.Kit, EventKind.Vip, EventKind.Nano, EventKind.Basket, EventKind.Foam, EventKind.Blackout };
 
     public EventKind? ActiveEffect { get; private set; }
     public float EffectRemaining { get; private set; }
@@ -57,6 +57,7 @@ public class RandomEventManager : MonoBehaviour
         timers[EventKind.Nano] = 26f;
         timers[EventKind.Basket] = 61f;
         timers[EventKind.Foam] = 105f;
+        timers[EventKind.Blackout] = B.blackoutGap * Random.Range(0.85f, 1.15f);
     }
 
     private void OnDestroy()
@@ -75,6 +76,7 @@ public class RandomEventManager : MonoBehaviour
             case EventKind.Nano: return B.nanoGap;
             case EventKind.Basket: return B.basketGap;
             case EventKind.Foam: return B.foamGap;
+            case EventKind.Blackout: return B.blackoutGap;
             default: throw new ArgumentOutOfRangeException(nameof(k));
         }
     }
@@ -101,8 +103,9 @@ public class RandomEventManager : MonoBehaviour
         {
             if (timers[k] > 0f) continue;
             if (GameData.Day != null && !GameData.Day.Allows(k)) continue;
-            bool laundryEvent = k == EventKind.Nano || k == EventKind.Basket || k == EventKind.Foam;
-            if (laundryEvent && ActiveEffect.HasValue) continue;
+            bool hasTimedEffect = k == EventKind.Nano || k == EventKind.Basket ||
+                k == EventKind.Foam || k == EventKind.Blackout;
+            if (hasTimedEffect && ActiveEffect.HasValue) continue;
             // Helpful events may still offer relief during a rush.
             if (k != EventKind.Kit && k != EventKind.Nano && k != EventKind.Basket && load > B.eventMaxLoad) continue;
             bool fired = Fire(k);
@@ -126,6 +129,7 @@ public class RandomEventManager : MonoBehaviour
             case EventKind.Nano: return StartEffect(k, B.nanoDuration);
             case EventKind.Basket: return StartEffect(k, B.basketDuration);
             case EventKind.Foam: return StartFoam();
+            case EventKind.Blackout: return StartEffect(k, B.blackoutDuration);
         }
         return false;
     }
