@@ -181,6 +181,13 @@ public static class PixelArt
             case "floor": return Floor(20, 9);
             case "floor_front": return FloorFront(20, 9);
             case "shadow": return Shadow();
+            case "shadow_dropoff": return Make(128, 32, 64, p =>
+            {
+                // A 32-pixel shadow loses a whole 1/32 of the long counter at each end.
+                p.Rect(0, 4, 128, 28, C(20, 15, 30, 60));
+                p.Rect(1, 0, 126, 4, C(20, 15, 30, 60));
+                p.Rect(1, 4, 126, 28, C(20, 15, 30, 110));
+            });
             case "shadow_box": return Make(32, 8, 16, p =>
             {
                 // contact shadow of a box (counter, table): a flat band with soft ends and a softer bottom edge

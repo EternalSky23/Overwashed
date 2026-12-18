@@ -563,12 +563,34 @@ public static class ThirdPartyArt
         }
     }
 
+    // Trim transparent padding and place the bases on the floor. Older art bundles
+    // still use PackSprites if a replacement isn't installed.
+    private static readonly Dictionary<string, (string file, RectInt crop, float width, float pivotY, RectInt largeCrop)> Furniture =
+        new Dictionary<string, (string, RectInt, float, float, RectInt)>
+    {
+        { "counter_h", ("Custom/ground_Drop-off", new RectInt(0, 22, 448, 112), 7f, 0.47f, new RectInt(11, 102, 2150, 535)) },
+        { "counter_pickup", ("Custom/ground_Pickup", new RectInt(0, 27, 320, 104), 5f, 0.455f, new RectInt(30, 43, 2040, 661)) },
+        { "table", ("Custom/ground_Table", new RectInt(9, 34, 109, 78), 1.72f, 0.68f, new RectInt(94, 109, 1242, 884)) },
+        { "fixbench", ("Custom/ground_Fix_Bench", new RectInt(9, 22, 110, 93), 2.12f, 0.57f, new RectInt(174, 146, 1031, 871)) },
+    };
+
     private static Sprite PackSprite(string key)
     {
-        if (!PackSprites.TryGetValue(key, out var entry)) return null;
+        if (Furniture.TryGetValue(key, out var furniture))
+        {
+            var sprite = FromCrop((furniture.file, furniture.crop, furniture.width, furniture.pivotY), furniture.largeCrop);
+            if (sprite != null) return sprite;
+        }
+        return PackSprites.TryGetValue(key, out var entry) ? FromCrop(entry) : null;
+    }
+
+    private static Sprite FromCrop((string file, RectInt crop, float width, float pivotY) entry, RectInt largeCrop = default)
+    {
         var tex = LoadTexture(Laundromat + entry.file);
-        var crop = entry.crop;
-        if (tex == null || crop.xMax > tex.width || crop.yMax > tex.height) return null;
+        if (tex == null) return null;
+        // The v2 furniture bundle used the same names with high-resolution canvases.
+        var crop = largeCrop.width > 0 && tex.width > 448 ? largeCrop : entry.crop;
+        if (crop.xMax > tex.width || crop.yMax > tex.height) return null;
         var rect = new Rect(crop.x, tex.height - crop.yMax, crop.width, crop.height);
         return Sprite.Create(tex, rect, new Vector2(0.5f, entry.pivotY), crop.width / entry.width, 0, SpriteMeshType.FullRect);
     }

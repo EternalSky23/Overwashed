@@ -67,8 +67,10 @@ public abstract class Station : MonoBehaviour
         // drop shadow = cheap depth
         Shadow = Fx.AddShadow(transform, new Vector2(0.08f, -size.y * 0.5f + 0.02f), size.x * 1.05f).transform;
 
+        if (ThirdPartyArt.Enabled && this is HoldWorkStation) UseBoxShadow();
+
         float labelY = -size.y * 0.5f - 0.22f;
-        if (ThirdPartyArt.Enabled && body.sprite != null && (this is MachineStation || this is TableStation))
+        if (ThirdPartyArt.Enabled && body.sprite != null && (this is MachineStation || this is TableStation || this is HoldWorkStation))
             labelY = Mathf.Min(labelY, body.sprite.bounds.min.y - 0.17f);
         WorldText.Create(transform, new Vector2(0f, labelY), displayTitle, 0.28f, new Color(1f, 1f, 1f, 0.9f), 30);
     }
@@ -79,7 +81,19 @@ public abstract class Station : MonoBehaviour
     {
         if (Shadow == null || Collider == null) return;
         var sr = Shadow.GetComponent<SpriteRenderer>();
-        sr.sprite = PixelArt.Get("shadow_box");
+        bool dropOff = ThirdPartyArt.Enabled && SpriteKey == "counter_h";
+        sr.sprite = PixelArt.Get(dropOff ? "shadow_dropoff" : "shadow_box");
+        if (ThirdPartyArt.Enabled && body.sprite != null)
+        {
+            // Follow the visible base, independent of the interaction collider.
+            var bounds = body.sprite.bounds;
+            bool legs = this is TableStation;
+            float width = bounds.size.x * (dropOff ? 1f : legs ? 0.89f : 0.98f);
+            float height = legs ? 0.32f : 0.18f;
+            Shadow.localScale = new Vector3(width / 2f, height / 0.5f, 1f);
+            Shadow.localPosition = new Vector3(dropOff ? 0f : 0.025f, bounds.min.y + height * 0.5f - 0.045f, 0f);
+            return;
+        }
         var size = Collider.size;
         // h: how far up it reaches behind the box (a table: up under its top, between the legs)
         Shadow.localScale = new Vector3((size.x + 0.12f) / 2f, h / 0.5f, 1f);
