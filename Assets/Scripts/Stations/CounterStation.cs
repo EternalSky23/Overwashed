@@ -26,14 +26,30 @@ public class CounterStation : Station
     {
         ForPickup = forPickup;
         halfWidth = width * 0.5f;
-        if (!forPickup && bell == null) bell = ServiceBell.Create(transform, new Vector2(-halfWidth + 0.31f, 0.12f), 3); // on the bell drawn on the counter
+        if (!forPickup && bell == null)
+        {
+            // Match the bell painted on the wider drop-off countertop.
+            var foot = body.sprite != null && body.sprite.texture.name == "ground_Drop-off"
+                ? new Vector2(-halfWidth + 0.50f, 0.47f)
+                : new Vector2(-halfWidth + 0.31f, 0.12f);
+            bell = ServiceBell.Create(transform, foot, 3);
+        }
         UseBoxShadow();
+        // The new rear edge is 51/64 above the origin. The player's foot extends
+        // 0.08 below its collider. Let the toes tuck just under the lip.
+        if (ThirdPartyArt.Enabled)
+        {
+            const float rear = 0.72f;
+            float front = Collider.offset.y - Collider.size.y * 0.5f;
+            Collider.size = new Vector2(width, rear - front);
+            Collider.offset = new Vector2(0f, (rear + front) * 0.5f);
+        }
         // centred on the part right of the bell, in the middle of the counter top
-        float left = -(slotCount - 1) * spacing * 0.5f + 0.25f;
+        float left = -(slotCount - 1) * spacing * 0.5f + (ThirdPartyArt.Enabled && forPickup ? -0.18f : 0.25f);
         for (int i = 0; i < slotCount; i++)
         {
             float x = left + i * spacing;
-            AddSlot(new Vector2(x, 0.28f), new Vector2(x, 1.0f), 0.9f);
+            AddSlot(new Vector2(x, ThirdPartyArt.Enabled ? 0.35f : 0.28f), new Vector2(x, 1.0f), 0.9f);
         }
     }
 
