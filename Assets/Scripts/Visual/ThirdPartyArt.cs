@@ -2,12 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Optional third-party pixel art (NOT in git: the licenses forbid redistributing the files).
-/// Expected under Assets/ThirdParty/Resources/Art/ (git-ignored):
+/// Optional pixel art that replaces the generated placeholders (PixelArt).
+/// Third-party packs, NOT in git (the licenses forbid redistributing the files), under Assets/ThirdParty/Resources/Art/:
 ///   Art/Townsfolk/sheets/*.png   - "Pixel Townsfolk" by Anemon Creative (32x32 frames, 6 cols x 4 rows)
 ///   Art/Icons/PNG/32x32/...      - "Pixel Bathroom & Laundry Icons" by reodesuxz
-///   Art/Overwashed/*.png         - team-made sheets (Overwashed-sprites): 4 frames of 128x128 in a 512x128 sheet
-///                                  (TRIAL: kept out of git until the source is confirmed)
+/// Team-made art by joy (in git), under Assets/Resources/Art/:
+///   Art/Overwashed/*.png         - 4 frames of 128x128 in a 512x128 sheet: machines, rack, iron, stains, clothes
 /// When a file is missing the generated placeholder art (PixelArt) is used instead.
 /// Turn it all off with GameBootstrap > Use Third Party Art.
 /// </summary>
@@ -42,6 +42,61 @@ public static class ThirdPartyArt
         { "stain_grass", ("stain_grass", 0.75f, 116f, 63.5f, 63.5f, false) },
     };
     private static readonly Dictionary<string, Sprite[]> animCache = new Dictionary<string, Sprite[]>();
+
+    // PixelArt cloth key -> team cloth sheet. Shirt and suit have no team art yet (generated art is used).
+    // The folded variants (cloth_*_folded) stay generated; their colours match these sheets.
+    private static readonly Dictionary<string, string> ClothMap = new Dictionary<string, string>
+    {
+        { "cloth_tshirt", "t_shirt_red" },
+        { "cloth_sweater", "sweater_green" },
+    };
+    private static readonly Dictionary<string, Sprite> clothCache = new Dictionary<string, Sprite>();
+
+    /// <summary>A cloth from the team sheets: frame 0, cropped to the opaque area of all four frames and centred
+    /// in a square canvas that is 1 unit wide, like the generated 16 x 16 clothes (FoldView folds any square).
+    /// Null when there is no team art for the key.</summary>
+    private static Sprite TryGetCloth(string key)
+    {
+        if (!ClothMap.TryGetValue(key, out var file)) return null;
+        if (clothCache.TryGetValue(key, out var cached)) return cached;
+        Sprite sprite = null;
+        var tex = LoadTexture("Overwashed/" + file);
+        if (tex != null && tex.width >= 512 && tex.height >= 128)
+        {
+            var src = CharacterAnimator.Readable(tex);
+            int y0 = src.height - 128;
+            // opaque box over all four frames (rows from the bottom), so a later animation keeps the same size
+            int bx0 = 128, bx1 = -1, by0 = 128, by1 = -1;
+            for (int f = 0; f < 4; f++)
+            {
+                var px = src.GetPixels(f * 128, y0, 128, 128);
+                for (int y = 0; y < 128; y++)
+                    for (int x = 0; x < 128; x++)
+                    {
+                        if (px[y * 128 + x].a <= 0.5f) continue;
+                        bx0 = Mathf.Min(bx0, x); bx1 = Mathf.Max(bx1, x);
+                        by0 = Mathf.Min(by0, y); by1 = Mathf.Max(by1, y);
+                    }
+            }
+            if (bx1 >= bx0)
+            {
+                int w = bx1 - bx0 + 1, h = by1 - by0 + 1;
+                int n = Mathf.Max(w, h) + 4; // a little margin, like the generated clothes' outline
+                if (n % 4 != 0) n += 4 - n % 4; // FoldView folds at n/4, 3n/4 and n/2
+                var frame0 = src.GetPixels(bx0, y0 + by0, w, h);
+                var canvas = new Color[n * n];
+                int ox = (n - w) / 2, oy = (n - h) / 2;
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++) canvas[(oy + y) * n + ox + x] = frame0[y * w + x];
+                var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+                t.SetPixels(canvas);
+                t.Apply(); // stays readable: the faded-cloth silhouette and the fold reuse the pixels
+                sprite = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), n, 0, SpriteMeshType.FullRect);
+            }
+        }
+        clothCache[key] = sprite;
+        return sprite;
+    }
 
     // the porthole of the washer / dryer sheets (frame px from the top-left: centre and radii, measured on the
     // sheets). The laundry painted in it is cleared, so the machine is empty until a real cloth goes in.
@@ -503,6 +558,8 @@ public static class ThirdPartyArt
     public static Sprite TryGetIcon(string key)
     {
         if (!Enabled) return null;
+        var cloth = TryGetCloth(key);
+        if (cloth != null) return cloth;
         var anim = TryGetAnim(key);
         if (anim != null) return anim[0];
         if (!IconMap.TryGetValue(key, out var entry)) return null;

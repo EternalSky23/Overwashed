@@ -8,6 +8,8 @@ using UnityEngine;
 ///  Fold 2: the right side over to the left.
 ///  Fold 3: the bottom half up onto the top half.
 /// The pictures after each fold are composed from the cloth's own pixels, so colours and prints carry over.
+/// Works on any square cloth picture of n x n px (the generated ones are 16 x 16, the team art is larger):
+/// the fold lines are at n/4, 3n/4 (left / right) and n/2 (bottom).
 /// </summary>
 public class FoldView : MonoBehaviour
 {
@@ -18,10 +20,10 @@ public class FoldView : MonoBehaviour
     private Sprite[] bases;   // [k] = the cloth after k folds, minus the flap that fold k+1 lifts
     private Sprite[] flaps;   // [k] = the flap of fold k+1 (pivot on its fold line)
     private Vector2[] flapPos;
-    private bool[] flapHorizontal;
+    private static readonly bool[] FlapHorizontal = { true, true, false };
 
-    private const int N = 16; // the cloth pictures are 16 x 16 px
-    private static readonly Dictionary<ClothType, (Sprite[] b, Sprite[] f)> cache = new Dictionary<ClothType, (Sprite[], Sprite[])>();
+    private static readonly Dictionary<ClothType, (Sprite[] b, Sprite[] f, Vector2[] pos)> cache =
+        new Dictionary<ClothType, (Sprite[], Sprite[], Vector2[])>();
 
     public static FoldView Create(Transform parent)
     {
@@ -30,9 +32,6 @@ public class FoldView : MonoBehaviour
         v.baseR = v.gameObject.AddComponent<SpriteRenderer>();
         v.flapR = new GameObject("Flap").AddComponent<SpriteRenderer>();
         v.flapR.transform.SetParent(v.transform, false);
-        // fold lines in cloth pixels: x = 4 (left fold), x = 12 (right fold), y = 8 (bottom fold)
-        v.flapPos = new[] { new Vector2((4 - N / 2f) / N, 0f), new Vector2((12 - N / 2f) / N, 0f), Vector2.zero };
-        v.flapHorizontal = new[] { true, true, false };
         v.Hide();
         return v;
     }
@@ -59,7 +58,7 @@ public class FoldView : MonoBehaviour
         // the flap turns over its fold line: full width -> edge on -> mirrored on top
         float c = Mathf.Cos(t * Mathf.PI);
         flapR.transform.localPosition = flapPos[k];
-        flapR.transform.localScale = flapHorizontal[k] ? new Vector3(c, 1f, 1f) : new Vector3(1f, c, 1f);
+        flapR.transform.localScale = FlapHorizontal[k] ? new Vector3(c, 1f, 1f) : new Vector3(1f, c, 1f);
         // the back of the cloth is in shade; while edge-on the flap is a little lifted (lighter)
         float shade = c >= 0f ? 1f : 0.8f;
         flapR.color = new Color(shade, shade, shade);
@@ -68,18 +67,23 @@ public class FoldView : MonoBehaviour
     private void Build(ClothType type)
     {
         builtFor = type;
-        if (cache.TryGetValue(type, out var hit)) { bases = hit.b; flaps = hit.f; return; }
+        if (cache.TryGetValue(type, out var hit)) { bases = hit.b; flaps = hit.f; flapPos = hit.pos; return; }
 
         var sprite = PixelArt.Get(PixelArt.ClothKey(type));
         var tex = CharacterAnimator.Readable(sprite.texture);
         var r = sprite.textureRect;
-        var s0 = tex.GetPixels((int)r.x, (int)r.y, N, N); // index y * N + x, y from the bottom
+        int n = Mathf.Min((int)r.width, (int)r.height); // the cloth pictures are square
+        float ppu = sprite.pixelsPerUnit;
+        var s0 = tex.GetPixels((int)r.x, (int)r.y, n, n); // index y * n + x, y from the bottom
 
-        var s1 = FoldX(s0, 0, 3, 4);   // left part over the line x = 4
-        var s2 = FoldX(s1, 12, 15, 12); // right part over the line x = 12 -> an 8 px wide strip
+        int left = n / 4, right = n - n / 4, half = n / 2;
+        var s1 = FoldX(s0, n, 0, left - 1, left);        // left part over the line x = n/4
+        var s2 = FoldX(s1, n, right, n - 1, right);      // right part over the line x = 3n/4 -> a strip n/2 wide
         var states = new[] { s0, s1, s2 };
-        var flapRects = new[] { new RectInt(0, 0, 4, N), new RectInt(12, 0, 4, N), new RectInt(0, 0, N, 8) };
+        var flapRects = new[] { new RectInt(0, 0, left, n), new RectInt(right, 0, n - right, n), new RectInt(0, 0, n, half) };
         var pivots = new[] { new Vector2(1f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 1f) };
+        // fold lines in local units (the pivot of the cloth is its centre)
+        flapPos = new[] { new Vector2((left - n / 2f) / ppu, 0f), new Vector2((right - n / 2f) / ppu, 0f), Vector2.zero };
 
         bases = new Sprite[Folds];
         flaps = new Sprite[Folds];
@@ -91,29 +95,29 @@ public class FoldView : MonoBehaviour
             for (int y = fr.y; y < fr.y + fr.height; y++)
                 for (int x = fr.x; x < fr.x + fr.width; x++)
                 {
-                    flap[(y - fr.y) * fr.width + (x - fr.x)] = b[y * N + x];
-                    b[y * N + x] = Color.clear;
+                    flap[(y - fr.y) * fr.width + (x - fr.x)] = b[y * n + x];
+                    b[y * n + x] = Color.clear;
                 }
-            bases[k] = Make(b, N, N, new Vector2(0.5f, 0.5f));
-            flaps[k] = Make(flap, fr.width, fr.height, pivots[k]);
+            bases[k] = Make(b, n, n, new Vector2(0.5f, 0.5f), ppu);
+            flaps[k] = Make(flap, fr.width, fr.height, pivots[k], ppu);
         }
-        cache[type] = (bases, flaps);
+        cache[type] = (bases, flaps, flapPos);
     }
 
     /// <summary>Columns x0..x1 flipped over the vertical line 'line' (pixel edge), drawn as the back (darker).</summary>
-    private static Color[] FoldX(Color[] src, int x0, int x1, int line)
+    private static Color[] FoldX(Color[] src, int n, int x0, int x1, int line)
     {
         var dst = (Color[])src.Clone();
         for (int x = x0; x <= x1; x++)
-            for (int y = 0; y < N; y++) dst[y * N + x] = Color.clear;
+            for (int y = 0; y < n; y++) dst[y * n + x] = Color.clear;
         for (int x = x0; x <= x1; x++)
         {
             int tx = 2 * line - 1 - x;
-            if (tx < 0 || tx >= N) continue;
-            for (int y = 0; y < N; y++)
+            if (tx < 0 || tx >= n) continue;
+            for (int y = 0; y < n; y++)
             {
-                var c = src[y * N + x];
-                if (c.a > 0.5f) dst[y * N + tx] = Back(c);
+                var c = src[y * n + x];
+                if (c.a > 0.5f) dst[y * n + tx] = Back(c);
             }
         }
         return dst;
@@ -121,11 +125,11 @@ public class FoldView : MonoBehaviour
 
     private static Color Back(Color c) => new Color(c.r * 0.82f, c.g * 0.82f, c.b * 0.82f, c.a);
 
-    private static Sprite Make(Color[] px, int w, int h, Vector2 pivot)
+    private static Sprite Make(Color[] px, int w, int h, Vector2 pivot, float ppu)
     {
         var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
         t.SetPixels(px);
         t.Apply();
-        return Sprite.Create(t, new Rect(0, 0, w, h), pivot, N, 0, SpriteMeshType.FullRect);
+        return Sprite.Create(t, new Rect(0, 0, w, h), pivot, ppu, 0, SpriteMeshType.FullRect);
     }
 }
