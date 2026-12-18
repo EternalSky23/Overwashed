@@ -66,13 +66,14 @@ public class HUD : MonoBehaviour
 
     // one picture in a card's step row: the station (or the cloth), a tick when done, a bar under the current one
     private class StepSlot { public Image Icon; public Text Tick; public Image Arrow; }
-    private enum StepState { Done, Now, Later, Alert }
+    private enum StepState { Done, Now, Later, Alert, Plain }
     private struct StepIcon
     {
-        public string Key; public StepState State; public bool Gap;
-        public StepIcon(string key, StepState state, bool gap = false) { Key = key; State = state; Gap = gap; }
+        public string Key; public StepState State; public bool Gap; public int Row;
+        public StepIcon(string key, StepState state, bool gap = false, int row = 0) { Key = key; State = state; Gap = gap; Row = row; }
     }
     private static readonly List<StepIcon> stepBuf = new List<StepIcon>();
+    private static readonly List<StepIcon> rowBuf = new List<StepIcon>();
     private readonly Dictionary<int, float> popupUntil = new Dictionary<int, float>();
     private bool listOpen;
     private Text ordersHeader;
@@ -562,7 +563,7 @@ public class HUD : MonoBehaviour
             tk.Y = tk.Shown <= 0f ? y : Mathf.Lerp(tk.Y, y, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 12f));
             tk.Shown = Mathf.MoveTowards(tk.Shown, 1f, Time.unscaledDeltaTime * 3.5f);
             // pop-ups are compact (name, price, patience); the open list shows every detail (one line per cloth)
-            float h = listOpen ? 124f : 76f;
+            float h = listOpen ? 124f + ExtraRows(o) * StepRowH : 76f;
             SetCompact(tk, !listOpen, h);
             PlaceTicket(tk);
             y -= h + 8f;
@@ -571,7 +572,8 @@ public class HUD : MonoBehaviour
     }
 
     /// <summary>Lines the open card needs beyond the usual two (an order of 3 clothes: one line each).</summary>
-    private static int ExtraLines(Order o) => 0; // the steps are one row of pictures, also for an order of several
+    /// <summary>Step rows the open card needs beyond the first: an order of several clothes has one row per cloth.</summary>
+    private static int ExtraRows(Order o) => o.Multi ? Mathf.Max(0, o.Items.Count - 1) : 0;
 
     private static void SetCompact(Ticket tk, bool compact, float height)
     {
@@ -643,14 +645,21 @@ public class HUD : MonoBehaviour
         tk.Icon.sprite = PixelArt.Get(o.Cloth != null ? o.Cloth.ArtKey : PixelArt.ClothKey(o.Type));
         string vip = o.Vip ? "<color=#C8A000><b>VIP </b></color>" : "";
         tk.Title.text = $"{vip}<color={o.TagHex}><b>#{o.Id}</b></color> <b>{o.Items.Count} clothes</b>  <size=20>${OrderManager.OrderPayout(o)}</size>";
-        // per cloth: its picture and the picture of where it goes next (a tick when it is in the bag)
+        // one row per cloth: its picture, then its whole process like a card of one cloth
         stepBuf.Clear();
+        int row = 0;
         foreach (var c in o.Items)
         {
             if (c == null) continue;
-            string next = NextStation(c, out bool done, out bool alert);
-            stepBuf.Add(new StepIcon(c.ArtKey, done ? StepState.Done : StepState.Later, stepBuf.Count > 0));
-            if (next != null) stepBuf.Add(new StepIcon(next, alert ? StepState.Alert : StepState.Now));
+            NextStation(c, out bool bagged, out _);
+            stepBuf.Add(new StepIcon(c.ArtKey, bagged ? StepState.Done : StepState.Plain, false, row));
+            StepIcons(c, rowBuf);
+            for (int k = 0; k < rowBuf.Count; k++)
+            {
+                var s = rowBuf[k];
+                stepBuf.Add(new StepIcon(s.Key, s.State, k == 0, row));
+            }
+            row++;
         }
         tk.Steps.text = "";
         ShowSteps(tk, stepBuf);
@@ -710,12 +719,25 @@ public class HUD : MonoBehaviour
     private static readonly Color StepDone = new Color(1f, 1f, 1f, 0.45f);
 
     /// <summary>Lay out the pictures in the card's step row (fewer pictures: bigger, up to 40 px).</summary>
+    private const float StepRowH = 46f; // one row of step pictures on a card
+
+    /// <summary>Lay out the pictures in the card's step rows (one row per cloth; fewer pictures: bigger, up to 40 px).
+    /// An arrow goes between two pictures of a row, except after a Gap (the cloth at the head of its row).</summary>
     private static void ShowSteps(Ticket tk, List<StepIcon> list)
     {
-        float width = TicketWidth - 48f, gap = 14f, groupGap = 18f; // gap: room for the little arrow between two steps
-        int groups = 0;
-        foreach (var s in list) if (s.Gap) groups++;
-        float size = list.Count == 0 ? 0f : Mathf.Min(40f, (width - gap * (list.Count - 1) - groupGap * groups) / list.Count);
+        float width = TicketWidth - 48f, gap = 14f, groupGap = 10f; // gap: room for the little arrow between two steps
+        // the size that fits the fullest row, the same for every row so the rows line up
+        float size = 40f;
+        int rows = 0;
+        for (int start = 0; start < list.Count;)
+        {
+            int row = list[start].Row, n = 0, groups = 0;
+            int i = start;
+            for (; i < list.Count && list[i].Row == row; i++) { n++; if (i > start && list[i].Gap) groups++; }
+            size = Mathf.Min(size, (width - gap * (n - 1 - groups) - groupGap * groups) / n);
+            rows = Mathf.Max(rows, row + 1);
+            start = i;
+        }
         while (tk.StepIcons.Count < list.Count)
         {
             var slot = new StepSlot();
@@ -734,12 +756,15 @@ public class HUD : MonoBehaviour
             var slot = tk.StepIcons[i];
             bool on = i < list.Count;
             slot.Icon.gameObject.SetActive(on);
-            slot.Arrow.gameObject.SetActive(on && i > 0 && !list[i].Gap);
-            if (!on) continue;
+            if (!on) { slot.Arrow.gameObject.SetActive(false); continue; }
             var s = list[i];
-            if (i > 0) x += s.Gap ? groupGap : gap;
-            if (slot.Arrow.gameObject.activeSelf) slot.Arrow.rectTransform.anchoredPosition = new Vector2(x - gap * 0.5f, -23f);
-            slot.Icon.rectTransform.anchoredPosition = new Vector2(x + size * 0.5f, -23f); // same middle line as the arrows
+            bool newRow = i == 0 || list[i - 1].Row != s.Row;
+            if (newRow) x = 0f;
+            else x += s.Gap ? groupGap : gap;
+            float y = -StepRowH * 0.5f - s.Row * StepRowH;
+            slot.Arrow.gameObject.SetActive(!newRow && !s.Gap);
+            if (slot.Arrow.gameObject.activeSelf) slot.Arrow.rectTransform.anchoredPosition = new Vector2(x - gap * 0.5f, y);
+            slot.Icon.rectTransform.anchoredPosition = new Vector2(x + size * 0.5f, y); // same middle line as the arrows
             slot.Icon.rectTransform.sizeDelta = new Vector2(size, size);
             x += size;
             slot.Icon.sprite = PixelArt.Icon(s.Key); // trimmed: every picture centred in its square
