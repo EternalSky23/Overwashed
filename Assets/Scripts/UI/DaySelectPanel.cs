@@ -96,16 +96,18 @@ public class DaySelectPanel : MonoBehaviour
         var txt = UIFactory.Label(t, "Body", body, 21, open ? new Color(0.3f, 0.28f, 0.35f) : new Color(0.8f, 0.8f, 0.86f), TextAnchor.UpperCenter,
             new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -210), new Vector2(size.x - 30, 250));
         txt.GetComponent<Shadow>().enabled = !open;
-        if (open) BestLine(t, size, DayProgress.HasBest(i) ? $"Best ${DayProgress.BestMoney(i)}" : "No best yet", DayProgress.HasBest(i));
+        if (open) BestLine(t, size, DayProgress.HasBest(i) ? $"Best ${DayProgress.BestMoney(i)}" : "No best yet", DayProgress.HasBest(i), DayProgress.BestName(i));
 
         FinishCard(card, t, i);
     }
 
     /// <summary>The best result at the foot of a card, in a dark band so it stands out.</summary>
-    private static void BestLine(Transform t, Vector2 size, string text, bool has)
+    private static void BestLine(Transform t, Vector2 size, string text, bool has, string who = "")
     {
+        bool named = has && !string.IsNullOrEmpty(who);
+        if (named) text += $"\n<size=20><color=#D8CFF0>by {who}</color></size>"; // who holds the record
         var band = UIFactory.Panel(t, "BestBand", has ? new Color(0.2f, 0.17f, 0.28f, 1f) : new Color(0.2f, 0.17f, 0.28f, 0.35f),
-            new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(size.x - 28, 52));
+            new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(size.x - 28, named ? 78 : 52));
         band.raycastTarget = false;
         var l = UIFactory.Label(band.transform, "Best", text, has ? 30 : 22, has ? new Color(1f, 0.85f, 0.3f) : new Color(0.45f, 0.42f, 0.5f), TextAnchor.MiddleCenter,
             Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -135,7 +137,7 @@ public class DaySelectPanel : MonoBehaviour
         var txt = UIFactory.Label(t, "Body", body, 21, open ? new Color(0.25f, 0.28f, 0.38f) : new Color(0.8f, 0.8f, 0.86f), TextAnchor.UpperCenter,
             new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -210), new Vector2(size.x - 30, 250));
         txt.GetComponent<Shadow>().enabled = !open;
-        if (open) BestLine(t, size, has ? $"{GameManager.FormatTime(DayProgress.BestTime(i))}  ${DayProgress.BestMoney(i)}" : "No best yet", has);
+        if (open) BestLine(t, size, has ? $"{GameManager.FormatTime(DayProgress.BestTime(i))}  ${DayProgress.BestMoney(i)}" : "No best yet", has, DayProgress.BestName(i));
         FinishCard(card, t, i);
     }
 

@@ -46,7 +46,12 @@ public class GuideArrows : MonoBehaviour
         if (c.IsBroken) return t == "Pack";
         if (c.NeedsRepair || c.IsStained) return t == "Fix Bench";
         if (c.IsFinished || c.BagCarrier != null)
-            return c.MultiOrder && BagRackStation.Instance != null ? st is BagRackStation : st is CounterStation pc && pc.ForPickup;
+        {
+            // a bag of an order of several: to the Bag Hooks until every cloth is in it, then to the Pickup counter
+            var bag = c.BagCarrier != null ? c.BagCarrier : c;
+            bool waitForRest = bag.MultiOrder && !bag.BundleComplete && BagRackStation.Instance != null;
+            return waitForRest ? st is BagRackStation : st is CounterStation pc && pc.ForPickup;
+        }
         var proc = c.GetProcedure();
         if (c.StepIndex >= proc.Length) return t == "Pack";
         switch (proc[c.StepIndex])

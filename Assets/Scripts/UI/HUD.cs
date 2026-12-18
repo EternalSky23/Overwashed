@@ -220,6 +220,7 @@ public class HUD : MonoBehaviour
         cashText.rectTransform.anchoredPosition = new Vector2(190, 9);
         streakText = UIFactory.Label(t, "Streak", "", 20, new Color(1f, 0.8f, 0.25f), TextAnchor.MiddleLeft,
             new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(192, -22), new Vector2(200, 24));
+        streakText.horizontalOverflow = HorizontalWrapMode.Overflow; // never a second line over the cash
         streakText.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
         streakRect = streakText.rectTransform;
         streakHome = streakRect.anchoredPosition;
@@ -390,7 +391,8 @@ public class HUD : MonoBehaviour
         streakRect.localScale = Vector3.one * (pop < 0.3f ? 1f + 0.25f * Mathf.Sin(pop / 0.3f * Mathf.PI) : 1f);
         bool maxed = streak >= GameData.Balance.tipStreakMax;
         streakText.color = maxed ? new Color(1f, 0.55f, 0.2f) : new Color(1f, 0.8f, 0.25f);
-        streakText.text = $"x{streak} ON TIME +{Mathf.RoundToInt(OrderManager.TipRate(streak) * 100)}%{(maxed ? " MAX" : "")}";
+        int rate = Mathf.RoundToInt(OrderManager.TipRate(streak) * 100);
+        streakText.text = maxed ? $"x{streak} MAX TIP +{rate}%" : $"x{streak} ON TIME +{rate}%"; // one short line under the cash
     }
 
     private void Update()
@@ -737,7 +739,8 @@ public class HUD : MonoBehaviour
         if (cloth.ReturnBagged || cloth.IsFinished) { list.Add(new StepIcon("counter_pickup", StepState.Now)); return; }
         if (cloth.NeedsRepair)
         {
-            list.Add(new StepIcon(ClothBase.DefectMarkKey(cloth.CurrentDefect), StepState.Alert));
+            var mark = ClothBase.DefectMarkKey(cloth.CurrentDefect);
+            list.Add(new StepIcon(mark ?? cloth.ArtKey, StepState.Alert)); // shrunk / faded / set-in stain have no mark: the cloth itself
             list.Add(new StepIcon("fixbench", StepState.Now));
             return;
         }
@@ -918,16 +921,11 @@ public class HUD : MonoBehaviour
         listOpen = false;
         resultPanel.SetActive(true);
         var om = OrderManager.Instance;
-        float ratio = om != null ? om.AverageLeadRatio() : 0f;
-        string pace = ratio > 0f ? $"Average order took <b>{ratio:0.0}x</b> the ideal time  (pace x{om.Pace:0.00})\n" : "";
-        int open = om != null ? om.ActiveOrders.Count : 0;
-        // what happened to the orders, then where the money came from and went (earned today = money in - money out)
+        // two short lines: what happened to the clothes, where the money came from
+        int lost = gm.CustomersLost + (om != null ? om.ActiveOrders.Count : 0);
         string stats =
-            $"<b>Clothes</b>  <color=#7CF080>{gm.ClothesDelivered} done</color> (late {gm.LateDeliveries})   <color=#FFCC60>{gm.ClothesReturned} handed back</color>   <color=#FF7A70>{gm.ClothesRuined} ruined</color>\n" +
-            $"<b>Customers</b>  <color=#FFCC60>{open} still waiting at closing   {gm.CustomersLost} gave up in line</color>\n" +
-            $"<b>Money in</b>  <color=#7CF080>+${gm.IncomePay} pay   +${gm.TipsEarned} tips</color> (best streak x{gm.BestStreak})\n" +
-            $"<b>Money out</b>  <color=#FF7A70>-${gm.Refunds} refunds   -${gm.Supplies} bags</color>\n" +
-            $"<color=#AFC0D8>Shop -${gm.ShopBuys}   Wages -${gm.Wages}   (no effect on stars)</color>\n";
+            $"<color=#7CF080>{gm.ClothesDelivered} done</color>   <color=#FF7A70>{gm.ClothesRuined} ruined</color>   <color=#FFCC60>{lost} lost</color>\n" +
+            $"<color=#AFC0D8>Pay +${gm.IncomePay}   Tips +${gm.TipsEarned}   Refunds & bags -${gm.Refunds + gm.Supplies}</color>\n";
 
         var day = GameData.Day;
         if (day == null)
@@ -937,7 +935,7 @@ public class HUD : MonoBehaviour
             foreach (var st in resultStars) st.gameObject.SetActive(false);
             nextButton.gameObject.SetActive(false);
             resultText.rectTransform.anchoredPosition = new Vector2(0, 40);
-            resultText.text = stats + $"<size=28><color=#AFC0D8>{pace}</color></size>\n" +
+            resultText.text = stats +
                 $"Cash:  <color=#FFE066>${gm.Cash}</color>\n<size=60><b>Score: {gm.Score}</b></size>";
             return;
         }
@@ -949,6 +947,7 @@ public class HUD : MonoBehaviour
             float lasted = gm.Elapsed;
             float oldTime = DayProgress.BestTime(GameData.DayCount);
             bool newMoney = DayProgress.RecordBest(GameData.DayCount, earned, lasted);
+            AskName(GameData.DayCount, $"Endless: {GameManager.FormatTime(lasted)}  ${earned}");
             bool newTime = oldTime > 0f && lasted > oldTime;
             var wave = OrderManager.Instance != null && OrderManager.Instance.Phase != null ? OrderManager.Instance.Phase.name.Replace(" rush", "") : "";
             resultTitle.text = "SHOP CLOSED!";
@@ -962,13 +961,14 @@ public class HUD : MonoBehaviour
                 $"<size=46><b>Lasted <color=#9FD8FF>{GameManager.FormatTime(lasted)}</color></b></size> <size=28>({wave})</size>{NewBest(newTime)}\n" +
                 $"<size=46><b>Earned <color=#FFE066>${earned}</color></b></size>{NewBest(newMoney)}\n" +
                 $"<size=26><color=#AFC0D8>Best: {GameManager.FormatTime(DayProgress.BestTime(GameData.DayCount))}  ·  ${DayProgress.BestMoney(GameData.DayCount)}</color></size>\n\n" +
-                $"<size=26>{stats}<color=#AFC0D8>{pace}</color></size>";
+                $"<size=26>{stats}</size>";
             PlaceButton(retryButton, -170);
             PlaceButton(menuButton, 170);
             return;
         }
         int stars = day.StarsFor(earned);
         bool best = DayProgress.RecordBest(GameData.DayIndex, earned);
+        AskName(GameData.DayIndex, $"Day {GameData.DayIndex + 1}: ${earned}");
         DayProgress.Record(GameData.DayIndex, stars);
         bool last = GameData.DayIndex >= GameData.DayCount - 1;
         resultTitle.text = stars > 0 ? $"DAY {GameData.DayIndex + 1} DONE!" : $"DAY {GameData.DayIndex + 1}: NOT QUITE...";
@@ -984,7 +984,7 @@ public class HUD : MonoBehaviour
             $"<size=50><b>Earned today: <color=#FFE066>${earned}</color></b></size>{(best ? "  <size=30><color=#7CF080>NEW BEST!</color></size>" : "")}\n" +
             $"<size=28>{Need(1, day.OneStar)}     {Need(2, day.TwoStars)}     {Need(3, day.ThreeStars)}</size>\n" +
             $"<size=28>{verdict}</size>\n\n" +
-            $"<size=26>{stats}<color=#AFC0D8>{pace}</color></size>";
+            $"<size=26>{stats}</size>";
 
         // buttons: Next Day (when it opened) in the middle, Play Again / Main Menu beside it
         bool next = (stars > 0 || DayProgress.AllOpen) && !last;
@@ -992,6 +992,20 @@ public class HUD : MonoBehaviour
         PlaceButton(retryButton, next ? -340 : -170);
         PlaceButton(menuButton, next ? 340 : 170);
         StartCoroutine(PopStars(stars));
+    }
+
+    /// <summary>A new record: after the stars have popped, ask whose it is (shown on the card in Choose a Day).</summary>
+    private void AskName(int day, string what)
+    {
+        if (!DayProgress.JustSetBest) return;
+        StartCoroutine(AskNameLater(day, what));
+    }
+
+    private System.Collections.IEnumerator AskNameLater(int day, string what)
+    {
+        yield return new WaitForSecondsRealtime(1.6f);
+        if (!resultShown) yield break;
+        NameEntry.Show(resultPanel.transform, what, name => DayProgress.SetBestName(day, name));
     }
 
     /// <summary>Screenshots: hide the result screen so another round can be shown in the same scene.</summary>

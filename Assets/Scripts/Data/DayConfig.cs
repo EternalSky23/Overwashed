@@ -184,13 +184,23 @@ public static class DayProgress
     private static string BestKey(int day, string what) => $"{KeyPrefix}{day}_best_{what}{(GameData.Players > 1 ? "_2p" : "")}";
     public static bool HasBest(int day) => PlayerPrefs.HasKey(BestKey(day, "money"));
 
+    /// <summary>Who holds the record of a day ("" if nobody gave a name).</summary>
+    public static string BestName(int day) => PlayerPrefs.GetString(BestKey(day, "name"), "");
+    public static void SetBestName(int day, string name) { PlayerPrefs.SetString(BestKey(day, "name"), name ?? ""); PlayerPrefs.Save(); }
+    /// <summary>The last RecordBest set a record (money or, endless, time) - the first result of a day included.</summary>
+    public static bool JustSetBest { get; private set; }
+
     /// <summary>Keep the most money earned (and, endless, the longest time). True when the money is a new best.</summary>
     public static bool RecordBest(int day, int money, float time = 0f)
     {
         bool had = HasBest(day);
         bool best = !had || money > BestMoney(day);
+        bool longer = time > BestTime(day);
         if (best) PlayerPrefs.SetInt(BestKey(day, "money"), money);
-        if (time > BestTime(day)) PlayerPrefs.SetFloat(BestKey(day, "time"), time);
+        if (longer) PlayerPrefs.SetFloat(BestKey(day, "time"), time);
+        // a new record (the first one too): whose it is gets asked on the result screen
+        JustSetBest = (best && money > 0) || longer;
+        if (JustSetBest) PlayerPrefs.DeleteKey(BestKey(day, "name"));
         PlayerPrefs.Save();
         return best && had; // the very first result is not a "new best"
     }
@@ -233,7 +243,7 @@ public static class DayProgress
         for (int i = 0; i <= count; i++)
         {
             PlayerPrefs.DeleteKey($"{KeyPrefix}{i}_stars");
-            foreach (var w in new[] { "money", "time" })
+            foreach (var w in new[] { "money", "time", "name" })
                 foreach (var pl in new[] { "", "_2p" }) PlayerPrefs.DeleteKey($"{KeyPrefix}{i}_best_{w}{pl}");
         }
         PlayerPrefs.Save();

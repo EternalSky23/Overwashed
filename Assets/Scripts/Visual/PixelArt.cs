@@ -348,6 +348,7 @@ public static class PixelArt
     /// pictures in the UI, so a sprite with room around it (the drying rack) sits centred like the others.</summary>
     public static Sprite Icon(string key)
     {
+        if (string.IsNullOrEmpty(key)) return null;
         if (iconCache.TryGetValue(key, out var hit) && hit != null) return hit;
         var s = Get(key);
         if (s == null) return null;
