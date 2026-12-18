@@ -228,7 +228,16 @@ public class HoldWorkStation : Station
         bool blink = BagStock == 0 && Mathf.Repeat(Time.time, 0.6f) < 0.3f;
         bagText.SetColor(BagStock == 0 ? (blink ? new Color(1f, 0.3f, 0.25f) : new Color(1f, 0.55f, 0.5f))
                          : BagStock <= low ? new Color(1f, 0.85f, 0.3f) : Color.white);
-        bagIcon.sprite = PixelArt.Get(BagStock == 0 ? "bag_supply_empty" : "bag_supply");
+        int max = GameData.Balance.bagMax;
+        if (BagStock <= 0) bagIcon.sprite = PixelArt.Get("bag_supply_empty");
+        else if (BagStock >= max) bagIcon.sprite = PixelArt.Get("bag_supply");
+        else
+        {
+            // Keep the low box in sync with the refill prompt. Older packs have only full and empty.
+            string key = BagStock <= low ? "bag_supply_low"
+                : BagStock * 3 <= max * 2 ? "bag_supply_half" : "bag_supply_near_full";
+            bagIcon.sprite = ThirdPartyArt.TryGetIcon(key) ?? PixelArt.Get("bag_supply");
+        }
     }
 
     /// <summary>The Fix Bench: stainTime to scrub a stain off, repairTime to mend a defect.</summary>

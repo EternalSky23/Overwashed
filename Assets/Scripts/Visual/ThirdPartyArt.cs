@@ -37,6 +37,9 @@ public static class ThirdPartyArt
         { "iron_idle", ("ironing_board/empty", new RectInt(0, 0, 128, 128), 2f, 49f / 128f) },
         { "fixbench", ("repair_bench/empty", new RectInt(9, 22, 110, 93), 2.12f, 0.56f) },
         { "bag_supply", ("props/packing_materials_box_full", new RectInt(34, 83, 61, 33), 1.1f, 0.5f) },
+        { "bag_supply_near_full", ("props/packing_materials_box_near_full", new RectInt(34, 83, 61, 33), 1.1f, 0.5f) },
+        { "bag_supply_half", ("props/packing_materials_box_half", new RectInt(34, 83, 61, 33), 1.1f, 0.5f) },
+        { "bag_supply_low", ("props/packing_materials_box_low", new RectInt(34, 83, 61, 33), 1.1f, 0.5f) },
         { "bag_supply_empty", ("props/packing_materials_box_empty", new RectInt(34, 86, 61, 30), 1.1f, 0.55f) },
         { "brush", ("props/tools/brush", new RectInt(6, 43, 83, 45), 0.56f, 0.5f) },
         { "spray_bottle", ("props/tools/cleaner_idle", new RectInt(36, 4, 54, 84), 0.39f, 0.5f) },
@@ -891,6 +894,18 @@ public static class ThirdPartyArt
     public static Sprite TryGetIcon(string key)
     {
         if (!Enabled) return null;
+        if (key == "kid" || key == "event_kid")
+        {
+            if (iconCache.TryGetValue("kid", out var boy)) return boy;
+            var idle = LoadTexture("Character/" + BoyPath + "/walk/idle/south");
+            if (idle != null && idle.width == PackCharacterFrame && idle.height == PackCharacterFrame)
+            {
+                // Crop transparent padding so the boy is visible on the event and tutorial cards.
+                boy = Sprite.Create(idle, new Rect(29, 8, 38, 58), new Vector2(0.5f, 0.5f), 54f, 0, SpriteMeshType.FullRect);
+                iconCache["kid"] = boy;
+                return boy;
+            }
+        }
         var cloth = TryGetCloth(key);
         if (cloth != null) return cloth;
         var anim = TryGetAnim(key);
@@ -911,6 +926,7 @@ public static class ThirdPartyArt
         return sprite;
     }
 
+    private const string BoyPath = "human/boy";
     private const int PackCharacterFrame = 96;
     private static readonly string[] PackDirections = { "south", "west", "east", "north" };
     private static readonly Dictionary<string, string> PackCustomers = new Dictionary<string, string>
@@ -941,7 +957,8 @@ public static class ThirdPartyArt
         else
         {
             staff = false;
-            if (owner.GetComponent<Kid>() != null) path = "human/boy";
+            // The kid ducks under rails by animating a child renderer named Body.
+            if (owner.GetComponentInParent<Kid>() != null) path = BoyPath;
             else if (string.IsNullOrEmpty(name) || !PackCustomers.TryGetValue(name, out path)) return null;
         }
 
@@ -949,6 +966,25 @@ public static class ThirdPartyArt
         var walk = PackCharacterFrames(path, "walk", ppu);
         if (walk != null) carrying = staff ? PackCharacterFrames(path, "carry_walk", ppu) ?? walk : walk;
         return walk;
+    }
+
+    // In the 96px front idle each eye has just one light column, which point sampling
+    // can skip in a small Game view. Extend both one texel inward in the cached pose only.
+    private static Texture2D StaffFrontIdle(Texture2D source)
+    {
+        var pixels = CharacterAnimator.Readable(source).GetPixels32();
+        for (int row = 40; row <= 44; row++)
+        {
+            int start = (PackCharacterFrame - 1 - row) * PackCharacterFrame;
+            if (pixels[start + 40].g < 180 || pixels[start + 55].g < 180) return source;
+            pixels[start + 41] = pixels[start + 40];
+            pixels[start + 54] = pixels[start + 55];
+        }
+        var pose = new Texture2D(PackCharacterFrame, PackCharacterFrame, TextureFormat.RGBA32, false)
+            { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        pose.SetPixels32(pixels);
+        pose.Apply();
+        return pose;
     }
 
     private static Sprite[,] PackCharacterFrames(string path, string animation, float ppu)
@@ -974,6 +1010,9 @@ public static class ThirdPartyArt
                     frames[dir, f + 2].name = path + "/" + animation + "/" + PackDirections[dir] + "/" + (f + 1);
                 }
                 var idle = LoadTexture(folder + "idle/" + PackDirections[dir]);
+                if (dir == 0 && path == "human/staff_man" && animation == "walk" &&
+                    idle != null && idle.width == size && idle.height == size)
+                    idle = StaffFrontIdle(idle);
                 frames[dir, 0] = idle != null && idle.width == size && idle.height == size
                     ? Sprite.Create(idle, new Rect(0, 0, size, size), pivot, ppu, 0, SpriteMeshType.FullRect)
                     : frames[dir, 2];
