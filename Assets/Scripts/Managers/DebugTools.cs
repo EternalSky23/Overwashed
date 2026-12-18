@@ -332,6 +332,41 @@ public class DebugTools : MonoBehaviour
                 p.Teleport(was);
             }
         }
+        // new-player help: arrows over the washers while the boss carries a fresh shirt; at the doorway from the front
+        {
+            var kept = p.IsHolding ? p.Release() : null;
+            Vector3 was = p.transform.position;
+            var go = om.SpawnOrder(ClothType.Shirt, false, null);
+            if (go != null && go.Cloth != null)
+            {
+                go.Cloth.CurrentStation?.NpcTake(go.Cloth);
+                p.Hold(go.Cloth);
+                p.Teleport(new Vector2(-3f, -1.8f));
+                yield return new WaitForSeconds(0.4f);
+                yield return ShotNow("03v_guide_workshop.png");
+                p.Teleport(RoomManager.Front(1.5f, 0f));
+                yield return new WaitForSeconds(1.4f);
+                yield return ShotNow("03v_guide_front.png");
+                var h = p.Release();
+                if (h != null) Destroy(h.gameObject);
+                p.Teleport(was);
+                yield return new WaitForSeconds(1.4f);
+            }
+            if (kept != null) p.Hold(kept);
+        }
+        // static cling: a tail of clothes behind the boss, blue crackles
+        if (RandomEventManager.Instance.StartStatic(true))
+        {
+            Vector3 was = p.transform.position;
+            for (int i = 0; i < 3; i++) { var oo = om.SpawnOrder(i == 1 ? ClothType.Shirt : ClothType.TShirt, false, null); if (oo != null && oo.Cloth != null) { oo.Cloth.CurrentStation?.NpcTake(oo.Cloth); StaticCling.Instance.DebugStick(p, oo.Cloth); } }
+            p.Teleport(new Vector2(-1f, -2f));
+            for (int k = 0; k < 40; k++) { p.Teleport((Vector2)p.transform.position + new Vector2(0.06f, 0.01f)); yield return null; }
+            yield return new WaitForSeconds(0.2f);
+            yield return ShotNow("03u_static.png");
+            StaticCling.Instance.End();
+            p.Teleport(was);
+            yield return new WaitForSeconds(1.5f);
+        }
         // blind steam: clouds of steam, every cloth wrapped in a puff, fogged order cards
         if (RandomEventManager.Instance.StartSteam(true))
         {
@@ -1108,6 +1143,53 @@ public class DebugTools : MonoBehaviour
             if (held != null) Destroy(held.gameObject);
             if (kept != null) p.Hold(kept);
             p.Teleport(was);
+        }
+
+        // ---- new-player help: where a carried cloth goes next ----
+        {
+            var go = om.SpawnOrder(ClothType.Shirt, false, g.Tables[0]);
+            var gc = go.Cloth;
+            Check("Guide: a fresh shirt goes to a washer (not the dryer)", GuideArrows.IsTarget(g.WasherA, gc) && !GuideArrows.IsTarget(g.Dryer, gc));
+            gc.TryProcess(ProcessStep.MachineWash);
+            Check("Guide: a washed shirt goes to the drying rack", g.Rack == null || GuideArrows.IsTarget(g.Rack, gc));
+            gc.SetStained(true);
+            Check("Guide: a stained cloth goes to the Fix Bench first", GuideArrows.IsTarget(g.FixBench, gc) && !GuideArrows.IsTarget(g.WasherA, gc));
+            g.Tables[0].NpcTake(gc);
+            Destroy(gc.gameObject);
+        }
+
+        // ---- static cling: loose clothes stick to the boss in a chain ----
+        {
+            var kept = p.IsHolding ? p.Release() : null;
+            Vector3 was = p.transform.position;
+            var t0 = g.Tables[0];
+            foreach (var c in new List<ClothBase>(t0.ClothesHere())) { t0.NpcTake(c); Destroy(c.gameObject); }
+            var a1 = om.SpawnOrder(ClothType.TShirt, false, t0);
+            var a2 = om.SpawnOrder(ClothType.Shirt, false, t0);
+            Check("Static cling starts", RandomEventManager.Instance.StartStatic(true) && StaticCling.Active);
+            p.Teleport((Vector2)t0.transform.position + new Vector2(0f, -0.9f));
+            for (float t = 0f; t < 1.5f && StaticCling.ChainOf(p).Count < 1; t += Time.deltaTime) yield return null;
+            Check($"Walking past a table: its cloth sticks to the boss ({StaticCling.ChainOf(p).Count})", StaticCling.ChainOf(p).Count == 1 && StaticCling.StuckTo(a1.Cloth) == p && !p.IsHolding);
+            if (a2.Cloth.CurrentStation != null) a2.Cloth.CurrentStation.NpcTake(a2.Cloth);
+            StaticCling.Instance.DebugStick(p, a2.Cloth);
+            Check("The order card says where it is: stuck to you", StaticCling.StuckTo(a1.Cloth) == p);
+            p.Teleport((Vector2)g.Tables[1].transform.position + new Vector2(0f, -0.9f));
+            foreach (var c in new List<ClothBase>(g.Tables[1].ClothesHere())) { g.Tables[1].NpcTake(c); Destroy(c.gameObject); }
+            yield return null;
+            var first = StaticCling.ChainOf(p)[0];
+            p.DebugInteractAt(g.Tables[1]);
+            Check("Space at a station feeds the first one in", first.CurrentStation == g.Tables[1] && StaticCling.ChainOf(p).Count == 1 && !p.IsHolding);
+            yield return new WaitForSeconds(0.5f);
+            Check("The cloth just put down does not snap back at once", StaticCling.ChainOf(p).Count == 1);
+            StaticCling.Instance.End();
+            yield return new WaitForSeconds(1.2f);
+            Check("When it wears off, what still clings drops to the floor", FloorCloth.Count >= 1 && !StaticCling.Active);
+            var dd = DayConfig.Defaults();
+            Check("Days: static cling on Day 5 (and Endless)", !dd[3].clingy && dd[4].clingy && DayConfig.EndlessDefault().clingy);
+            foreach (var o in new[] { a1, a2 }) if (o.Cloth != null) { if (o.Cloth.CurrentStation != null) o.Cloth.CurrentStation.NpcTake(o.Cloth); FloorCloth.PickedUp(o.Cloth); Destroy(o.Cloth.gameObject); }
+            if (kept != null) p.Hold(kept);
+            p.Teleport(was);
+            yield return null;
         }
 
         // ---- blind steam: every cloth looks like a "?" box for a while ----
@@ -2221,6 +2303,7 @@ public class DebugTools : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.F12)) RandomEventManager.Instance.StartOverclock(true);
         if (Input.GetKeyDown(KeyCode.F5)) RandomEventManager.Instance.StartLavender(true);
         if (Input.GetKeyDown(KeyCode.F6)) RandomEventManager.Instance.StartSteam(true);
+        if (Input.GetKeyDown(KeyCode.Alpha0)) RandomEventManager.Instance.StartStatic(true);
         if (Input.GetKeyDown(KeyCode.F8)) GameManager.Instance.Cash += 500;
         if (Input.GetKeyDown(KeyCode.F4)) GameManager.Instance.GameTime = 0.1f;
     }

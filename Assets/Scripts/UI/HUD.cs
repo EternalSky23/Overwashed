@@ -114,6 +114,8 @@ public class HUD : MonoBehaviour
         Banner(day.endless ? "ENDLESS MODE" : $"DAY {GameData.DayIndex + 1}: {day.title}", new Color(1f, 0.9f, 0.45f));
         bannerLife = 3.2f;
         if (!string.IsNullOrEmpty(day.intro)) Toast(day.intro.Replace("\n", "  "), Info);
+        if (!string.IsNullOrEmpty(day.watchOut))
+            foreach (var line in day.watchOut.Split('\n')) Toast("NEW: " + line, Warn);
         if (day.endless) return;
         Toast($"Stars today: ★ ${day.OneStar}   ★★ ${day.TwoStars}   ★★★ ${day.ThreeStars}", new Color(1f, 0.85f, 0.35f));
     }
@@ -302,10 +304,10 @@ public class HUD : MonoBehaviour
     public static string RecipeText()
     {
         return "<b>Recipes</b>  (stained clothes: Fix Bench first!)\n" +
-               "T-shirt :  Washer → Dryer → Fold\n" +
-               "Shirt   :  Washer → Drying Rack → Iron → Fold\n" +
-               "Sweater :  Hand Wash → Drying Rack → Fold\n" +
-               "Suit    :  Dry Cleaner → Iron → Fold\n" +
+               "T-shirt :  Washer → Dryer → Pack\n" +
+               "Shirt   :  Washer → Drying Rack → Iron → Pack\n" +
+               "Sweater :  Hand Wash → Drying Rack → Pack\n" +
+               "Suit    :  Dry Cleaner → Iron → Pack\n" +
                "<color=#FFCC60>Mistake = -1★ + defect → Fix Bench, then continue.</color>";
     }
 
@@ -677,6 +679,9 @@ public class HUD : MonoBehaviour
         if (holder != null) return PlayerController.TwoPlayers ? $"<color=#2E8A3E><b>in {holder.Label}'s hands</b></color>" : "<color=#2E8A3E><b>in your hands</b></color>";
         if (c.CurrentStation != null) return $"{c.CurrentStation.Title} ({(c.CurrentStation.Room == Room.Front ? "front" : "workshop")})";
         if (c.GetComponentInParent<Assistant>() != null) return "carried by the runner";
+        var stuck = StaticCling.StuckTo(c);
+        if (stuck != null) return PlayerController.TwoPlayers ? $"<color=#2E8A3E><b>stuck to {stuck.Label}</b></color>" : "<color=#2E8A3E><b>stuck to you</b></color>";
+        if (c.transform.parent == null) return "<color=#D08A20><b>on the floor</b></color>";
         return "?";
     }
 
@@ -698,7 +703,8 @@ public class HUD : MonoBehaviour
         var outline = t.gameObject.AddComponent<Outline>();
         outline.effectColor = new Color(0f, 0f, 0f, 0.95f);
         outline.effectDistance = new Vector2(2f, -2f);
-        toasts.Insert(0, new Toasty { Text = t, Life = 3.2f });
+        // long messages stay up longer, so there is time to read them
+        toasts.Insert(0, new Toasty { Text = t, Life = Mathf.Clamp(message.Length * 0.06f, 3.2f, 7f) });
         UpdateToasts();
         while (toasts.Count > 4)
         {
@@ -723,9 +729,15 @@ public class HUD : MonoBehaviour
             c.a = Mathf.Clamp01(t.Life / 0.6f);
             t.Text.color = c;
         }
+        // stacked upwards, each as tall as its text (a long message wraps onto two lines without overlapping)
+        float y = 0f;
         for (int i = 0; i < toasts.Count; i++)
         {
-            toasts[i].Text.rectTransform.anchoredPosition = new Vector2(0, i * 42);
+            var rt = toasts[i].Text.rectTransform;
+            float h = Mathf.Max(40f, toasts[i].Text.preferredHeight + 4f);
+            rt.sizeDelta = new Vector2(0f, h);
+            rt.anchoredPosition = new Vector2(0, y);
+            y += h + 2f;
         }
     }
 

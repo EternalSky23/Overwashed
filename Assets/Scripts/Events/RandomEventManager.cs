@@ -11,6 +11,7 @@ using UnityEngine;
 ///  - Foam          : a running washer foams over, the floor in front of it is slippery for a while.
 ///  - Overclock     : a machine runs 4x faster, but shoots each finished cloth out of its door.
 ///  - Lavender haze : the controls are reversed for a few seconds, the world turns purple and sways.
+///  - Static cling  : the players are magnets: loose clothes stick to them in a chain, Space feeds the first in.
 ///  - Blind steam   : every cloth looks like a "?" box for a few seconds, the order cards are fogged too.
 ///
 /// Every event has a minimum gap (BalanceConfig), events never come closer than 12 s to each other,
@@ -21,7 +22,7 @@ public class RandomEventManager : MonoBehaviour
 {
     public static RandomEventManager Instance { get; private set; }
 
-    public enum EventKind { Kid, Kit, Vip, Power, Focus, Foam, Overclock, Lavender, Steam }
+    public enum EventKind { Kid, Kit, Vip, Power, Focus, Foam, Overclock, Lavender, Steam, Static }
 
     private Vector2 entrance;
     private Vector2[] floorPoints;
@@ -51,6 +52,7 @@ public class RandomEventManager : MonoBehaviour
         timers[EventKind.Overclock] = B.overclockGap * Random.Range(0.6f, 0.9f);
         timers[EventKind.Lavender] = B.lavenderGap * Random.Range(0.6f, 0.9f);
         timers[EventKind.Steam] = B.steamGap * Random.Range(0.6f, 0.9f);
+        timers[EventKind.Static] = B.staticGap * Random.Range(0.6f, 0.9f);
     }
 
     private void OnDestroy()
@@ -70,6 +72,7 @@ public class RandomEventManager : MonoBehaviour
             case EventKind.Overclock: return B.overclockGap;
             case EventKind.Lavender: return B.lavenderGap;
             case EventKind.Steam: return B.steamGap;
+            case EventKind.Static: return B.staticGap;
             default: return B.vipGap;
         }
     }
@@ -92,7 +95,7 @@ public class RandomEventManager : MonoBehaviour
             if (timers[k] > 0f) continue;
             if (GameData.Day != null && !GameData.Day.Allows(k)) continue; // not today
             // good events (kit, focus time) are allowed during a rush, bad ones wait
-            if (k != EventKind.Kit && k != EventKind.Focus && k != EventKind.Overclock && load > B.eventMaxLoad) continue;
+            if (k != EventKind.Kit && k != EventKind.Focus && k != EventKind.Overclock && k != EventKind.Static && load > B.eventMaxLoad) continue;
             bool fired = Fire(k);
             timers[k] = Gap(k) * Random.Range(1f, 1.4f);
             if (fired)
@@ -117,6 +120,7 @@ public class RandomEventManager : MonoBehaviour
             case EventKind.Overclock: return StartOverclock() != null;
             case EventKind.Lavender: return StartLavender();
             case EventKind.Steam: return StartSteam();
+            case EventKind.Static: return StartStatic();
         }
         return false;
     }
@@ -183,7 +187,7 @@ public class RandomEventManager : MonoBehaviour
         }
         if (pick == null) return null;
         pick.StartOverclock();
-        HUD.Toast($"The {pick.Title} is about to overclock: 4x speed for {GameData.Balance.overclockTime:0}s, and it shoots the clothes out! Stand at its door with free hands to catch them.", HUD.Warn);
+        HUD.Toast($"The {pick.Title} is about to overclock: 4x speed, and it shoots the clothes out - catch them at its door!", HUD.Warn);
         return pick;
     }
 
@@ -219,6 +223,14 @@ public class RandomEventManager : MonoBehaviour
         if (BlindSteam.Instance == null || BlindSteam.Active) return false;
         if (!force && (OrderManager.Instance == null || OrderManager.Instance.ActiveOrders.Count < 2)) return false;
         return BlindSteam.Instance.Begin();
+    }
+
+    /// <summary>Static cling - only with a few orders around (something to stick).</summary>
+    public bool StartStatic(bool force = false)
+    {
+        if (StaticCling.Instance == null || StaticCling.Active) return false;
+        if (!force && (OrderManager.Instance == null || OrderManager.Instance.ActiveOrders.Count < 2)) return false;
+        return StaticCling.Instance.Begin();
     }
 
     public Order SpawnVip()

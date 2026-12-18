@@ -258,6 +258,7 @@ public static class PixelArt
             case "breaker": return BreakerBox();
             case "foam_blob": return FoamBlob(false);
             case "floor_drain": return FloorDrain();
+            case "guide_arrow": return GuideArrow();
             case "steam_puff": return SteamPuff(false);
             case "steam_puff_b": return SteamPuff(true);
             case "steam_cloud": return SteamCloud();
@@ -1560,6 +1561,25 @@ public static class PixelArt
             var y = C(250, 210, 60);
             p.Set(4, 11, y); p.Set(3, 10, y); p.Set(4, 10, y); p.Set(5, 10, y); p.Set(4, 9, y); p.Set(3, 8, y);
             p.Set(5, 11, y); p.Set(5, 12, y);
+        });
+    }
+
+    /// <summary>A small arrow pointing down (white, tinted in code), with a dark outline.</summary>
+    private static Sprite GuideArrow()
+    {
+        return Make(11, 9, 16, p =>
+        {
+            // the shape: a head (tip at the bottom) and a stem on top; edge pixels are the dark outline
+            var mask = new bool[11, 9];
+            for (int y = 0; y < 5; y++) for (int x = 5 - y; x <= 5 + y; x++) mask[x, y] = true;
+            for (int y = 5; y < 9; y++) for (int x = 3; x <= 7; x++) mask[x, y] = true;
+            for (int x = 0; x < 11; x++)
+                for (int y = 0; y < 9; y++)
+                {
+                    if (!mask[x, y]) continue;
+                    bool edge = x == 0 || y == 0 || x == 10 || y == 8 || !mask[x - 1, y] || !mask[x + 1, y] || !mask[x, y - 1] || !mask[x, y + 1];
+                    p.Set(x, y, edge ? C(40, 30, 20) : x > 5 ? C(205, 205, 205) : C(255, 255, 255));
+                }
         });
     }
 

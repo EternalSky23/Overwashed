@@ -98,7 +98,7 @@ public class FoamBurst : MonoBehaviour
         Fx.Burst(top, new Color(0.85f, 0.95f, 1f), 18, 3.2f);
         FloatingText.Spawn(top + Vector3.up * 1f, "FOAM!", new Color(0.7f, 0.9f, 1f), 1.3f);
         AudioManager.Play(AudioManager.Sfx.Spray, 0.9f, 0.7f);
-        HUD.Toast($"The {washer.Title} is foaming over! The foam is slippery until it has run down the drain.", HUD.Warn);
+        HUD.Toast($"The {washer.Title} foamed over - the floor is slippery!", HUD.Warn);
         f.Draw();
         return f;
     }

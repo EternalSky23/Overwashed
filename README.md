@@ -35,7 +35,7 @@ Resources/ -> 其他可能無法分類到上述資料夾的檔案
 - **衣物流程圖**：[`docs/ClothFlow.md`](docs/ClothFlow.md)；**數值／節奏設計**：[`docs/Balancing.md`](docs/Balancing.md)（每張單耗時怎麼算、什麼時候來客人）
 - 美術：目前是 `PixelArt.cs` 程式產生的像素圖（加了陰影與立體面）；第三方角色素材見下方
 - 選單 `Overwashed > Setup Prototype Scenes / Create Data Assets / Build Mac / Build Windows`
-- Development build 作弊鍵：F1 生訂單、F2 小孩、F3 升級套件、F4 結束回合、F7 VIP、F8 +$500、F9 停電、F10 專注時刻、F11 泡泡大暴走、F12 超頻暴走、F5 迷幻薰衣草、F6 盲盒蒸氣
+- Development build 作弊鍵：F1 生訂單、F2 小孩、F3 升級套件、F4 結束回合、F7 VIP、F8 +$500、F9 停電、F10 專注時刻、F11 泡泡大暴走、F12 超頻暴走、F5 迷幻薰衣草、F6 盲盒蒸氣、0 靜電塊魂
 - 測試：執行檔加 `-selftest`（衣物流程＋節奏模型）或 `-playtest`（模擬完整遊玩流程：交件、修補、交換、遲到、機器放太久（發霉、起火、滅火）、多件單、袋子、每天的設定、商店、員工、換房間），結果寫在 Player.log 的 `[SELFTEST]`／`[PLAYTEST]` 行；`[PACING]` 行是每張單的估算耗時
 - 新手教學：`Scripts/UI/TutorialPanel.cs`，精簡成 5 頁（← → / A D / Enter 翻頁），主選單 TUTORIAL、暫停選單、第一次開局會自動跳出
 
@@ -72,7 +72,7 @@ Resources/ -> 其他可能無法分類到上述資料夾的檔案
 
 下載方式：
 1. 用瀏覽器打開下表的頁面，點對應的檔案下載（魔王魂選「ループ版」的 **OGG**）。
-2. Mac：全部下載到「下載項目」後執行 `bash Tools/import_audio.sh`，會自動複製並改名。Windows：手動複製到 `Assets/ThirdParty/Resources/Audio/` 並改成「遊戲內檔名」。
+2. Mac：全部下載到「下載項目」後執行 `bash Tools/import_audio.sh`，會自動複製並改名。Windows：全部下載到「下載」資料夾後在專案根目錄執行 `powershell -ExecutionPolicy Bypass -File Tools\import_audio.ps1`（可在後面加下載資料夾路徑），效果同上。
 3. 回到 Unity 讓它匯入即可。遊戲中按 **M** 可靜音。
 
 | 遊戲內檔名 | 用途 | 網站上的名稱 | 頁面 | 原始檔名 |

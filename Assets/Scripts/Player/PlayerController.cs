@@ -98,6 +98,7 @@ public class PlayerController : MonoBehaviour
         anim = CharacterAnimator.TryAttach(sr, Index == 0 ? CharacterName : CharacterName2, 24f);
         if (anim == null && Index > 0) sr.color = new Color(1f, 0.8f, 0.75f); // no character art: tint P2
         Crowd.Register(gameObject);
+        GuideArrows.Attach(this);
 
         rb = gameObject.AddComponent<Rigidbody2D>();
         rb.gravityScale = 0f;
@@ -127,6 +128,7 @@ public class PlayerController : MonoBehaviour
     public float SpeedMultiplier => FocusTime.PlayerSpeed; // slow while time stands still
     /// <summary>Tests: press Space with no station in front (shoo a kid / pick something up from the floor).</summary>
     public void DebugInteract() => DoInteract(null, true);
+    public void DebugInteractAt(Station st) => DoInteract(st, true);
 
     /// <summary>Tests: give the player a push (as if they were walking that way).</summary>
     public void DebugPush(Vector2 v) { if (rb != null) rb.velocity = v; }
@@ -443,6 +445,12 @@ public class PlayerController : MonoBehaviour
         }
 
         if (st != null && BlockedByFire(st)) return;
+        // static cling: with free hands, the first cloth stuck to you goes in
+        if (st != null && !IsHolding && StaticCling.FeedFirst(this))
+        {
+            st.Interact(this);
+            return;
+        }
         if (st != null) st.Interact(this);
     }
 

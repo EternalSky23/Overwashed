@@ -28,7 +28,7 @@ public class TutorialPanel : MonoBehaviour
         new Page
         {
             Title = "Welcome to OVERWASHED!",
-            Body = "Run a laundromat for one day (<b>10 minutes</b>). Wash every cloth the <b>right way</b> and hand it back before the customer loses patience.\n\n" +
+            Body = "Run a laundromat for one day (<b>about 4 minutes</b>). Wash every cloth the <b>right way</b> and hand it back before the customer loses patience.\n\n" +
                    "<b>WASD</b> move    <b>Space</b> pick up / put down / swap    <b>E</b> or <b>click</b> work (hold / mash)\n" +
                    "<b>Tab</b> order list    <b>B</b> shop    <b>Esc</b> pause",
             Icons = new[] { "player", "washer", "cloth_shirt_folded" },
