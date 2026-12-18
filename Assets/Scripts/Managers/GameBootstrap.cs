@@ -279,6 +279,10 @@ public class GameBootstrap : MonoBehaviour
         Walls(r, RoomManager.BackDoor.x, RoomManager.RoomDoorGap, null, 0f);
         // the opening in the middle of the bottom wall leads straight down through the swing door to the front desk
         Deco("DoorMat", "doormat", new Vector2(RoomManager.BackDoor.x, r.yMin + 0.32f), -98);
+        // Match RandomEventManager: free play allows every event.
+        var day = GameData.Day;
+        if (day == null || day.Allows(RandomEventManager.EventKind.Foam))
+            Deco("FloorDrain", "floor_drain", FoamBurst.Drain, -98);
     }
 
     private static GameObject MakeWall(Vector2 pos, Vector2 size)
