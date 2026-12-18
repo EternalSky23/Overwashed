@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Balance
   m_EditorClassIdentifier: 
   roundLength: 600
-  startingCash: 500
+  startingCash: 250
   washerTime: 8
   dryerTime: 8
   dryCleanTime: 10

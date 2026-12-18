@@ -91,7 +91,7 @@ public class DayConfig
         }
     }
 
-    /// <summary>The star goals for this many players (two players: x1.5, GameData.StarScale).</summary>
+    /// <summary>The star goals for this many players (two players: x1.8, GameData.StarScale).</summary>
     public int OneStar => Scaled(oneStar);
     public int TwoStars => Scaled(twoStars);
     public int ThreeStars => Scaled(threeStars);

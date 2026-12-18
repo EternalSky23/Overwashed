@@ -332,7 +332,7 @@ public class TutorialPanel : MonoBehaviour
             Key(t, second ? "R-Shift" : "E", new Vector2(-150f, -150f), second ? 150f : 54f);
             Action(t, "Hold: work", new Vector2(150f, -150f));
         }
-        UIFactory.Label(root, "Note", "1 player: P1's keys.   2 players: 2x customers, star goals x1.5.", 24, new Color32(187, 211, 230, 255),
+        UIFactory.Label(root, "Note", "1 player: P1's keys.   2 players: 2x customers, star goals x1.8.", 24, new Color32(187, 211, 230, 255),
             TextAnchor.MiddleCenter, top, top, top, new Vector2(0f, -446f), new Vector2(1250f, 36f));
         return root;
     }

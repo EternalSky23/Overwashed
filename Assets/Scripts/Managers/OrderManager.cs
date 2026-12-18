@@ -267,6 +267,9 @@ public class OrderManager : MonoBehaviour
         if (ActiveOrders.Count >= Mathf.RoundToInt(B.maxActiveOrders * GameData.CustomerScale)) return false;
         if (counter == null) return false;
         if (Customer.LineCount >= B.maxLine) return false;
+        // 2 or 3 clothes may have opened since the last pick: the first such customer must bring them
+        int open = OpenCount();
+        if ((open >= 3 && !seenThree && nextCount != 3) || (open >= 2 && !seenTwo && nextCount == 1)) nextCount = PickCount();
         int pendingDropOffs = 0;
         foreach (var o in ActiveOrders) if (o.Cloth != null && o.Customer != null && o.Cloth.transform.parent == o.Customer.transform) pendingDropOffs += o.Items.Count;
         if (counter.FreeSlotCount() - pendingDropOffs < nextCount) return false;
@@ -284,17 +287,43 @@ public class OrderManager : MonoBehaviour
         nextCount = PickCount();
     }
 
-    /// <summary>How many clothes the next customer brings: 1, later sometimes 2 or 3.</summary>
+    /// <summary>How many clothes the next customer brings: 1, later sometimes 2 or 3. On a day that has them, the
+    /// first customer after 2 (3) clothes open always brings 2 (3), so every such day shows one; after that it is
+    /// random, but never two orders of several in a row, and at most 2 of them going on (the Bag Hooks has 3 hooks).</summary>
     private int PickCount()
     {
+        int open = OpenCount();
+        if (open <= 1) return 1;
+        if (open >= 3 && !seenThree) return 3;
+        if (!seenTwo) return 2;
+        if (lastWasMulti || ActiveMulti() >= 2) return 1;
         float r = Random.value;
+        if (open >= 3 && r < B.threeClothChance) return 3;
+        // (the 2-cloth chance on its own: before 3 opened it used to add the 3-cloth chance too, 55% instead of 35%)
+        if (r < (open >= 3 ? B.threeClothChance : 0f) + B.twoClothChance) return 2;
+        return 1;
+    }
+
+    /// <summary>The most clothes a customer may bring right now (1 - 3).</summary>
+    private int OpenCount()
+    {
         var day = GameData.Day;
         float two = day != null ? day.twoClothFrom : B.twoClothAfter;
         float three = day != null ? day.threeClothFrom : B.threeClothAfter;
-        if (three >= 0f && Elapsed >= three && r < B.threeClothChance) return 3;
-        if (two >= 0f && Elapsed >= two && r < B.threeClothChance + B.twoClothChance) return 2;
+        if (three >= 0f && Elapsed >= three) return 3;
+        if (two >= 0f && Elapsed >= two) return 2;
         return 1;
     }
+
+    private int ActiveMulti()
+    {
+        int n = 0;
+        foreach (var o in ActiveOrders) if (o.Multi) n++;
+        return n;
+    }
+
+    // the guaranteed first order of 2 / 3 clothes today, and whether the last order had several
+    private bool seenTwo, seenThree, lastWasMulti;
 
     /// <summary>Extra pay for an order of n clothes that all come back done.</summary>
     public static float MultiBonus(int n) => n >= 3 ? B.threeClothBonus : n == 2 ? B.twoClothBonus : 0f;
@@ -383,6 +412,9 @@ public class OrderManager : MonoBehaviour
 
         ActiveOrders.Add(order);
         sinceSpawn = 0f;
+        if (count == 2) seenTwo = true;
+        if (count == 3) seenThree = true;
+        if (forcedType == null) lastWasMulti = count > 1;
         ChooseNext();
         UpdateLoad();
 

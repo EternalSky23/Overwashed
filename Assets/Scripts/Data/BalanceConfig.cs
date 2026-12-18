@@ -22,7 +22,7 @@ public class BalanceConfig : ScriptableObject
     [Tooltip("The round is one shop day: the clocks run from opening to closing time over roundLength.")]
     public float openHour = 9f;
     public float closeHour = 18f;
-    public int startingCash = 500;
+    public int startingCash = 250; // one shop buy at opening; more with the day's earnings
 
     [Header("Machine times (passive, seconds)")]
     public float washerTime = 8f;

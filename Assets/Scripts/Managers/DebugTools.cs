@@ -2190,13 +2190,13 @@ public class DebugTools : MonoBehaviour
             yield return null; yield return null;
             Check("Apart (P1 workshop, P2 front desk): both rooms", RoomManager.Instance.BothRooms);
 
-            // star goals x1.5 with two players
+            // star goals x1.8 with two players
             GameData.FreePlay = false; GameData.DayIndex = 0;
             int one1 = GameData.Day.OneStar;
             GameData.Players = 2;
             int one2 = GameData.Day.OneStar;
             GameData.Players = 1; GameData.FreePlay = true;
-            Check($"Two players: star goals x1.5 (${one1} -> ${one2})", one2 == Mathf.FloorToInt(one1 * 1.5f / 10f + 0.5f) * 10 && one2 > one1);
+            Check($"Two players: star goals x1.8 (${one1} -> ${one2})", one2 == Mathf.FloorToInt(one1 * 1.8f / 10f + 0.5f) * 10 && one2 > one1);
 
             foreach (var o in new[] { two1, two2 })
             {

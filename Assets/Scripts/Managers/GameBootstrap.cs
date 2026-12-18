@@ -438,8 +438,9 @@ public class GameBootstrap : MonoBehaviour
         RailSegment(dropR, pickL);
         RailSegment(pickR, r.xMax - 0.05f);
 
-        // a shelf behind the Pickup counter to park finished clothes
-        FrontTable = NewTable(RoomManager.Front(4.6f, 2.3f));
+        // a shelf to park finished clothes, against the right wall: out of the way of the walk from the door to the
+        // Pickup counter, so a cloth meant for the counter does not land on it by mistake
+        FrontTable = NewTable(RoomManager.Front(8.9f, 2.3f));
     }
 
     private void RailSegment(float x0, float x1)
