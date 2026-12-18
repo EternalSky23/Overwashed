@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using EventKind = RandomEventManager.EventKind;
 
 /// <summary>
 /// 新手教學: a full-screen, page-by-page tutorial (Prev / Next / Skip).
@@ -361,6 +362,9 @@ public class TutorialPanel : MonoBehaviour
                 new Vector2(0f, -40f), new Vector2(w - 16f, 34f));
             name.fontStyle = FontStyle.Bold;
         }
+        // under the grid: these keys are extra, a player can leave them alone
+        UIFactory.Label(root, "Optional", "<color=#8EE7CE><b>Optional</b></color>  For testing and demos only. You never need them: skip this page and just play.",
+            22, new Color32(160, 178, 198, 255), TextAnchor.MiddleCenter, top, top, top, new Vector2(0f, -500f), new Vector2(1250f, 34f));
         return root;
     }
 
@@ -386,7 +390,7 @@ public class TutorialPanel : MonoBehaviour
 
     // ---------------- random events, each a looping little scene ----------------
 
-    private static RectTransform BuildEvents(Transform card, Page setup)
+    private RectTransform BuildEvents(Transform card, Page setup)
     {
         var top = new Vector2(0.5f, 1f);
         var root = UIFactory.Rect(card, setup.Title + " events", top, top, top, new Vector2(0f, -170f), new Vector2(1300f, 500f));
@@ -405,6 +409,12 @@ public class TutorialPanel : MonoBehaviour
                 new Vector2((col - 1) * (w + gap), -row * (h + gap)), new Vector2(w, h)));
             var tt = (RectTransform)tile.transform;
             UIPopIn.On(tile, 0.06f * i);
+            // click the tile: the event in detail
+            tile.raycastTarget = true; // the tile itself takes the click (its pictures don't)
+            var open = tile.gameObject.AddComponent<Button>();
+            open.transition = Selectable.Transition.None;
+            int which = index;
+            open.onClick.AddListener(() => { AudioManager.Play(AudioManager.Sfx.Click, 0.7f); ShowEventDetail(which); });
             var stageHolder = UIFactory.Rect(tt, "Demo", top, top, top, new Vector2(0f, -10f), new Vector2(w - 20f, 136f));
             stageHolder.pivot = new Vector2(0.5f, 1f);
             var stageRoot = UIFactory.Rect(stageHolder, "Centre", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(w - 20f, 136f));
@@ -419,10 +429,139 @@ public class TutorialPanel : MonoBehaviour
                 TextAnchor.MiddleCenter, top, top, top, new Vector2(0f, -186f), new Vector2(w - 24f, 46f));
             how.verticalOverflow = VerticalWrapMode.Overflow;
             how.lineSpacing = 0.9f;
+            // a small "more" badge in the stage's corner says the tile opens
+            var more = UIFactory.Round(UIFactory.Panel(tt, "More", new Color32(22, 35, 53, 230), top, top, new Vector2(1f, 1f),
+                new Vector2(w * 0.5f - 16f, -16f), new Vector2(40f, 40f)));
+            UIFactory.Label(more.transform, "Plus", "+", 30, info.Color, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one,
+                new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero).fontStyle = FontStyle.Bold;
         }
         return root;
     }
 
+
+    // ---------------- one random event in detail (click its tile on the events pages) ----------------
+
+    // what happens / what to do, one pair per event in EventInfo.All's order
+    private static readonly string[,] EventDetail =
+    {
+        { "A toolbox drops somewhere in the workshop.", "Carry it to a washer, dryer or dry cleaner and press <b>Space</b>: that machine runs 2x faster." },
+        { "A kid runs in and smears a stain on a loose cloth.", "Walk up and press <b>Space</b> (P2 <b>R-Ctrl</b>) to shoo them. Stained? Fix Bench." },
+        { "Everything stops: customers, machines, the clock.", "Only you move (slowly). Sort things out, carry clothes where they go." },
+        { "One machine runs 4x fast and shoots each cloth out the door.", "Stand at its door with free hands to catch them. Missed? Pick it up off the floor." },
+        { "A shield on every cloth for a while.", "Wrong machine or washing a stain costs no star. Fires, mold and the iron still hurt." },
+        { "A VIP leaves an order: it pays double.", "Do it first: the VIP comes back sooner and won't wait long." },
+        { "A washer foams over and the floor gets slippery.", "Walk around the foam. Slide into something and you are dizzy for a moment." },
+        { "A lavender smell fills the shop.", "Your controls are reversed: left is right, up is down. Move slowly." },
+        { "The power goes out: back-room machines stop, lights go dark.", "Hold <b>E</b> (P2 <b>R-Shift</b>) at the breaker box. The machines carry on where they stopped." },
+        { "Steam hides the clothes and the order cards.", "Remember which cloth is which. It clears after a few seconds." },
+        { "You get a double-deck basket to carry up to 3 clothes.", "<b>Q</b> (P2 <b>/</b>) collects a cloth, <b>Space</b> puts the top one down. Each extra one slows you." },
+        { "You turn magnetic: loose clothes you pass stick to you in a chain.", "At a station press <b>Space</b> (P2 <b>R-Ctrl</b>) to feed one in. Leftovers drop at the end." },
+    };
+
+    private RectTransform popup;
+    private int popupIndex = -1;
+
+    private static string EventLength(EventKind k)
+    {
+        var B = GameData.Balance;
+        switch (k)
+        {
+            case EventKind.Kit: return "Until it is used";
+            case EventKind.Kid: return "Until shooed";
+            case EventKind.Vip: return "One order";
+            case EventKind.Power: return "Until the breaker is on";
+            case EventKind.Foam: return "Until the foam drains";
+            case EventKind.Focus: return $"{B.focusTime:0} seconds";
+            case EventKind.Overclock: return $"{B.overclockTime:0} seconds";
+            case EventKind.Nano: return $"{B.nanoDuration:0} seconds";
+            case EventKind.Lavender: return $"{B.lavenderTime:0} seconds";
+            case EventKind.Steam: return $"{B.steamTime:0} seconds";
+            case EventKind.Basket: return $"{B.basketDuration:0} seconds";
+            case EventKind.Static: return $"{B.staticTime:0} seconds";
+        }
+        return "";
+    }
+
+    private static string FirstDay(EventKind k)
+    {
+        var days = GameData.Balance.days;
+        for (int d = 0; d < days.Count; d++)
+            if (days[d] != null && days[d].Allows(k)) return $"From Day {d + 1}";
+        return "Endless";
+    }
+
+    /// <summary>Open the big card of one event over the tutorial: a large looping scene, what happens, what to
+    /// do, how long it lasts and from which day. ←/→ go through the events, Esc or Close goes back.</summary>
+    private void ShowEventDetail(int index)
+    {
+        if (popup != null) Destroy(popup.gameObject);
+        popupIndex = Mathf.Clamp(index, 0, EventInfo.All.Length - 1);
+        var info = EventInfo.All[popupIndex];
+        var mid = new Vector2(0.5f, 0.5f);
+
+        popup = UIFactory.Rect(transform, "Event detail", Vector2.zero, Vector2.one, mid, Vector2.zero, Vector2.zero);
+        var dim = UIFactory.Stretch(popup, "Dim", new Color(0.02f, 0.02f, 0.05f, 0.82f), true);
+        var dimButton = dim.gameObject.AddComponent<Button>();
+        dimButton.transition = Selectable.Transition.None;
+        dimButton.onClick.AddListener(CloseEventDetail);
+
+        var box = UIFactory.Round(UIFactory.Panel(popup, "Box", new Color32(22, 35, 53, 252), mid, mid, mid,
+            Vector2.zero, new Vector2(1200f, 760f), true));
+        var b = box.transform;
+        UIPopIn.On(box, 0f);
+        UIFactory.Panel(b, "Header", info.Color, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(0, 12));
+
+        // name with the icon in front of it
+        UIDemo.Pic((RectTransform)b, info.Icon, new Vector2(-260f, 320f), 64f);
+        var name = UIFactory.Label(b, "Name", info.Name, 52, info.Color, TextAnchor.MiddleLeft, mid, mid, mid,
+            new Vector2(130f, 320f), new Vector2(720f, 70f));
+        name.fontStyle = FontStyle.Bold;
+        UIFactory.Label(b, "Count", $"{popupIndex + 1} / {EventInfo.All.Length}", 24, new Color(0.7f, 0.74f, 0.85f),
+            TextAnchor.MiddleRight, mid, mid, mid, new Vector2(500f, 320f), new Vector2(150f, 40f));
+
+        // the scene, big
+        var stage = UIFactory.Rect(b, "Demo", mid, mid, mid, new Vector2(0f, 105f), new Vector2(1000f, 330f));
+        var demo = EventDemo.Create(stage, info.Kind, new Vector2(400f, 132f));
+        demo.transform.localScale = Vector3.one * 2.5f;
+        UIFactory.Panel(b, "Colour", info.Color, mid, mid, mid, new Vector2(0f, -66f), new Vector2(1000f, 5f));
+
+        // three facts
+        string[] heads = { "What happens", "What to do", "When" };
+        string[] bodies =
+        {
+            EventDetail[popupIndex, 0],
+            EventDetail[popupIndex, 1],
+            $"{FirstDay(info.Kind)}\n{EventLength(info.Kind)}",
+        };
+        for (int i = 0; i < 3; i++)
+        {
+            var tile = UIFactory.Round(UIFactory.Panel(b, heads[i], new Color32(38, 55, 77, 255), mid, mid, mid,
+                new Vector2((i - 1) * 330f, -172f), new Vector2(316f, 180f)));
+            var head = UIFactory.Label(tile.transform, "Head", heads[i], 24, info.Color, TextAnchor.MiddleCenter,
+                new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0f, -8f), new Vector2(0f, 32f));
+            head.fontStyle = FontStyle.Bold;
+            var body = UIFactory.Label(tile.transform, "Body", bodies[i], 21, new Color32(214, 228, 240, 255), TextAnchor.MiddleCenter,
+                Vector2.zero, Vector2.one, mid, new Vector2(0f, -16f), new Vector2(-16f, -48f));
+            body.lineSpacing = 0.95f;
+        }
+
+        UIFactory.Button(b, "<", new Vector2(-440f, -320f), new Vector2(120f, 64f), new Color(0.35f, 0.35f, 0.45f), () => StepEventDetail(-1));
+        UIFactory.Button(b, "Close", new Vector2(0f, -320f), new Vector2(220f, 64f), new Color(0.25f, 0.6f, 0.35f), CloseEventDetail);
+        UIFactory.Button(b, ">", new Vector2(440f, -320f), new Vector2(120f, 64f), new Color(0.35f, 0.35f, 0.45f), () => StepEventDetail(1));
+    }
+
+    private void StepEventDetail(int dir)
+    {
+        int n = EventInfo.All.Length;
+        ShowEventDetail((popupIndex + dir + n) % n);
+    }
+
+    private void CloseEventDetail()
+    {
+        if (popup != null) Destroy(popup.gameObject);
+        popup = null;
+        popupIndex = -1;
+    }
     private void ShowPage(int index)
     {
         int target = Mathf.Clamp(index, 0, Pages.Length - 1);
@@ -490,6 +629,15 @@ public class TutorialPanel : MonoBehaviour
     private void Update()
     {
         Animate();
+        if (popup != null)
+        {
+            // the event card is open: arrows go through the events, Esc / Enter / Backspace go back to the page
+            if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) StepEventDetail(1);
+            else if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) StepEventDetail(-1);
+            else if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace) ||
+                     Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) CloseEventDetail();
+            return;
+        }
         if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D) ||
             Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
         {

@@ -51,6 +51,7 @@ public class HUD : MonoBehaviour
         public Image Bg;
         public Image Frame; // coloured ring: the cloth of this order is in the player's hands
         public Image Icon;
+        public readonly Image[] Pile = new Image[3]; // an order of 2-3 clothes: all of them, overlapped in the icon's square
         public Text Title;
         public Text Steps;
         public RectTransform StepRow;                          // the steps as station pictures
@@ -252,6 +253,12 @@ public class HUD : MonoBehaviour
             var tk = new Ticket { Root = bg.rectTransform, Bg = bg };
             tk.Icon = UIFactory.Panel(bg.transform, "Icon", Color.white, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(10, -8), new Vector2(46, 46));
             tk.Icon.preserveAspect = true;
+            for (int p = 0; p < tk.Pile.Length; p++)
+            {
+                tk.Pile[p] = UIFactory.Panel(bg.transform, "Pile", Color.white, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(10, -8), new Vector2(30, 30));
+                tk.Pile[p].preserveAspect = true;
+                tk.Pile[p].gameObject.SetActive(false);
+            }
             tk.Title = UIFactory.Label(bg.transform, "Title", "", 24, new Color(0.15f, 0.12f, 0.2f), TextAnchor.MiddleLeft,
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(62, -8), new Vector2(-70, 46));
             tk.Title.GetComponent<Shadow>().enabled = false;
@@ -599,6 +606,7 @@ public class HUD : MonoBehaviour
     private static void FillTicket(Ticket tk, Order o)
     {
         if (o.Multi) { FillMultiTicket(tk, o); return; }
+        ShowPile(tk, null);
         var cloth = o.Cloth;
         tk.Icon.sprite = PixelArt.Get(cloth.ArtKey);
         string stars = cloth.Stars < ClothBase.MaxStars ? $" <color=#D08A20>{new string('★', cloth.Stars)}{new string('☆', ClothBase.MaxStars - cloth.Stars)}</color>" : "";
@@ -625,10 +633,39 @@ public class HUD : MonoBehaviour
         if (BlindSteam.Active) Fog(tk, o, vip, pay);
     }
 
+    // where each cloth of a pile sits in the 46 x 46 icon square (top-left corner, size): two overlap corner to
+    // corner, three make a little heap - two at the back, one in front
+    private static readonly Vector3[] Pile2 = { new Vector3(10, -8, 32), new Vector3(24, -22, 32) };
+    private static readonly Vector3[] Pile3 = { new Vector3(9, -7, 28), new Vector3(29, -7, 28), new Vector3(19, -26, 28) };
+
+    /// <summary>The icon square of a card for several clothes shows every one of them, overlapped; null = one cloth.</summary>
+    private static void ShowPile(Ticket tk, Order o)
+    {
+        int n = 0;
+        if (o != null) foreach (var c in o.Items) if (c != null) n++;
+        n = Mathf.Min(n, tk.Pile.Length);
+        bool pile = n >= 2;
+        tk.Icon.enabled = !pile;
+        var spots = n >= 3 ? Pile3 : Pile2;
+        int i = 0;
+        if (pile)
+            foreach (var c in o.Items)
+            {
+                if (c == null || i >= n) continue;
+                var img = tk.Pile[i];
+                img.sprite = PixelArt.Get(c.ArtKey);
+                img.rectTransform.anchoredPosition = new Vector2(spots[i].x, spots[i].y);
+                img.rectTransform.sizeDelta = Vector2.one * spots[i].z;
+                i++;
+            }
+        for (int k = 0; k < tk.Pile.Length; k++) tk.Pile[k].gameObject.SetActive(k < i);
+    }
+
     /// <summary>Blind steam: the card shows no cloth, no steps, no place - only the order, the pay and the time.</summary>
     private static void Fog(Ticket tk, Order o, string vip, int pay)
     {
         tk.Icon.sprite = PixelArt.Get("steam_puff");
+        ShowPile(tk, null);
         tk.Title.text = $"{vip}<b>???</b>  <size=20>${pay}</size>";
         tk.Steps.text = "<i>Lost in the steam...</i>";
         stepBuf.Clear();
@@ -641,6 +678,7 @@ public class HUD : MonoBehaviour
     private static void FillMultiTicket(Ticket tk, Order o)
     {
         tk.Icon.sprite = PixelArt.Get(o.Cloth != null ? o.Cloth.ArtKey : PixelArt.ClothKey(o.Type));
+        ShowPile(tk, o);
         string vip = o.Vip ? "<color=#C8A000><b>VIP </b></color>" : "";
         tk.Title.text = $"{vip}<color={o.TagHex}><b>#{o.Id}</b></color> <b>{o.Items.Count} clothes</b>  <size=20>${OrderManager.OrderPayout(o)}</size>";
         // one row per cloth: its picture, then its whole process like a card of one cloth

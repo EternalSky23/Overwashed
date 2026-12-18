@@ -49,7 +49,7 @@ internal sealed class LaundryEventHUD
         shown.Clear();
         if (visible)
             foreach (var e in live)
-                if (HUD.OrdersPanelOpen || now - since[e.Info.Kind] < HUD.PopupSeconds) shown.Add(e);
+                if (e.Urgent || HUD.OrdersPanelOpen || now - since[e.Info.Kind] < HUD.PopupSeconds) shown.Add(e); // ones that need the players stay up
         for (int i = 0; i < cards.Length; i++) cards[i].Show(i < shown.Count ? shown[i] : (EventInfo.Live?)null);
 
         var players = PlayerController.All;
@@ -67,6 +67,9 @@ internal sealed class LaundryEventHUD
         private const float Size = 72f;
         private readonly Image card, icon, edge, progress;
         private readonly GameObject track;
+        // the key that deals with it, beside the card: one keycap per player (P1 blue, P2 orange)
+        private readonly Image[] caps = new Image[2];
+        private readonly Text[] capText = new Text[2];
 
         internal CardView(Transform parent, float y)
         {
@@ -88,6 +91,18 @@ internal sealed class LaundryEventHUD
             tr.rectTransform.offsetMax = new Vector2(-9f, 11f);
             track = tr.gameObject;
             progress = UIFactory.Stretch(tr.transform, "Progress", Color.white, false);
+            for (int i = 0; i < caps.Length; i++)
+            {
+                var left = new Vector2(0f, 0.5f);
+                caps[i] = UIFactory.Round(UIFactory.Panel(root, "Key", new Color32(232, 236, 244, 255), left, left, left,
+                    new Vector2(Size + 8f + i * 86f, 0f), new Vector2(80f, 40f)));
+                capText[i] = UIFactory.Label(caps[i].transform, "Label", "", 20, new Color32(40, 46, 64, 255), TextAnchor.MiddleCenter,
+                    Vector2.zero, Vector2.one, mid, Vector2.zero, Vector2.zero);
+                capText[i].fontStyle = FontStyle.Bold;
+                var sh = capText[i].GetComponent<Shadow>();
+                if (sh != null) sh.enabled = false;
+                caps[i].gameObject.SetActive(false);
+            }
             card.gameObject.SetActive(false);
         }
 
@@ -100,6 +115,16 @@ internal sealed class LaundryEventHUD
             edge.color = progress.color = e.Info.Color;
             track.SetActive(e.Timed);
             if (e.Timed) progress.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(e.Left / e.Total), 1f);
+            var players = PlayerController.All;
+            for (int i = 0; i < caps.Length; i++)
+            {
+                var p = i < players.Count ? players[i] : null;
+                bool on = e.Key != EventInfo.KeyUse.None && p != null;
+                caps[i].gameObject.SetActive(on);
+                if (!on) continue;
+                capText[i].text = EventInfo.KeyLabel(e.Key, p);
+                caps[i].color = players.Count < 2 ? new Color32(232, 236, 244, 255) : i == 0 ? new Color32(190, 225, 255, 255) : new Color32(255, 210, 195, 255);
+            }
             float pulse = 1f + 0.04f * Mathf.Sin(Time.unscaledTime * 5f);
             icon.rectTransform.localScale = new Vector3(pulse, pulse, 1f);
         }

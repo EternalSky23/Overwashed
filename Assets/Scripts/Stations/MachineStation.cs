@@ -212,6 +212,8 @@ public class MachineStation : Station
     {
         base.Update();
         if (slot == null) return;
+        // closing time: the machines go quiet (no overclock beeps, ejects or overdue alarms over the result screen)
+        if (GameManager.Instance != null && !GameManager.Instance.IsRunning) return;
         UpdateDrum();
         TickOverclock();
 
@@ -445,14 +447,14 @@ public class MachineStation : Station
         float best = GameData.Balance.overclockCatch;
         foreach (var p in PlayerController.All)
         {
-            if (p == null || p.IsHolding) continue;
+            if (p == null || !p.CanTakeCloth) continue; // free hands, or room on the double-deck basket
             float d = Vector2.Distance(p.transform.position, door);
             if (d <= best) { best = d; catcher = p; }
         }
         Fx.Burst(door, new Color(1f, 0.85f, 0.3f), 10, 2.6f);
         if (catcher != null)
         {
-            catcher.Hold(cloth);
+            catcher.TakeCloth(cloth);
             FloatingText.Spawn(catcher.transform.position + Vector3.up * 1.1f, "CATCH!", HUD.Good, 1.1f);
             return;
         }

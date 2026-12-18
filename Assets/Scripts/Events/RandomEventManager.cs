@@ -86,7 +86,7 @@ public class RandomEventManager : MonoBehaviour
 
     private void OnDestroy()
     {
-        ClearEffect();
+        ClearEffect(false);
         if (Instance == this) Instance = null;
     }
 
@@ -114,9 +114,17 @@ public class RandomEventManager : MonoBehaviour
     {
         if (GameManager.Instance == null || !GameManager.Instance.IsRunning)
         {
-            if (ActiveEffect.HasValue) ClearEffect();
+            if (ActiveEffect.HasValue) ClearEffect(false);
+            if (!closedDown && GameManager.Instance != null)
+            {
+                // closing time: the events that would carry on behind the result screen stop
+                closedDown = true;
+                if (PowerCut.Instance != null) PowerCut.Instance.EndQuietly();
+                FoamBurst.ClearAll();
+            }
             return;
         }
+        closedDown = false;
         if (FocusTime.Active) return; // the event clock (and the timed effects) stand still too
 
         float dt = Time.deltaTime;
@@ -293,7 +301,7 @@ public class RandomEventManager : MonoBehaviour
             case EventKind.Static: return StartStatic(true);
             case EventKind.Nano:
             case EventKind.Basket:
-                ClearEffect();
+                ClearEffect(false);
                 return StartEffect(k, k == EventKind.Nano ? B.nanoDuration : B.basketDuration);
         }
         return false;
@@ -304,18 +312,42 @@ public class RandomEventManager : MonoBehaviour
         if (ActiveEffect.HasValue || GameManager.Instance == null || !GameManager.Instance.IsRunning) return false;
         ActiveEffect = kind;
         EffectRemaining = EffectDuration = duration;
+        EffectCue(true);
         return true;
+    }
+
+    private float sparkleTimer;
+    private bool closedDown;
+
+    /// <summary>Nano / basket start and end: a sound and a burst of the event's colour around each player (they have
+    /// nothing else to see); while it lasts a few sparkles keep rising from the players.</summary>
+    private void EffectCue(bool start)
+    {
+        if (!ActiveEffect.HasValue) return;
+        var color = EventInfo.Of(ActiveEffect.Value).Color;
+        AudioManager.Play(start ? AudioManager.Sfx.Upgrade : AudioManager.Sfx.Beep, start ? 0.8f : 0.5f, start ? 1.4f : 0.8f);
+        foreach (var p in PlayerController.All)
+            if (p != null) Fx.Burst(p.transform.position + Vector3.up * 0.5f, color, start ? 18 : 10, start ? 3.2f : 2f);
     }
 
     internal void AdvanceEffect(float dt)
     {
         if (!ActiveEffect.HasValue) return;
         EffectRemaining = Mathf.Max(0f, EffectRemaining - dt);
+        sparkleTimer -= dt;
+        if (sparkleTimer <= 0f)
+        {
+            sparkleTimer = 0.7f;
+            var color = EventInfo.Of(ActiveEffect.Value).Color;
+            foreach (var p in PlayerController.All)
+                if (p != null) Fx.Burst(p.transform.position + Vector3.up * 0.6f, color, 3, 1.2f);
+        }
         if (EffectRemaining <= 0f) ClearEffect();
     }
 
-    private void ClearEffect()
+    private void ClearEffect(bool cue = true)
     {
+        if (cue) EffectCue(false);
         ActiveEffect = null;
         EffectRemaining = 0f;
     }
@@ -333,14 +365,12 @@ public class RandomEventManager : MonoBehaviour
     public UpgradeKit SpawnKit()
     {
         floorKits.RemoveAll(k => k == null);
-        if (floorKits.Count > 0) return null; // one kit on the floor at a time
+        if (UpgradeKit.Unused > 0) return null; // one kit at a time, wherever it is (floor, hands, a table)
 
-        bool anyUpgradable = false;
+        int upgradable = 0;
         foreach (var s in stations)
-        {
-            if (s is MachineStation m && !m.IsUpgraded) anyUpgradable = true;
-        }
-        if (!anyUpgradable) return null;
+            if (s is MachineStation m && !m.IsUpgraded) upgradable++;
+        if (upgradable == 0) return null; // no machine left to use it on
 
         var go = new GameObject("UpgradeKit");
         go.transform.position = floorPoints[Random.Range(0, floorPoints.Length)];
@@ -369,7 +399,7 @@ public class RandomEventManager : MonoBehaviour
         var any = new List<MachineStation>();
         foreach (var s in stations)
         {
-            if (!(s is MachineStation m) || m.Room != Room.Back || m.IsBlocked || m.OverclockActive) continue;
+            if (!(s is MachineStation m) || m.Room != Room.Back || m.IsBlocked || m.OverclockActive || m.NoPower) continue; // not a machine the power cut stopped
             any.Add(m);
             if (m.IsRunning) running.Add(m);
         }
@@ -392,7 +422,7 @@ public class RandomEventManager : MonoBehaviour
         if (FoamBurst.AnyActive) return null;
         var pick = new List<MachineStation>();
         foreach (var s in stations)
-            if (s is MachineStation m && m.Kind == MachineKind.Washer && m.Room == Room.Back && !m.IsBlocked && (m.IsRunning || force)) pick.Add(m);
+            if (s is MachineStation m && m.Kind == MachineKind.Washer && m.Room == Room.Back && !m.IsBlocked && !m.NoPower && (m.IsRunning || force)) pick.Add(m);
         if (pick.Count == 0) return null;
         return FoamBurst.Create(pick[Random.Range(0, pick.Count)]);
     }
@@ -400,7 +430,7 @@ public class RandomEventManager : MonoBehaviour
     /// <summary>Time stands still - only when there is something to set straight (an order open).</summary>
     public bool StartFocus(bool force = false)
     {
-        if (FocusTime.Instance == null || FocusTime.Active) return false;
+        if (FocusTime.Instance == null || FocusTime.Active || LavenderHaze.Active) return false; // would freeze the reversed controls on
         if (!force && (OrderManager.Instance == null || OrderManager.Instance.ActiveOrders.Count == 0)) return false;
         return FocusTime.Instance.Begin();
     }

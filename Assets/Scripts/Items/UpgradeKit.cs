@@ -2,13 +2,15 @@ using UnityEngine;
 
 /// <summary>
 /// Random event item: dropped on the floor. Carry it to a machine (washer / dryer / dry cleaner)
-/// and press Space to make that machine permanently 2x faster.
+/// and press Space to make that machine 2x faster for the rest of the day.
 /// </summary>
 public class UpgradeKit : MonoBehaviour, IHoldable
 {
     private static readonly System.Collections.Generic.List<UpgradeKit> All = new System.Collections.Generic.List<UpgradeKit>();
     /// <summary>An upgrade kit somewhere in the shop that has not been used yet (the event card shows it).</summary>
     public static bool AnyWaiting { get { All.RemoveAll(k => k == null); return All.Count > 0; } }
+    /// <summary>Unused kits anywhere: on the floor, carried or parked on a table.</summary>
+    public static int Unused { get { All.RemoveAll(k => k == null); return All.Count; } }
 
     public Station CurrentStation { get; set; }
     public bool OnFloor { get; private set; } = true;

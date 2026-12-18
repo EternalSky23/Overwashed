@@ -6,6 +6,8 @@ using UnityEngine;
 /// </summary>
 public class BreakerBoxStation : Station
 {
+    private static string WorkKeys => PlayerController.TwoPlayers ? "E / R-Shift" : "E";
+
     private SpriteRenderer lever, lamp;
     private WorldBar bar;
     private WorldText hint;
@@ -78,7 +80,7 @@ public class BreakerBoxStation : Station
 
     public override void Interact(PlayerController player)
     {
-        HUD.Toast(PowerCut.Out ? "Hold E here to switch the power back on." : "The breaker box. If the power goes out, switch it back on here (hold E).", HUD.Info);
+        HUD.Toast(PowerCut.Out ? $"Hold {WorkKeys} here to switch the power back on." : $"The breaker box. If the power goes out, switch it back on here (hold {WorkKeys}).", HUD.Info);
     }
 
     protected override void Update()
@@ -97,7 +99,7 @@ public class BreakerBoxStation : Station
         if (lamp.transform.parent != lampParent) lamp.transform.SetParent(lampParent, false);
         bool blink = Mathf.Repeat(Time.time * 2.5f, 1f) < 0.55f;
         lamp.color = outNow ? (blink ? new Color(1f, 0.25f, 0.2f) : new Color(0.4f, 0.1f, 0.1f)) : new Color(0.35f, 0.95f, 0.45f);
-        hint.SetText(outNow ? "Hold E: power on" : "");
+        hint.SetText(outNow ? $"Hold {WorkKeys}: power on" : "");
         hint.SetColor(new Color(1f, 0.85f, 0.4f));
     }
 

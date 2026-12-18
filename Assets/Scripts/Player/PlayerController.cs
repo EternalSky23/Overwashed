@@ -461,6 +461,18 @@ public class PlayerController : MonoBehaviour
         AddCarried(item);
     }
 
+    /// <summary>Room for one more cloth: empty hands, or during the double-deck basket a basket of clothes that is not full
+    /// (catching an overclocked machine's cloth, feeding a static-stuck one).</summary>
+    public bool CanTakeCloth => !IsHolding || (RandomEventManager.BasketActive && Held is ClothBase && CarryCount < BasketCapacity);
+
+    /// <summary>Take a cloth into the hands or, during the basket, onto the basket. False when there is no room.</summary>
+    public bool TakeCloth(ClothBase cloth)
+    {
+        if (cloth == null || !CanTakeCloth) return false;
+        AddCarried(cloth);
+        return true;
+    }
+
     internal void HoldSwap(IHoldable item)
     {
         if ((item as Object) != null) AddCarried(item);
@@ -672,8 +684,8 @@ public class PlayerController : MonoBehaviour
         }
 
         if (st != null && BlockedByFire(st)) return;
-        // static cling: with free hands, the first cloth stuck to you goes in
-        if (st != null && !IsHolding && StaticCling.FeedFirst(this))
+        // static cling: with free hands (or room on the basket), the first cloth stuck to you goes in
+        if (st != null && CanTakeCloth && StaticCling.FeedFirst(this))
         {
             st.Interact(this);
             return;

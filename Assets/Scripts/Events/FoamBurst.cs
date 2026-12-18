@@ -210,6 +210,9 @@ public class FoamBurst : MonoBehaviour
         }
     }
 
+    /// <summary>Closing time: the foam goes (and nobody keeps sliding behind the result screen).</summary>
+    public static void ClearAll() => DebugClearAll();
+
     /// <summary>Tests: remove every foam patch at once.</summary>
     public static void DebugClearAll()
     {

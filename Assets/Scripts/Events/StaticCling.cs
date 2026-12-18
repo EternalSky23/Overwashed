@@ -88,14 +88,14 @@ public class StaticCling : MonoBehaviour
     /// then takes it as usual). True when there was one.</summary>
     public static bool FeedFirst(PlayerController p)
     {
-        if (!Active || p == null || p.IsHolding || !Instance.chains.TryGetValue(p, out var chain)) return false;
+        if (!Active || p == null || !p.CanTakeCloth || !Instance.chains.TryGetValue(p, out var chain)) return false;
         chain.items.RemoveAll(x => x == null);
         if (chain.items.Count == 0) return false;
         var c = chain.items[0];
         chain.items.RemoveAt(0);
         Instance.noStickUntil[c] = Time.time + 1.5f; // don't snap it right back off the station
         c.transform.rotation = Quaternion.identity;
-        p.Hold(c);
+        p.TakeCloth(c);
         return true;
     }
 

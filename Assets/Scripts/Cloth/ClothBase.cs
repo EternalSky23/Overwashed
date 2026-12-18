@@ -376,13 +376,13 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
 
         if (isStained)
         {
-            AddDefect(Defect.SetStain, $"{DisplayName}: the stain got set! (remove stains first)");
+            AddDefect(Defect.SetStain, $"{DisplayName}: the stain got set! (remove stains first)", true);
             return false;
         }
 
         if (NextStep != step)
         {
-            AddDefect(DefectFor(step), WrongStepReason(step));
+            AddDefect(DefectFor(step), WrongStepReason(step), true);
             return false;
         }
 
@@ -433,10 +433,12 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     }
 
     /// <summary>Damage: -1 star and a defect to repair. The last star ruins the cloth.</summary>
-    public void AddDefect(Defect d, string reason)
+    /// <param name="wrongStep">Put into the wrong station (or washed while stained): the Nano Detergent event
+    /// protects against exactly this, not against fires, mold or the iron.</param>
+    public void AddDefect(Defect d, string reason, bool wrongStep = false)
     {
         if (IsBroken) return;
-        if (RandomEventManager.NanoActive)
+        if (wrongStep && RandomEventManager.NanoActive)
         {
             string next = NextStep.HasValue ? $" Next: {ProcessStepUtil.ShortName(NextStep.Value)}." : "";
             HUD.Toast($"Nano shield protected {DisplayName}.{next}", HUD.Info);
@@ -484,11 +486,6 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
 
     public void Break(string reason)
     {
-        if (RandomEventManager.NanoActive)
-        {
-            HUD.Toast($"Nano shield protected {DisplayName}.", HUD.Info);
-            return;
-        }
         if (IsBroken) return;
         BrokenReason = reason;
         defects.Clear();

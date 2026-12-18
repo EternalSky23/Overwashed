@@ -63,8 +63,16 @@ public class PowerCut : MonoBehaviour
         outSince = Time.time;
         AudioManager.Play(AudioManager.Sfx.Beep, 0.8f, 0.5f);
         HUD.Banner("POWER CUT!", HUD.Bad);
-        HUD.Toast("Power cut in the workshop! The machines stopped and the lights are out. Hold E at the breaker box on the right wall to switch it back on.", HUD.Bad);
+        HUD.Toast("Power cut in the workshop! The machines stopped and the lights are out. Hold the work key (E, or R-Shift for P2) at the breaker box on the right wall to switch it back on.", HUD.Bad);
         return true;
+    }
+
+    /// <summary>Closing time: the lights come back without a sound (the result screen is up).</summary>
+    public void EndQuietly()
+    {
+        isOut = false;
+        alpha = 0f;
+        if (dark != null) dark.color = new Color(0f, 0f, 0f, 0f);
     }
 
     /// <summary>The breaker is switched back on: the machines carry on where they stopped.</summary>

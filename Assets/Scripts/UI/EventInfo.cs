@@ -41,6 +41,12 @@ public sealed class EventInfo
         return All[0];
     }
 
+    /// <summary>Which of a player's keys deals with an event (each player has their own: P1 Space / E / Q, P2 R-Ctrl / R-Shift / /).</summary>
+    public enum KeyUse { None, Interact, Work, Basket }
+
+    public static string KeyLabel(KeyUse use, PlayerController p) =>
+        use == KeyUse.Interact ? p.InteractKey : use == KeyUse.Work ? p.WorkKey : use == KeyUse.Basket ? p.BasketKey : "";
+
     /// <summary>An event going on right now, as the corner card shows it.</summary>
     public struct Live
     {
@@ -48,6 +54,8 @@ public sealed class EventInfo
         public string Instruction;
         public float Left;   // seconds left (0 when it has no clock)
         public float Total;  // its full length (0 when it has no clock)
+        public KeyUse Key;   // the key that deals with it (drawn as a keycap beside the card), or None
+        public bool Urgent;  // needs the players: its card stays up until it is over
         public bool Timed => Total > 0f;
     }
 
@@ -59,28 +67,28 @@ public sealed class EventInfo
         var events = RandomEventManager.Instance;
 
         if (PowerCut.Out)
-            Add(into, EventKind.Power, "Machines stopped! Hold E at the breaker box.");
+            Add(into, EventKind.Power, "Machines stopped! Hold the work key at the breaker box.", key: KeyUse.Work, urgent: true);
         if (FoamBurst.AnyActive)
-            Add(into, EventKind.Foam, FoamBurst.AnyWarning ? "A washer is bubbling. Step away!" : "Slippery foam! Don't slide into things.");
+            Add(into, EventKind.Foam, FoamBurst.AnyWarning ? "A washer is bubbling. Step away!" : "Slippery foam! Don't slide into things.", urgent: true);
         if (Kid.AnyMischief)
-            Add(into, EventKind.Kid, "Press Space near the kid to shoo them.");
+            Add(into, EventKind.Kid, "Press the interact key near the kid to shoo them.", key: KeyUse.Interact, urgent: true);
         var oc = events != null ? events.OverclockedMachine : null;
         if (oc != null)
-            Add(into, EventKind.Overclock, $"Catch the clothes at the {oc.Title} door!", oc.OverclockLeft, B.overclockTime);
+            Add(into, EventKind.Overclock, $"Catch the clothes at the {oc.Title} door!", oc.OverclockLeft, B.overclockTime, KeyUse.Interact, true);
         if (LavenderHaze.Active)
             Add(into, EventKind.Lavender, "Your controls are reversed!", LavenderHaze.Instance.SecondsLeft, B.lavenderTime);
         if (BlindSteam.Active)
             Add(into, EventKind.Steam, "Clothes are hidden. Remember them!", BlindSteam.Instance.SecondsLeft, B.steamTime);
         if (StaticCling.Active)
-            Add(into, EventKind.Static, "Clothes stick to you. Space feeds one in.", StaticCling.Instance.SecondsLeft, B.staticTime);
+            Add(into, EventKind.Static, "Clothes stick to you. The interact key feeds one in.", StaticCling.Instance.SecondsLeft, B.staticTime, KeyUse.Interact, true);
         if (FocusTime.Active)
             Add(into, EventKind.Focus, "Time stands still. Set things straight!", FocusTime.Instance.SecondsLeft, B.focusTime);
         if (events != null && events.ActiveEffect == EventKind.Nano)
-            Add(into, EventKind.Nano, "Wrong steps cost no star.", events.EffectRemaining, events.EffectDuration);
+            Add(into, EventKind.Nano, "Wrong machines cost no star.", events.EffectRemaining, events.EffectDuration);
         if (events != null && events.ActiveEffect == EventKind.Basket)
-            Add(into, EventKind.Basket, "Carry 3 pieces. Each extra slows you.", events.EffectRemaining, events.EffectDuration);
+            Add(into, EventKind.Basket, "Carry 3 pieces. Each extra slows you.", events.EffectRemaining, events.EffectDuration, KeyUse.Basket);
         if (UpgradeKit.AnyWaiting)
-            Add(into, EventKind.Kit, "Take it to a machine: 2x speed for good.");
+            Add(into, EventKind.Kit, "Take it to a machine: 2x speed for the rest of the day.", key: KeyUse.Interact);
         if (ShowVip())
             Add(into, EventKind.Vip, "Pays double, but comes back sooner.");
     }
@@ -106,9 +114,10 @@ public sealed class EventInfo
         return fresh || (any && HUD.OrdersPanelOpen);
     }
 
-    private static void Add(List<Live> into, EventKind kind, string instruction, float left = 0f, float total = 0f)
+    private static void Add(List<Live> into, EventKind kind, string instruction, float left = 0f, float total = 0f,
+        KeyUse key = KeyUse.None, bool urgent = false)
     {
-        into.Add(new Live { Info = Of(kind), Instruction = instruction, Left = Mathf.Max(0f, left), Total = total });
+        into.Add(new Live { Info = Of(kind), Instruction = instruction, Left = Mathf.Max(0f, left), Total = total, Key = key, Urgent = urgent });
     }
 
 }
