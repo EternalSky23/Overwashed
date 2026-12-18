@@ -1,0 +1,522 @@
+{
+  "sweater_original": {
+    "sheet": "inventory/clothing/sheets/sweater_original.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/sweater_original/"
+  },
+  "sweater_red": {
+    "sheet": "inventory/clothing/sheets/sweater_red.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/sweater_red/"
+  },
+  "sweater_gold": {
+    "sheet": "inventory/clothing/sheets/sweater_gold.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/sweater_gold/"
+  },
+  "sweater_teal": {
+    "sheet": "inventory/clothing/sheets/sweater_teal.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/sweater_teal/"
+  },
+  "sweater_green": {
+    "sheet": "inventory/clothing/sheets/sweater_green.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/sweater_green/"
+  },
+  "sweater_blue": {
+    "sheet": "inventory/clothing/sheets/sweater_blue.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/sweater_blue/"
+  },
+  "button_down_original": {
+    "sheet": "inventory/clothing/sheets/button_down_original.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/button_down_original/"
+  },
+  "button_down_red": {
+    "sheet": "inventory/clothing/sheets/button_down_red.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/button_down_red/"
+  },
+  "button_down_gold": {
+    "sheet": "inventory/clothing/sheets/button_down_gold.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/button_down_gold/"
+  },
+  "button_down_teal": {
+    "sheet": "inventory/clothing/sheets/button_down_teal.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/button_down_teal/"
+  },
+  "button_down_green": {
+    "sheet": "inventory/clothing/sheets/button_down_green.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/button_down_green/"
+  },
+  "button_down_blue": {
+    "sheet": "inventory/clothing/sheets/button_down_blue.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/button_down_blue/"
+  },
+  "t_shirt_original": {
+    "sheet": "inventory/clothing/sheets/t_shirt_original.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/t_shirt_original/"
+  },
+  "t_shirt_red": {
+    "sheet": "inventory/clothing/sheets/t_shirt_red.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/t_shirt_red/"
+  },
+  "t_shirt_gold": {
+    "sheet": "inventory/clothing/sheets/t_shirt_gold.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/t_shirt_gold/"
+  },
+  "t_shirt_teal": {
+    "sheet": "inventory/clothing/sheets/t_shirt_teal.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/t_shirt_teal/"
+  },
+  "t_shirt_green": {
+    "sheet": "inventory/clothing/sheets/t_shirt_green.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/t_shirt_green/"
+  },
+  "t_shirt_blue": {
+    "sheet": "inventory/clothing/sheets/t_shirt_blue.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/t_shirt_blue/"
+  },
+  "trousers_original": {
+    "sheet": "inventory/clothing/sheets/trousers_original.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/trousers_original/"
+  },
+  "trousers_red": {
+    "sheet": "inventory/clothing/sheets/trousers_red.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/trousers_red/"
+  },
+  "trousers_gold": {
+    "sheet": "inventory/clothing/sheets/trousers_gold.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/trousers_gold/"
+  },
+  "trousers_teal": {
+    "sheet": "inventory/clothing/sheets/trousers_teal.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/trousers_teal/"
+  },
+  "trousers_green": {
+    "sheet": "inventory/clothing/sheets/trousers_green.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/trousers_green/"
+  },
+  "trousers_blue": {
+    "sheet": "inventory/clothing/sheets/trousers_blue.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/trousers_blue/"
+  },
+  "hoodie_original": {
+    "sheet": "inventory/clothing/sheets/hoodie_original.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/hoodie_original/"
+  },
+  "hoodie_red": {
+    "sheet": "inventory/clothing/sheets/hoodie_red.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/hoodie_red/"
+  },
+  "hoodie_gold": {
+    "sheet": "inventory/clothing/sheets/hoodie_gold.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/hoodie_gold/"
+  },
+  "hoodie_teal": {
+    "sheet": "inventory/clothing/sheets/hoodie_teal.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/hoodie_teal/"
+  },
+  "hoodie_green": {
+    "sheet": "inventory/clothing/sheets/hoodie_green.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/hoodie_green/"
+  },
+  "hoodie_blue": {
+    "sheet": "inventory/clothing/sheets/hoodie_blue.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/hoodie_blue/"
+  },
+  "shorts_original": {
+    "sheet": "inventory/clothing/sheets/shorts_original.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/shorts_original/"
+  },
+  "shorts_red": {
+    "sheet": "inventory/clothing/sheets/shorts_red.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/shorts_red/"
+  },
+  "shorts_gold": {
+    "sheet": "inventory/clothing/sheets/shorts_gold.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/shorts_gold/"
+  },
+  "shorts_teal": {
+    "sheet": "inventory/clothing/sheets/shorts_teal.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/shorts_teal/"
+  },
+  "shorts_green": {
+    "sheet": "inventory/clothing/sheets/shorts_green.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/shorts_green/"
+  },
+  "shorts_blue": {
+    "sheet": "inventory/clothing/sheets/shorts_blue.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      64
+    ],
+    "frameFolder": "inventory/clothing/frames/shorts_blue/"
+  },
+  "basket_empty": {
+    "sheet": "inventory/baskets/sheets/basket_empty.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      118
+    ],
+    "frameFolder": "inventory/baskets/frames/basket_empty/"
+  },
+  "basket_light": {
+    "sheet": "inventory/baskets/sheets/basket_light.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      118
+    ],
+    "frameFolder": "inventory/baskets/frames/basket_light/"
+  },
+  "basket_half": {
+    "sheet": "inventory/baskets/sheets/basket_half.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      118
+    ],
+    "frameFolder": "inventory/baskets/frames/basket_half/"
+  },
+  "basket_full": {
+    "sheet": "inventory/baskets/sheets/basket_full.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frameCount": 4,
+    "frameDurationMs": 175,
+    "loop": true,
+    "pivot": [
+      64,
+      118
+    ],
+    "frameFolder": "inventory/baskets/frames/basket_full/"
+  }
+}

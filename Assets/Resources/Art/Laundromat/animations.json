@@ -1,0 +1,457 @@
+{
+  "washer": {
+    "empty": "washer/empty.png",
+    "frameSize": [
+      128,
+      128
+    ],
+    "variants": {
+      "red_tshirt": {
+        "sheet": "washer/red_tshirt-sheet.png",
+        "frameFolder": "washer/red_tshirt/",
+        "frameCount": 4,
+        "frameDurationMs": 135,
+        "mode": "loop"
+      },
+      "light_blue_shirt": {
+        "sheet": "washer/light_blue_shirt-sheet.png",
+        "frameFolder": "washer/light_blue_shirt/",
+        "frameCount": 4,
+        "frameDurationMs": 135,
+        "mode": "loop"
+      },
+      "dark_navy_suit": {
+        "sheet": "washer/dark_navy_suit-sheet.png",
+        "frameFolder": "washer/dark_navy_suit/",
+        "frameCount": 4,
+        "frameDurationMs": 135,
+        "mode": "loop"
+      },
+      "green_sweater": {
+        "sheet": "washer/green_sweater-sheet.png",
+        "frameFolder": "washer/green_sweater/",
+        "frameCount": 4,
+        "frameDurationMs": 135,
+        "mode": "loop"
+      }
+    },
+    "pivotPx": [
+      64,
+      122
+    ]
+  },
+  "dryer": {
+    "empty": "dryer/empty.png",
+    "frameSize": [
+      128,
+      128
+    ],
+    "variants": {
+      "red_tshirt": {
+        "sheet": "dryer/red_tshirt-sheet.png",
+        "frameFolder": "dryer/red_tshirt/",
+        "frameCount": 4,
+        "frameDurationMs": 135,
+        "mode": "loop"
+      },
+      "light_blue_shirt": {
+        "sheet": "dryer/light_blue_shirt-sheet.png",
+        "frameFolder": "dryer/light_blue_shirt/",
+        "frameCount": 4,
+        "frameDurationMs": 135,
+        "mode": "loop"
+      },
+      "dark_navy_suit": {
+        "sheet": "dryer/dark_navy_suit-sheet.png",
+        "frameFolder": "dryer/dark_navy_suit/",
+        "frameCount": 4,
+        "frameDurationMs": 135,
+        "mode": "loop"
+      },
+      "green_sweater": {
+        "sheet": "dryer/green_sweater-sheet.png",
+        "frameFolder": "dryer/green_sweater/",
+        "frameCount": 4,
+        "frameDurationMs": 135,
+        "mode": "loop"
+      }
+    },
+    "pivotPx": [
+      64,
+      122
+    ]
+  },
+  "dry_cleaner": {
+    "empty": "dry_cleaner/empty.png",
+    "frameSize": [
+      128,
+      128
+    ],
+    "variants": {
+      "red_tshirt": {
+        "sheet": "dry_cleaner/red_tshirt-sheet.png",
+        "frameFolder": "dry_cleaner/red_tshirt/",
+        "frameCount": 4,
+        "frameDurationMs": 135,
+        "mode": "loop"
+      },
+      "light_blue_shirt": {
+        "sheet": "dry_cleaner/light_blue_shirt-sheet.png",
+        "frameFolder": "dry_cleaner/light_blue_shirt/",
+        "frameCount": 4,
+        "frameDurationMs": 135,
+        "mode": "loop"
+      },
+      "dark_navy_suit": {
+        "sheet": "dry_cleaner/dark_navy_suit-sheet.png",
+        "frameFolder": "dry_cleaner/dark_navy_suit/",
+        "frameCount": 4,
+        "frameDurationMs": 135,
+        "mode": "loop"
+      },
+      "green_sweater": {
+        "sheet": "dry_cleaner/green_sweater-sheet.png",
+        "frameFolder": "dry_cleaner/green_sweater/",
+        "frameCount": 4,
+        "frameDurationMs": 135,
+        "mode": "loop"
+      }
+    },
+    "pivotPx": [
+      64,
+      115
+    ]
+  },
+  "hand_wash": {
+    "empty": "hand_wash/empty.png",
+    "frameSize": [
+      128,
+      128
+    ],
+    "variants": {
+      "red_tshirt": {
+        "sheet": "hand_wash/red_tshirt-sheet.png",
+        "frameFolder": "hand_wash/red_tshirt/",
+        "frameCount": 4,
+        "frameDurationMs": 180,
+        "mode": "loop"
+      },
+      "light_blue_shirt": {
+        "sheet": "hand_wash/light_blue_shirt-sheet.png",
+        "frameFolder": "hand_wash/light_blue_shirt/",
+        "frameCount": 4,
+        "frameDurationMs": 180,
+        "mode": "loop"
+      },
+      "dark_navy_suit": {
+        "sheet": "hand_wash/dark_navy_suit-sheet.png",
+        "frameFolder": "hand_wash/dark_navy_suit/",
+        "frameCount": 4,
+        "frameDurationMs": 180,
+        "mode": "loop"
+      },
+      "green_sweater": {
+        "sheet": "hand_wash/green_sweater-sheet.png",
+        "frameFolder": "hand_wash/green_sweater/",
+        "frameCount": 4,
+        "frameDurationMs": 180,
+        "mode": "loop"
+      }
+    },
+    "pivotPx": [
+      64,
+      122
+    ]
+  },
+  "drying_rack": {
+    "empty": "drying_rack/empty.png",
+    "frameSize": [
+      256,
+      128
+    ],
+    "variants": {
+      "red_tshirt": {
+        "still": "drying_rack/red_tshirt.png",
+        "frameCount": 1,
+        "mode": "static"
+      },
+      "light_blue_shirt": {
+        "still": "drying_rack/light_blue_shirt.png",
+        "frameCount": 1,
+        "mode": "static"
+      },
+      "dark_navy_suit": {
+        "still": "drying_rack/dark_navy_suit.png",
+        "frameCount": 1,
+        "mode": "static"
+      },
+      "green_sweater": {
+        "still": "drying_rack/green_sweater.png",
+        "frameCount": 1,
+        "mode": "static"
+      }
+    },
+    "pivotPx": [
+      128,
+      112
+    ]
+  },
+  "table": {
+    "empty": "table/empty.png",
+    "frameSize": [
+      128,
+      128
+    ],
+    "variants": {
+      "red_tshirt": {
+        "still": "table/red_tshirt.png",
+        "frameCount": 1,
+        "mode": "static"
+      },
+      "light_blue_shirt": {
+        "still": "table/light_blue_shirt.png",
+        "frameCount": 1,
+        "mode": "static"
+      },
+      "dark_navy_suit": {
+        "still": "table/dark_navy_suit.png",
+        "frameCount": 1,
+        "mode": "static"
+      },
+      "green_sweater": {
+        "still": "table/green_sweater.png",
+        "frameCount": 1,
+        "mode": "static"
+      }
+    },
+    "pivotPx": [
+      64,
+      115
+    ]
+  },
+  "ironing_board": {
+    "empty": "ironing_board/empty.png",
+    "frameSize": [
+      128,
+      128
+    ],
+    "variants": {
+      "red_tshirt": {
+        "sheet": "ironing_board/red_tshirt-sheet.png",
+        "frameFolder": "ironing_board/red_tshirt/",
+        "frameCount": 4,
+        "frameDurationMs": 180,
+        "mode": "once",
+        "playbackOrder": [
+          0,
+          1,
+          2,
+          3,
+          2,
+          1,
+          0
+        ]
+      },
+      "light_blue_shirt": {
+        "sheet": "ironing_board/light_blue_shirt-sheet.png",
+        "frameFolder": "ironing_board/light_blue_shirt/",
+        "frameCount": 4,
+        "frameDurationMs": 180,
+        "mode": "once",
+        "playbackOrder": [
+          0,
+          1,
+          2,
+          3,
+          2,
+          1,
+          0
+        ]
+      },
+      "dark_navy_suit": {
+        "sheet": "ironing_board/dark_navy_suit-sheet.png",
+        "frameFolder": "ironing_board/dark_navy_suit/",
+        "frameCount": 4,
+        "frameDurationMs": 180,
+        "mode": "once",
+        "playbackOrder": [
+          0,
+          1,
+          2,
+          3,
+          2,
+          1,
+          0
+        ]
+      },
+      "green_sweater": {
+        "sheet": "ironing_board/green_sweater-sheet.png",
+        "frameFolder": "ironing_board/green_sweater/",
+        "frameCount": 4,
+        "frameDurationMs": 180,
+        "mode": "once",
+        "playbackOrder": [
+          0,
+          1,
+          2,
+          3,
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    "pivotPx": [
+      64,
+      122
+    ]
+  },
+  "pack_translucent": {
+    "empty": "pack_translucent/empty.png",
+    "frameSize": [
+      128,
+      128
+    ],
+    "variants": {
+      "red_tshirt": {
+        "sheet": "pack_translucent/red_tshirt-sheet.png",
+        "frameFolder": "pack_translucent/red_tshirt/",
+        "frameCount": 5,
+        "frameDurationMs": 175,
+        "mode": "once"
+      },
+      "light_blue_shirt": {
+        "sheet": "pack_translucent/light_blue_shirt-sheet.png",
+        "frameFolder": "pack_translucent/light_blue_shirt/",
+        "frameCount": 5,
+        "frameDurationMs": 175,
+        "mode": "once"
+      },
+      "dark_navy_suit": {
+        "sheet": "pack_translucent/dark_navy_suit-sheet.png",
+        "frameFolder": "pack_translucent/dark_navy_suit/",
+        "frameCount": 5,
+        "frameDurationMs": 175,
+        "mode": "once"
+      },
+      "green_sweater": {
+        "sheet": "pack_translucent/green_sweater-sheet.png",
+        "frameFolder": "pack_translucent/green_sweater/",
+        "frameCount": 5,
+        "frameDurationMs": 175,
+        "mode": "once"
+      }
+    },
+    "pivotPx": [
+      64,
+      115
+    ]
+  },
+  "pack_paper": {
+    "empty": "pack_paper/empty.png",
+    "frameSize": [
+      128,
+      128
+    ],
+    "variants": {
+      "red_tshirt": {
+        "sheet": "pack_paper/red_tshirt-sheet.png",
+        "frameFolder": "pack_paper/red_tshirt/",
+        "frameCount": 5,
+        "frameDurationMs": 175,
+        "mode": "once"
+      },
+      "light_blue_shirt": {
+        "sheet": "pack_paper/light_blue_shirt-sheet.png",
+        "frameFolder": "pack_paper/light_blue_shirt/",
+        "frameCount": 5,
+        "frameDurationMs": 175,
+        "mode": "once"
+      },
+      "dark_navy_suit": {
+        "sheet": "pack_paper/dark_navy_suit-sheet.png",
+        "frameFolder": "pack_paper/dark_navy_suit/",
+        "frameCount": 5,
+        "frameDurationMs": 175,
+        "mode": "once"
+      },
+      "green_sweater": {
+        "sheet": "pack_paper/green_sweater-sheet.png",
+        "frameFolder": "pack_paper/green_sweater/",
+        "frameCount": 5,
+        "frameDurationMs": 175,
+        "mode": "once"
+      }
+    },
+    "pivotPx": [
+      64,
+      115
+    ]
+  },
+  "repair_bench": {
+    "empty": "repair_bench/empty.png",
+    "frameSize": [
+      128,
+      128
+    ],
+    "pivotPx": [
+      64,
+      115
+    ],
+    "variants": {
+      "red_tshirt": {
+        "still": "condition_states/torn/red_tshirt_station.png",
+        "frameCount": 1,
+        "mode": "static"
+      },
+      "light_blue_shirt": {
+        "still": "condition_states/torn/light_blue_shirt_station.png",
+        "frameCount": 1,
+        "mode": "static"
+      },
+      "dark_navy_suit": {
+        "still": "condition_states/torn/dark_navy_suit_station.png",
+        "frameCount": 1,
+        "mode": "static"
+      },
+      "green_sweater": {
+        "still": "condition_states/torn/green_sweater_station.png",
+        "frameCount": 1,
+        "mode": "static"
+      }
+    }
+  },
+  "stain_remover": {
+    "empty": "stain_remover/empty.png",
+    "frameSize": [
+      128,
+      128
+    ],
+    "pivotPx": [
+      64,
+      115
+    ],
+    "variants": {
+      "red_tshirt": {
+        "still": "condition_states/dirty/red_tshirt_station.png",
+        "frameCount": 1,
+        "mode": "static"
+      },
+      "light_blue_shirt": {
+        "still": "condition_states/dirty/light_blue_shirt_station.png",
+        "frameCount": 1,
+        "mode": "static"
+      },
+      "dark_navy_suit": {
+        "still": "condition_states/dirty/dark_navy_suit_station.png",
+        "frameCount": 1,
+        "mode": "static"
+      },
+      "green_sweater": {
+        "still": "condition_states/dirty/green_sweater_station.png",
+        "frameCount": 1,
+        "mode": "static"
+      }
+    }
+  }
+}

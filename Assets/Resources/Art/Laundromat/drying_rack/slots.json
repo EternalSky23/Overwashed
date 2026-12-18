@@ -1,0 +1,30 @@
+{
+  "rackSizePx": [
+    256,
+    128
+  ],
+  "slotCentersPx": [
+    [
+      47,
+      52
+    ],
+    [
+      101,
+      52
+    ],
+    [
+      155,
+      52
+    ],
+    [
+      209,
+      52
+    ]
+  ],
+  "overlayAnchorPx": [
+    24,
+    16
+  ],
+  "maxGarments": 4,
+  "coordinates": "top-left origin"
+}

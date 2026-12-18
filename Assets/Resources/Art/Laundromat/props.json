@@ -1,0 +1,181 @@
+{
+  "toolsAndSupplies": {
+    "brush": {
+      "file": "props/tools/brush.png",
+      "sizePx": [
+        96,
+        96
+      ],
+      "anchorPx": [
+        48,
+        48
+      ]
+    },
+    "brush_foam": {
+      "file": "props/tools/brush_foam.png",
+      "sizePx": [
+        96,
+        96
+      ],
+      "anchorPx": [
+        48,
+        48
+      ]
+    },
+    "scissors_open": {
+      "file": "props/tools/scissors_open.png",
+      "sizePx": [
+        96,
+        96
+      ],
+      "anchorPx": [
+        48,
+        48
+      ]
+    },
+    "scissors_closed": {
+      "file": "props/tools/scissors_closed.png",
+      "sizePx": [
+        96,
+        96
+      ],
+      "anchorPx": [
+        48,
+        48
+      ]
+    },
+    "needle_thread": {
+      "file": "props/tools/needle_thread.png",
+      "sizePx": [
+        96,
+        96
+      ],
+      "anchorPx": [
+        48,
+        48
+      ]
+    },
+    "cleaner_idle": {
+      "file": "props/tools/cleaner_idle.png",
+      "sizePx": [
+        96,
+        96
+      ],
+      "anchorPx": [
+        48,
+        48
+      ]
+    },
+    "cleaner_spray": {
+      "file": "props/tools/cleaner_spray.png",
+      "sizePx": [
+        96,
+        96
+      ],
+      "anchorPx": [
+        48,
+        48
+      ]
+    },
+    "garment_bubbles": {
+      "file": "props/tools/garment_bubbles.png",
+      "sizePx": [
+        96,
+        96
+      ],
+      "anchorPx": [
+        48,
+        48
+      ]
+    },
+    "supplies_full": {
+      "file": "props/packing_materials_box_full.png",
+      "sizePx": [
+        128,
+        128
+      ],
+      "anchorPx": [
+        64,
+        115
+      ]
+    },
+    "supplies_near_full": {
+      "file": "props/packing_materials_box_near_full.png",
+      "sizePx": [
+        128,
+        128
+      ],
+      "anchorPx": [
+        64,
+        115
+      ]
+    },
+    "supplies_half": {
+      "file": "props/packing_materials_box_half.png",
+      "sizePx": [
+        128,
+        128
+      ],
+      "anchorPx": [
+        64,
+        115
+      ]
+    },
+    "supplies_low": {
+      "file": "props/packing_materials_box_low.png",
+      "sizePx": [
+        128,
+        128
+      ],
+      "anchorPx": [
+        64,
+        115
+      ]
+    },
+    "supplies_empty": {
+      "file": "props/packing_materials_box_empty.png",
+      "sizePx": [
+        128,
+        128
+      ],
+      "anchorPx": [
+        64,
+        115
+      ]
+    }
+  },
+  "conditionStates": {
+    "torn_red_tshirt": {
+      "garment": "condition_states/torn/red_tshirt_garment.png",
+      "station": "condition_states/torn/red_tshirt_station.png"
+    },
+    "torn_light_blue_shirt": {
+      "garment": "condition_states/torn/light_blue_shirt_garment.png",
+      "station": "condition_states/torn/light_blue_shirt_station.png"
+    },
+    "torn_dark_navy_suit": {
+      "garment": "condition_states/torn/dark_navy_suit_garment.png",
+      "station": "condition_states/torn/dark_navy_suit_station.png"
+    },
+    "torn_green_sweater": {
+      "garment": "condition_states/torn/green_sweater_garment.png",
+      "station": "condition_states/torn/green_sweater_station.png"
+    },
+    "dirty_red_tshirt": {
+      "garment": "condition_states/dirty/red_tshirt_garment.png",
+      "station": "condition_states/dirty/red_tshirt_station.png"
+    },
+    "dirty_light_blue_shirt": {
+      "garment": "condition_states/dirty/light_blue_shirt_garment.png",
+      "station": "condition_states/dirty/light_blue_shirt_station.png"
+    },
+    "dirty_dark_navy_suit": {
+      "garment": "condition_states/dirty/dark_navy_suit_garment.png",
+      "station": "condition_states/dirty/dark_navy_suit_station.png"
+    },
+    "dirty_green_sweater": {
+      "garment": "condition_states/dirty/green_sweater_garment.png",
+      "station": "condition_states/dirty/green_sweater_station.png"
+    }
+  }
+}

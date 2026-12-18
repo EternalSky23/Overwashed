@@ -1,0 +1,1394 @@
+{
+  "origin": "top-left",
+  "atlasRows": [
+    "south",
+    "west",
+    "east",
+    "north"
+  ],
+  "outfitsPerCharacter": {
+    "staff": 1,
+    "customer": 4,
+    "child": 4
+  },
+  "characters": {
+    "staff_woman": {
+      "group": "human",
+      "role": "staff",
+      "animations": {
+        "walk": {
+          "atlas": "human/staff_woman/walk/atlas.png",
+          "root": "human/staff_woman/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "carry_walk": {
+          "atlas": "human/staff_woman/carry_walk/atlas.png",
+          "root": "human/staff_woman/carry_walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "itemAnchorsPx": {
+            "south": [
+              48,
+              61
+            ],
+            "west": [
+              35,
+              59
+            ],
+            "east": [
+              61,
+              59
+            ],
+            "north": [
+              48,
+              60
+            ]
+          },
+          "itemLayers": {
+            "south": "front",
+            "west": "front",
+            "east": "front",
+            "north": "back"
+          }
+        }
+      }
+    },
+    "staff_man": {
+      "group": "human",
+      "role": "staff",
+      "animations": {
+        "walk": {
+          "atlas": "human/staff_man/walk/atlas.png",
+          "root": "human/staff_man/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "carry_walk": {
+          "atlas": "human/staff_man/carry_walk/atlas.png",
+          "root": "human/staff_man/carry_walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "itemAnchorsPx": {
+            "south": [
+              48,
+              61
+            ],
+            "west": [
+              35,
+              59
+            ],
+            "east": [
+              61,
+              59
+            ],
+            "north": [
+              48,
+              60
+            ]
+          },
+          "itemLayers": {
+            "south": "front",
+            "west": "front",
+            "east": "front",
+            "north": "back"
+          }
+        }
+      }
+    },
+    "customer_01": {
+      "group": "human",
+      "role": "customer",
+      "animations": {
+        "walk": {
+          "atlas": "human/customer_01/walk/atlas.png",
+          "root": "human/customer_01/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        }
+      },
+      "outfits": {
+        "01": {
+          "atlas": "human/customer_01/walk/atlas.png",
+          "root": "human/customer_01/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "02": {
+          "atlas": "human/customer_01/outfit_02/walk/atlas.png",
+          "root": "human/customer_01/outfit_02/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "teal"
+        },
+        "03": {
+          "atlas": "human/customer_01/outfit_03/walk/atlas.png",
+          "root": "human/customer_01/outfit_03/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "gold"
+        },
+        "04": {
+          "atlas": "human/customer_01/outfit_04/walk/atlas.png",
+          "root": "human/customer_01/outfit_04/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "indigo"
+        }
+      }
+    },
+    "customer_02": {
+      "group": "human",
+      "role": "customer",
+      "animations": {
+        "walk": {
+          "atlas": "human/customer_02/walk/atlas.png",
+          "root": "human/customer_02/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        }
+      },
+      "outfits": {
+        "01": {
+          "atlas": "human/customer_02/walk/atlas.png",
+          "root": "human/customer_02/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "02": {
+          "atlas": "human/customer_02/outfit_02/walk/atlas.png",
+          "root": "human/customer_02/outfit_02/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "coral"
+        },
+        "03": {
+          "atlas": "human/customer_02/outfit_03/walk/atlas.png",
+          "root": "human/customer_02/outfit_03/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "olive"
+        },
+        "04": {
+          "atlas": "human/customer_02/outfit_04/walk/atlas.png",
+          "root": "human/customer_02/outfit_04/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "purple"
+        }
+      }
+    },
+    "customer_03": {
+      "group": "human",
+      "role": "customer",
+      "animations": {
+        "walk": {
+          "atlas": "human/customer_03/walk/atlas.png",
+          "root": "human/customer_03/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        }
+      },
+      "outfits": {
+        "01": {
+          "atlas": "human/customer_03/walk/atlas.png",
+          "root": "human/customer_03/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "02": {
+          "atlas": "human/customer_03/outfit_02/walk/atlas.png",
+          "root": "human/customer_03/outfit_02/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "teal"
+        },
+        "03": {
+          "atlas": "human/customer_03/outfit_03/walk/atlas.png",
+          "root": "human/customer_03/outfit_03/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "gold"
+        },
+        "04": {
+          "atlas": "human/customer_03/outfit_04/walk/atlas.png",
+          "root": "human/customer_03/outfit_04/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "coral"
+        }
+      }
+    },
+    "customer_04": {
+      "group": "human",
+      "role": "customer",
+      "animations": {
+        "walk": {
+          "atlas": "human/customer_04/walk/atlas.png",
+          "root": "human/customer_04/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        }
+      },
+      "outfits": {
+        "01": {
+          "atlas": "human/customer_04/walk/atlas.png",
+          "root": "human/customer_04/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "02": {
+          "atlas": "human/customer_04/outfit_02/walk/atlas.png",
+          "root": "human/customer_04/outfit_02/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "rust"
+        },
+        "03": {
+          "atlas": "human/customer_04/outfit_03/walk/atlas.png",
+          "root": "human/customer_04/outfit_03/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "teal"
+        },
+        "04": {
+          "atlas": "human/customer_04/outfit_04/walk/atlas.png",
+          "root": "human/customer_04/outfit_04/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "blue"
+        }
+      }
+    },
+    "adult_05": {
+      "group": "human",
+      "role": "customer",
+      "animations": {
+        "walk": {
+          "atlas": "human/adult_05/walk/atlas.png",
+          "root": "human/adult_05/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        }
+      },
+      "outfits": {
+        "01": {
+          "atlas": "human/adult_05/walk/atlas.png",
+          "root": "human/adult_05/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "02": {
+          "atlas": "human/adult_05/outfit_02/walk/atlas.png",
+          "root": "human/adult_05/outfit_02/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "teal"
+        },
+        "03": {
+          "atlas": "human/adult_05/outfit_03/walk/atlas.png",
+          "root": "human/adult_05/outfit_03/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "coral"
+        },
+        "04": {
+          "atlas": "human/adult_05/outfit_04/walk/atlas.png",
+          "root": "human/adult_05/outfit_04/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "purple"
+        }
+      }
+    },
+    "adult_06": {
+      "group": "human",
+      "role": "customer",
+      "animations": {
+        "walk": {
+          "atlas": "human/adult_06/walk/atlas.png",
+          "root": "human/adult_06/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        }
+      },
+      "outfits": {
+        "01": {
+          "atlas": "human/adult_06/walk/atlas.png",
+          "root": "human/adult_06/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "02": {
+          "atlas": "human/adult_06/outfit_02/walk/atlas.png",
+          "root": "human/adult_06/outfit_02/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "blue"
+        },
+        "03": {
+          "atlas": "human/adult_06/outfit_03/walk/atlas.png",
+          "root": "human/adult_06/outfit_03/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "rust"
+        },
+        "04": {
+          "atlas": "human/adult_06/outfit_04/walk/atlas.png",
+          "root": "human/adult_06/outfit_04/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "plum"
+        }
+      }
+    },
+    "boy": {
+      "group": "human",
+      "role": "child",
+      "animations": {
+        "walk": {
+          "atlas": "human/boy/walk/atlas.png",
+          "root": "human/boy/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        }
+      },
+      "outfits": {
+        "01": {
+          "atlas": "human/boy/walk/atlas.png",
+          "root": "human/boy/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "02": {
+          "atlas": "human/boy/outfit_02/walk/atlas.png",
+          "root": "human/boy/outfit_02/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "teal"
+        },
+        "03": {
+          "atlas": "human/boy/outfit_03/walk/atlas.png",
+          "root": "human/boy/outfit_03/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "purple"
+        },
+        "04": {
+          "atlas": "human/boy/outfit_04/walk/atlas.png",
+          "root": "human/boy/outfit_04/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "gold"
+        }
+      }
+    },
+    "panda": {
+      "group": "animal",
+      "role": "staff",
+      "animations": {
+        "walk": {
+          "atlas": "animal/panda/walk/atlas.png",
+          "root": "animal/panda/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "carry_walk": {
+          "atlas": "animal/panda/carry_walk/atlas.png",
+          "root": "animal/panda/carry_walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "itemAnchorsPx": {
+            "south": [
+              48,
+              61
+            ],
+            "west": [
+              35,
+              59
+            ],
+            "east": [
+              61,
+              59
+            ],
+            "north": [
+              48,
+              60
+            ]
+          },
+          "itemLayers": {
+            "south": "front",
+            "west": "front",
+            "east": "front",
+            "north": "back"
+          }
+        }
+      }
+    },
+    "rabbit": {
+      "group": "animal",
+      "role": "staff",
+      "animations": {
+        "walk": {
+          "atlas": "animal/rabbit/walk/atlas.png",
+          "root": "animal/rabbit/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "carry_walk": {
+          "atlas": "animal/rabbit/carry_walk/atlas.png",
+          "root": "animal/rabbit/carry_walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "itemAnchorsPx": {
+            "south": [
+              48,
+              61
+            ],
+            "west": [
+              35,
+              59
+            ],
+            "east": [
+              61,
+              59
+            ],
+            "north": [
+              48,
+              60
+            ]
+          },
+          "itemLayers": {
+            "south": "front",
+            "west": "front",
+            "east": "front",
+            "north": "back"
+          }
+        }
+      }
+    },
+    "fox": {
+      "group": "animal",
+      "role": "customer",
+      "animations": {
+        "walk": {
+          "atlas": "animal/fox/walk/atlas.png",
+          "root": "animal/fox/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        }
+      },
+      "outfits": {
+        "01": {
+          "atlas": "animal/fox/walk/atlas.png",
+          "root": "animal/fox/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "02": {
+          "atlas": "animal/fox/outfit_02/walk/atlas.png",
+          "root": "animal/fox/outfit_02/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "sky"
+        },
+        "03": {
+          "atlas": "animal/fox/outfit_03/walk/atlas.png",
+          "root": "animal/fox/outfit_03/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "coral"
+        },
+        "04": {
+          "atlas": "animal/fox/outfit_04/walk/atlas.png",
+          "root": "animal/fox/outfit_04/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "purple"
+        }
+      }
+    },
+    "cat": {
+      "group": "animal",
+      "role": "customer",
+      "animations": {
+        "walk": {
+          "atlas": "animal/cat/walk/atlas.png",
+          "root": "animal/cat/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        }
+      },
+      "outfits": {
+        "01": {
+          "atlas": "animal/cat/walk/atlas.png",
+          "root": "animal/cat/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "02": {
+          "atlas": "animal/cat/outfit_02/walk/atlas.png",
+          "root": "animal/cat/outfit_02/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "teal"
+        },
+        "03": {
+          "atlas": "animal/cat/outfit_03/walk/atlas.png",
+          "root": "animal/cat/outfit_03/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "gold"
+        },
+        "04": {
+          "atlas": "animal/cat/outfit_04/walk/atlas.png",
+          "root": "animal/cat/outfit_04/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "indigo"
+        }
+      }
+    },
+    "dog": {
+      "group": "animal",
+      "role": "customer",
+      "animations": {
+        "walk": {
+          "atlas": "animal/dog/walk/atlas.png",
+          "root": "animal/dog/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        }
+      },
+      "outfits": {
+        "01": {
+          "atlas": "animal/dog/walk/atlas.png",
+          "root": "animal/dog/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "02": {
+          "atlas": "animal/dog/outfit_02/walk/atlas.png",
+          "root": "animal/dog/outfit_02/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "coral"
+        },
+        "03": {
+          "atlas": "animal/dog/outfit_03/walk/atlas.png",
+          "root": "animal/dog/outfit_03/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "violet"
+        },
+        "04": {
+          "atlas": "animal/dog/outfit_04/walk/atlas.png",
+          "root": "animal/dog/outfit_04/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "olive"
+        }
+      }
+    },
+    "bear": {
+      "group": "animal",
+      "role": "customer",
+      "animations": {
+        "walk": {
+          "atlas": "animal/bear/walk/atlas.png",
+          "root": "animal/bear/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        }
+      },
+      "outfits": {
+        "01": {
+          "atlas": "animal/bear/walk/atlas.png",
+          "root": "animal/bear/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "02": {
+          "atlas": "animal/bear/outfit_02/walk/atlas.png",
+          "root": "animal/bear/outfit_02/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "teal"
+        },
+        "03": {
+          "atlas": "animal/bear/outfit_03/walk/atlas.png",
+          "root": "animal/bear/outfit_03/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "blue"
+        },
+        "04": {
+          "atlas": "animal/bear/outfit_04/walk/atlas.png",
+          "root": "animal/bear/outfit_04/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "russet"
+        }
+      }
+    },
+    "otter": {
+      "group": "animal",
+      "role": "customer",
+      "animations": {
+        "walk": {
+          "atlas": "animal/otter/walk/atlas.png",
+          "root": "animal/otter/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        }
+      },
+      "outfits": {
+        "01": {
+          "atlas": "animal/otter/walk/atlas.png",
+          "root": "animal/otter/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "02": {
+          "atlas": "animal/otter/outfit_02/walk/atlas.png",
+          "root": "animal/otter/outfit_02/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "teal"
+        },
+        "03": {
+          "atlas": "animal/otter/outfit_03/walk/atlas.png",
+          "root": "animal/otter/outfit_03/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "gold"
+        },
+        "04": {
+          "atlas": "animal/otter/outfit_04/walk/atlas.png",
+          "root": "animal/otter/outfit_04/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "blue"
+        }
+      }
+    },
+    "frog": {
+      "group": "animal",
+      "role": "customer",
+      "animations": {
+        "walk": {
+          "atlas": "animal/frog/walk/atlas.png",
+          "root": "animal/frog/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        }
+      },
+      "outfits": {
+        "01": {
+          "atlas": "animal/frog/walk/atlas.png",
+          "root": "animal/frog/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "02": {
+          "atlas": "animal/frog/outfit_02/walk/atlas.png",
+          "root": "animal/frog/outfit_02/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "coral"
+        },
+        "03": {
+          "atlas": "animal/frog/outfit_03/walk/atlas.png",
+          "root": "animal/frog/outfit_03/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "teal"
+        },
+        "04": {
+          "atlas": "animal/frog/outfit_04/walk/atlas.png",
+          "root": "animal/frog/outfit_04/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "purple"
+        }
+      }
+    },
+    "mouse": {
+      "group": "animal",
+      "role": "child",
+      "animations": {
+        "walk": {
+          "atlas": "animal/mouse/walk/atlas.png",
+          "root": "animal/mouse/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        }
+      },
+      "outfits": {
+        "01": {
+          "atlas": "animal/mouse/walk/atlas.png",
+          "root": "animal/mouse/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true
+        },
+        "02": {
+          "atlas": "animal/mouse/outfit_02/walk/atlas.png",
+          "root": "animal/mouse/outfit_02/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "teal"
+        },
+        "03": {
+          "atlas": "animal/mouse/outfit_03/walk/atlas.png",
+          "root": "animal/mouse/outfit_03/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "gold"
+        },
+        "04": {
+          "atlas": "animal/mouse/outfit_04/walk/atlas.png",
+          "root": "animal/mouse/outfit_04/walk",
+          "frameSizePx": [
+            96,
+            96
+          ],
+          "footPivotPx": [
+            48,
+            86
+          ],
+          "frameDurationMs": 120,
+          "loop": true,
+          "colorway": "blue"
+        }
+      }
+    }
+  },
+  "pixelGrid": {
+    "exportSizePx": [
+      96,
+      96
+    ],
+    "bodyPixelBlockPx": [
+      2,
+      2
+    ],
+    "head": "original geometry and colors",
+    "scaleMode": "nearest"
+  }
+}

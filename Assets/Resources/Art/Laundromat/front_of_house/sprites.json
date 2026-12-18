@@ -1,0 +1,240 @@
+{
+  "drop_off_counter": {
+    "file": "front_of_house/drop_off_counter.png",
+    "sizePx": [
+      480,
+      144
+    ],
+    "pivotPx": [
+      240,
+      131
+    ],
+    "interactionAnchorPx": [
+      240,
+      140
+    ],
+    "garmentSlotsPx": [
+      [
+        92,
+        73
+      ],
+      [
+        166,
+        73
+      ],
+      [
+        240,
+        73
+      ],
+      [
+        314,
+        73
+      ],
+      [
+        388,
+        73
+      ]
+    ],
+    "collisionRectPx": [
+      28,
+      111,
+      424,
+      20
+    ]
+  },
+  "pick_up_counter": {
+    "file": "front_of_house/pick_up_counter.png",
+    "sizePx": [
+      480,
+      144
+    ],
+    "pivotPx": [
+      240,
+      131
+    ],
+    "interactionAnchorPx": [
+      240,
+      140
+    ],
+    "garmentSlotsPx": [
+      [
+        92,
+        73
+      ],
+      [
+        166,
+        73
+      ],
+      [
+        240,
+        73
+      ],
+      [
+        314,
+        73
+      ],
+      [
+        388,
+        73
+      ]
+    ],
+    "collisionRectPx": [
+      28,
+      111,
+      424,
+      20
+    ]
+  },
+  "queue_barrier": {
+    "file": "front_of_house/queue_barrier.png",
+    "sizePx": [
+      120,
+      96
+    ],
+    "pivotPx": [
+      60,
+      85
+    ],
+    "collisionRectPx": [
+      18,
+      78,
+      84,
+      7
+    ]
+  },
+  "service_bell_idle": {
+    "file": "front_of_house/service_bell_idle.png",
+    "sizePx": [
+      128,
+      128
+    ],
+    "pivotPx": [
+      64,
+      91
+    ]
+  },
+  "potted_plant": {
+    "file": "front_of_house/potted_plant.png",
+    "sizePx": [
+      128,
+      128
+    ],
+    "pivotPx": [
+      64,
+      113
+    ]
+  },
+  "wall_clock": {
+    "file": "front_of_house/wall_clock.png",
+    "sizePx": [
+      128,
+      128
+    ],
+    "pivotPx": [
+      64,
+      66
+    ]
+  },
+  "wall_shelf": {
+    "file": "front_of_house/wall_shelf.png",
+    "sizePx": [
+      128,
+      128
+    ],
+    "pivotPx": [
+      64,
+      66
+    ]
+  },
+  "service_bell_ring": {
+    "file": "front_of_house/service_bell_ring.png",
+    "sizePx": [
+      128,
+      128
+    ],
+    "pivotPx": [
+      64,
+      91
+    ]
+  },
+  "service_bell_animation": {
+    "sheet": "front_of_house/service_bell-sheet.png",
+    "frameSize": [
+      128,
+      128
+    ],
+    "playbackOrder": [
+      0,
+      1,
+      0
+    ],
+    "frameDurationMs": 110,
+    "mode": "once"
+  },
+  "queue_modules": {
+    "postPieces": {
+      "left": "front_of_house/queue_parts/post_left.png",
+      "middle": "front_of_house/queue_parts/post_middle.png",
+      "right": "front_of_house/queue_parts/post_right.png"
+    },
+    "ropeSpan": "front_of_house/queue_parts/rope_span.png",
+    "postSpacingPx": 84,
+    "ropeStartRelativeToLeftPostTopLeftPx": [
+      18,
+      0
+    ],
+    "sharedPostRule": "left + zero or more middle posts + right, one rope per span; composite rope first",
+    "examples": {
+      "1": {
+        "file": "front_of_house/queue_1_span.png",
+        "sizePx": [
+          120,
+          96
+        ],
+        "postCentersPx": [
+          18,
+          102
+        ]
+      },
+      "2": {
+        "file": "front_of_house/queue_2_span.png",
+        "sizePx": [
+          204,
+          96
+        ],
+        "postCentersPx": [
+          18,
+          102,
+          186
+        ]
+      },
+      "3": {
+        "file": "front_of_house/queue_3_span.png",
+        "sizePx": [
+          288,
+          96
+        ],
+        "postCentersPx": [
+          18,
+          102,
+          186,
+          270
+        ]
+      },
+      "4": {
+        "file": "front_of_house/queue_4_span.png",
+        "sizePx": [
+          372,
+          96
+        ],
+        "postCentersPx": [
+          18,
+          102,
+          186,
+          270,
+          354
+        ]
+      }
+    }
+  }
+}
