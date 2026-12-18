@@ -16,8 +16,8 @@ public class BreakerBoxStation : Station
 
     public void Init()
     {
-        // its own bright copy, outside the station's sorting group: drawn over the dark veil of a power cut, so the
-        // box stands out when it is needed
+        // its own copy outside the station's sorting group. In a power cut the black veil covers it too - only its
+        // blinking lamp is drawn over the veil, so the players can find the box in the dark
         lit = new GameObject("BreakerLit").transform;
         lit.position = transform.position;
         litBody = new GameObject("Body").AddComponent<SpriteRenderer>();
@@ -25,7 +25,7 @@ public class BreakerBoxStation : Station
         litBody.sprite = PixelArt.Get("breaker");
         litBody.sortingOrder = 29;
         lever = Child("Lever", "breaker_lever", new Vector2(0.13f, 0.05f), 30);
-        lamp = Child("Lamp", "pip", new Vector2(-0.22f, 0.4f), 30);
+        lamp = Child("Lamp", "pip", new Vector2(-0.22f, 0.4f), PowerCut.VeilOrder + 2); // its lamp blinks through the dark
         lamp.transform.localScale = Vector3.one * 0.8f;
         bar = WorldBar.Create(lit, new Vector2(0f, 0.85f), 0.8f);
         bar.Show(false);

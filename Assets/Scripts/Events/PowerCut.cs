@@ -1,7 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Random event: the breaker trips and the workshop loses power. The room goes dark and every machine there stops
+/// Random event: the breaker trips and the workshop loses power. The room goes black - only a small light around each
+/// player (tonyxax's blackout spotlights, BlackoutMask) - and every machine there stops
 /// where it is (running ones pause, finished ones stop counting towards mold / smoke). Nothing is lost, but the
 /// machine plan is thrown off until someone walks to the breaker box on the right wall and holds E to switch the
 /// power back on. The front desk keeps its power.
@@ -19,22 +20,33 @@ public class PowerCut : MonoBehaviour
     private SpriteRenderer dark;
     private float alpha;
 
-    private const float DarkAlpha = 0.45f;
+    private BlackoutMask spots;
+
+    private const float DarkAlpha = 0.45f;      // without the spotlight shader: a dim veil
+    private const float BlackAlpha = 1f;        // with it: pitch black, a light around each player
+    /// <summary>Over all world info in the workshop (labels 30-31, hints 50, guide arrows 56, overhead text 60).</summary>
+    public const int VeilOrder = 70;
+    private float Dark => spots != null && spots.Working ? BlackAlpha : DarkAlpha;
+
+    /// <summary>Tests: the spotlights over the dark workshop.</summary>
+    public BlackoutMask Spots => spots;
 
     public static PowerCut Create()
     {
         var go = new GameObject("PowerCut");
         var pc = go.AddComponent<PowerCut>();
         Instance = pc;
-        // a dark veil over the workshop (drawn over the room and its people, under the labels and the breaker box)
+        // a black veil over the workshop, over everything in it - people, labels, bars, hints - so only the light
+        // around each player shows anything (and the breaker box's blinking lamp, so it can be found)
         var r = RoomManager.BackBounds;
         pc.dark = new GameObject("PowerCutDark").AddComponent<SpriteRenderer>();
         pc.dark.transform.SetParent(go.transform, false);
         pc.dark.sprite = PixelArt.Get("white");
-        pc.dark.sortingOrder = 28;
+        pc.dark.sortingOrder = VeilOrder;
         pc.dark.transform.position = r.center;
         pc.dark.transform.localScale = new Vector3(r.width / pc.dark.sprite.bounds.size.x, r.height / pc.dark.sprite.bounds.size.y, 1f);
-        pc.dark.color = new Color(0.04f, 0.03f, 0.1f, 0f);
+        pc.dark.color = new Color(0f, 0f, 0f, 0f);
+        pc.spots = BlackoutMask.Attach(pc.dark, GameData.Balance.powerLightRadius);
         return pc;
     }
 
@@ -51,7 +63,7 @@ public class PowerCut : MonoBehaviour
         outSince = Time.time;
         AudioManager.Play(AudioManager.Sfx.Beep, 0.8f, 0.5f);
         HUD.Banner("POWER CUT!", HUD.Bad);
-        HUD.Toast("Power cut in the workshop! The machines stopped. Hold E at the breaker box on the right wall to switch it back on.", HUD.Bad);
+        HUD.Toast("Power cut in the workshop! The machines stopped and the lights are out. Hold E at the breaker box on the right wall to switch it back on.", HUD.Bad);
         return true;
     }
 
@@ -71,11 +83,11 @@ public class PowerCut : MonoBehaviour
         {
             // the lights flicker for a moment as they go, then stay dark
             float t = Time.time - outSince;
-            target = t < 0.6f ? (Mathf.Repeat(t * 9f, 1f) < 0.5f ? DarkAlpha : 0.1f) : DarkAlpha;
+            target = t < 0.6f ? (Mathf.Repeat(t * 9f, 1f) < 0.5f ? Dark : 0.1f) : Dark;
             alpha = t < 0.6f ? target : Mathf.MoveTowards(alpha, target, Time.deltaTime * 2f);
         }
         else alpha = Mathf.MoveTowards(alpha, 0f, Time.deltaTime * 1.5f);
-        dark.color = new Color(0.04f, 0.03f, 0.1f, alpha);
+        dark.color = new Color(0f, 0f, 0f, alpha);
         dark.enabled = alpha > 0.001f;
     }
 }

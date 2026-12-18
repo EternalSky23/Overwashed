@@ -43,12 +43,14 @@ public static class ThirdPartyArt
     };
     private static readonly Dictionary<string, Sprite[]> animCache = new Dictionary<string, Sprite[]>();
 
-    // PixelArt cloth key -> team cloth sheet. Shirt and suit have no team art yet (generated art is used).
+    // PixelArt cloth key -> team cloth sheet ("button_down" is the team's shirt). The suit has no team art yet
+    // (generated art is used).
     // The folded variants (cloth_*_folded) stay generated; their colours match these sheets.
     private static readonly Dictionary<string, string> ClothMap = new Dictionary<string, string>
     {
         { "cloth_tshirt", "t_shirt_red" },
         { "cloth_sweater", "sweater_green" },
+        { "cloth_shirt", "button_down_blue" },
     };
     private static readonly Dictionary<string, Sprite> clothCache = new Dictionary<string, Sprite>();
 
@@ -246,6 +248,59 @@ public static class ThirdPartyArt
         return best;
     }
 
+    // ---- double-deck basket: the team's woven basket, carried in both hands ----
+    private static readonly string[] BasketFiles = { "basket_empty", "basket_light", "basket_half", "basket_full" };
+    private static readonly Dictionary<int, Sprite[]> basketCache = new Dictionary<int, Sprite[]>();
+    /// <summary>Width of the basket in world units (a bit wider than a cloth).</summary>
+    public const float BasketWidth = 0.8f;
+
+    /// <summary>The basket's four animation frames for 0, 1, 2 or 3 clothes in it (empty / light / half / full),
+    /// cropped to their opaque area (the same box for all four frames, bottom-centre pivot). Null without the art.</summary>
+    public static Sprite[] Basket(int clothes)
+    {
+        int fill = Mathf.Clamp(clothes, 0, BasketFiles.Length - 1);
+        if (!Enabled) return null;
+        if (basketCache.TryGetValue(fill, out var cached)) return cached;
+        Sprite[] frames = null;
+        var tex = LoadTexture("Overwashed/" + BasketFiles[fill]);
+        if (tex != null && tex.width >= 512 && tex.height >= 128)
+        {
+            var src = CharacterAnimator.Readable(tex);
+            int y0 = src.height - 128;
+            int bx0 = 128, bx1 = -1, by0 = 128, by1 = -1;
+            var all = new Color[4][];
+            for (int f = 0; f < 4; f++)
+            {
+                all[f] = src.GetPixels(f * 128, y0, 128, 128);
+                for (int y = 0; y < 128; y++)
+                    for (int x = 0; x < 128; x++)
+                    {
+                        if (all[f][y * 128 + x].a <= 0.5f) continue;
+                        bx0 = Mathf.Min(bx0, x); bx1 = Mathf.Max(bx1, x);
+                        by0 = Mathf.Min(by0, y); by1 = Mathf.Max(by1, y);
+                    }
+            }
+            if (bx1 >= bx0)
+            {
+                int w = bx1 - bx0 + 1, h = by1 - by0 + 1;
+                float ppu = w / BasketWidth;
+                frames = new Sprite[4];
+                for (int f = 0; f < 4; f++)
+                {
+                    var crop = new Color[w * h];
+                    for (int y = 0; y < h; y++)
+                        for (int x = 0; x < w; x++) crop[y * w + x] = all[f][(by0 + y) * 128 + bx0 + x];
+                    var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+                    t.SetPixels(crop);
+                    t.Apply(); // stays readable: HandCarry finds the bottom corners for the hands
+                    frames[f] = Sprite.Create(t, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), ppu, 0, SpriteMeshType.FullRect);
+                }
+            }
+        }
+        basketCache[fill] = frames;
+        return frames;
+    }
+
     // ---- drying rack: clothes hang from the top bar, held by the clothespins ----
     // frame px (from the top-left), measured on the sheet: the two pins, the bar rows
     private static readonly RectInt[] RackPinRects = { new RectInt(43, 28, 16, 28), new RectInt(78, 28, 16, 28) };
@@ -260,23 +315,41 @@ public static class ThirdPartyArt
     private static Vector2 rackOrigin;
     private static float rackPpu;
 
+    // the clothesline (team art, clotheslines/still/long.png: 256 x 96, the rope spans 192 px between the posts)
+    // drawn instead of the rack frame, at the same pixel size as the rack sheet
+    private const string LineFile = "clothesline_long";
+    private const float LineRopeLeft = 32f, LineRopeSpan = 192f, LineRopeFallback = 36f;
+    /// <summary>How far the rack's legs reach below its pivot (frame px), so the clothesline stands the same way.</summary>
+    private const float RackLegsBelowPivot = 39f; // the sheet's legs end at row 121, its pivot is row 83
+    private static int[] lineTop;      // per column: first opaque row from the top (the rope / post top), -1 none
+    private static float lineOpaquePx; // opaque width of the clothesline
+
     /// <summary>Clothespin sprites (pivot at their centre; use [i % length]), or null without the team rack.</summary>
     public static Sprite[] RackPins() => TryGetAnim("rack") != null ? rackPins : null;
 
     /// <summary>Width of the (stretched) rack art in units, or 0 without the team rack.</summary>
-    public static float RackWidth() => TryGetAnim("rack") != null ? (116f + RackExtra) / rackPpu : 0f;
+    public static float RackWidth() => TryGetAnim("rack") == null ? 0f : lineTop != null ? lineOpaquePx / rackPpu : (116f + RackExtra) / rackPpu;
 
-    private static float RackHangX(int i) => RackFirstHang + i * RackHangStep;
+    private static float RackHangX(int i) => lineTop != null ? LineRopeLeft + LineRopeSpan * (i + 0.5f) / RackSlots : RackFirstHang + i * RackHangStep;
+
+    /// <summary>Top of the rope at slot i (frame px from the top), or the rack's bar.</summary>
+    private static float HangTop(int i)
+    {
+        if (lineTop == null) return RackHangTop;
+        int x = Mathf.Clamp(Mathf.RoundToInt(RackHangX(i)), 0, lineTop.Length - 1);
+        return (lineTop[x] >= 0 ? lineTop[x] : LineRopeFallback) + 1f;
+    }
 
     /// <summary>Where cloth i hangs (local units from the rack pivot): x of the pin and y of the cloth's top edge.</summary>
     public static Vector2 RackHang(int i) =>
-        new Vector2((RackHangX(i) - rackOrigin.x) / rackPpu, -(RackHangTop - rackOrigin.y) / rackPpu);
+        new Vector2((RackHangX(i) - rackOrigin.x) / rackPpu, -(HangTop(i) - rackOrigin.y) / rackPpu);
 
     /// <summary>Centre of pin i (local units) when it holds cloth i.</summary>
     public static Vector2 RackPinPos(int i)
     {
         var r = RackPinRects[i % RackPinRects.Length];
-        return new Vector2((RackHangX(i) - rackOrigin.x) / rackPpu, -(r.y + r.height * 0.5f - rackOrigin.y) / rackPpu);
+        float y = lineTop != null ? HangTop(i) + 1f : r.y + r.height * 0.5f; // on the rope: just under its top
+        return new Vector2((RackHangX(i) - rackOrigin.x) / rackPpu, -(y - rackOrigin.y) / rackPpu);
     }
 
     private static Sprite RackWithoutPins(Texture2D tex, Vector2 pivot, float ppu, (float cx, float cy) origin)
@@ -307,6 +380,37 @@ public static class ThirdPartyArt
             pt.Apply();
             rackPins[i] = Sprite.Create(pt, new Rect(0, 0, r.width, r.height), new Vector2(0.5f, 0.5f), ppu, 0, SpriteMeshType.FullRect);
         }
+        // the team's clothesline (two wooden posts and a rope) instead of the rack frame, when it is there:
+        // the clothes hang on the rope, the rack's clothespins hold them
+        var line = LoadTexture("Overwashed/" + LineFile);
+        if (line != null && line.width >= 128)
+        {
+            var ls = CharacterAnimator.Readable(line);
+            int lw = ls.width, lh = ls.height;
+            var lp = ls.GetPixels(0, 0, lw, lh); // rows from the bottom
+            lineTop = new int[lw];
+            int ox0 = lw, ox1 = -1, bottom = 0;
+            for (int x = 0; x < lw; x++)
+            {
+                lineTop[x] = -1;
+                for (int fy = 0; fy < lh; fy++)
+                {
+                    if (lp[(lh - 1 - fy) * lw + x].a <= 0.5f) continue;
+                    if (lineTop[x] < 0) lineTop[x] = fy;
+                    ox0 = Mathf.Min(ox0, x); ox1 = Mathf.Max(ox1, x);
+                    bottom = Mathf.Max(bottom, fy);
+                }
+            }
+            lineOpaquePx = Mathf.Max(1, ox1 - ox0 + 1);
+            // the posts stand where the rack's legs stood: the same distance from the bottom to the pivot
+            rackOrigin = new Vector2(lw * 0.5f, bottom + 1 - RackLegsBelowPivot);
+            var lt = new Texture2D(lw, lh, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            lt.SetPixels(lp);
+            lt.Apply();
+            return Sprite.Create(lt, new Rect(0, 0, lw, lh), new Vector2(0.5f, 1f - rackOrigin.y / lh), ppu, 0, SpriteMeshType.FullRect);
+        }
+        lineTop = null;
+
         // longer: left part, then the plain bar column repeated, then the right part
         int w = 128 + RackExtra;
         var wide = new Color[w * 128];

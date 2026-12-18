@@ -390,7 +390,9 @@ public class DebugTools : MonoBehaviour
             if (foam != null)
             {
                 Vector3 was = p.transform.position;
-                yield return new WaitForSeconds(1.2f);
+                yield return new WaitForSeconds(0.6f);
+                yield return ShotNow("03o_foam_warning.png");
+                yield return new WaitForSeconds(GameData.Balance.foamWarning + 0.6f);
                 p.Teleport((Vector2)foam.transform.position + new Vector2(-0.6f, -0.2f));
                 p.DebugPush(new Vector2(4f, 0f));
                 yield return new WaitForSeconds(0.25f);
@@ -1230,8 +1232,11 @@ public class DebugTools : MonoBehaviour
             var foam = RandomEventManager.Instance.SpawnFoam(true);
             Check("A washer foams over", foam != null && FoamBurst.AnyActive);
             Check("Only one foam patch at a time", RandomEventManager.Instance.SpawnFoam(true) == null);
-            yield return new WaitForSeconds(1.1f); // it spreads
             Vector2 mid = foam.transform.position;
+            yield return null;
+            Check("Warning first: the washer bubbles, the floor is not slippery yet", foam.Warning && FoamBurst.SlipAt(mid) == 0f);
+            yield return new WaitForSeconds(GameData.Balance.foamWarning + 1.1f); // the warning, then it spreads
+            Check("After the warning the foam is out", !foam.Warning);
             Check("The floor in front of the washer is slippery, far away it is not",
                 FoamBurst.SlipAt(mid) > 0f && FoamBurst.SlipAt(mid + new Vector2(0f, -6f)) == 0f);
             Vector3 was = p.transform.position;
@@ -2285,9 +2290,111 @@ public class DebugTools : MonoBehaviour
         Application.Quit();
     }
 
+    internal static IEnumerator LaundryEventTest(GameBootstrap game)
+    {
+        yield return null;
+        var events = RandomEventManager.Instance;
+        var player = PlayerController.Instance;
+        events.AutoEvents = false;
+        OrderManager.Instance.AutoSpawn = false;
+        int failures = 0;
+
+        void Check(string name, bool passed)
+        {
+            if (!passed) failures++;
+            Debug.Log($"[EVENTTEST] {(passed ? "PASS" : "FAIL")} {name}");
+        }
+
+        var sample = new GameObject("Test T-shirt").AddComponent<TShirt>();
+        Check("Nano starts", events.Fire(RandomEventManager.EventKind.Nano));
+        Check("Laundry events are exclusive", !events.Fire(RandomEventManager.EventKind.Basket));
+        Check("Wrong step protects stars and leaves the recipe in place",
+            !sample.TryProcess(ProcessStep.MachineDry) && sample.Stars == ClothBase.MaxStars && sample.StepIndex == 0 && !sample.NeedsRepair);
+        sample.Break("test");
+        Check("Nano prevents immediate breakage and allows correct processing",
+            !sample.IsBroken && sample.TryProcess(ProcessStep.MachineWash));
+        events.AdvanceEffect(events.EffectDuration);
+        Check("Normal quality rules return at expiry",
+            !sample.TryProcess(ProcessStep.MachineWash) && sample.Stars == ClothBase.MaxStars - 1 && sample.NeedsRepair);
+        Destroy(sample.gameObject);
+
+        var first = new GameObject("Basket first").AddComponent<TShirt>();
+        var second = new GameObject("Basket second").AddComponent<TShirt>();
+        var third = new GameObject("Basket third").AddComponent<TShirt>();
+        var fourth = new GameObject("Basket fourth").AddComponent<TShirt>();
+        game.Tables[0].ForcePlace(first);
+        game.Tables[1].ForcePlace(second);
+        game.Tables[2].ForcePlace(third);
+        game.Counter.ForcePlace(fourth);
+        Check("Basket starts and can collect three garments", events.Fire(RandomEventManager.EventKind.Basket)
+            && player.TryBasketPickup(game.Tables[0]) && player.TryBasketPickup(game.Tables[1]) && player.TryBasketPickup(game.Tables[2]));
+        Check("Capacity, next garment, both other garments registered, and speed",
+            player.CarryCount == 3 && player.Held == (IHoldable)third && PlayerController.HolderOf(first) == player
+            && PlayerController.HolderOf(second) == player && Mathf.Approximately(player.SpeedMultiplier, 0.6f)
+            && !player.TryBasketPickup(game.Counter) && fourth.CurrentStation == game.Counter);
+        game.Counter.Interact(player);
+        // The counter has free slots. Standard interact deposits the top and leaves two in the basket.
+        Check("Ordinary interaction unloads the top", third.CurrentStation == game.Counter && player.Held == (IHoldable)second);
+        events.AdvanceEffect(events.EffectDuration);
+        Check("Expiry leaves cargo intact and disables collection",
+            player.CarryCount == 2 && !player.TryBasketPickup(game.Counter) && Mathf.Approximately(player.SpeedMultiplier, 0.8f));
+        var swap = new GameObject("Swap target").AddComponent<TShirt>();
+        game.Tables[1].ForcePlace(swap);
+        game.Tables[1].Interact(player);
+        Check("A full table exchanges only the top of the basket",
+            second.CurrentStation == game.Tables[1] && player.Held == (IHoldable)swap && player.CarryCount == 2);
+        game.WasherA.Interact(player);
+        Check("Washer accepts the top and keeps the remaining cargo", swap.CurrentStation == game.WasherA && player.Held == (IHoldable)first);
+
+        // foam (our FoamBurst, with tonyxax's warning): bubbling first, then the slippery foam
+        FoamBurst.DebugClearAll();
+        var foam = events.SpawnFoam(true);
+        Check("Foam warns first: the washer bubbles, the floor is not slippery yet",
+            foam != null && foam.Warning && FoamBurst.SlipAt(foam.Origin) == 0f);
+        if (foam != null)
+        {
+            yield return new WaitForSeconds(GameData.Balance.foamWarning + 1.1f);
+            Check("After the warning the floor in front of the washer is slippery", !foam.Warning && FoamBurst.SlipAt(foam.Origin) > 0f);
+            FoamBurst.DebugClearAll();
+        }
+
+        // power cut (ours + tonyxax's blackout): machines stop, the workshop goes black with a light around each player
+        var cut = PowerCut.Instance;
+        Check("Power cut starts", events.CutPower(true) && PowerCut.Out);
+        yield return new WaitForSeconds(0.8f); // past the flicker
+        var spots = cut != null ? cut.Spots : null;
+        Check("The workshop machines stand still", game.WasherA.Halted);
+        Check("The workshop goes black with the spotlight shader", spots != null && spots.Working);
+        if (spots != null)
+        {
+            Vector2 lit = spots.Spot(0);
+            Vector2 feet = player.transform.position + Vector3.up * 0.12f;
+            Check("One light, around the player", spots.Spot(0).z > 0f && Vector2.Distance(lit, feet) < 0.01f && spots.Spot(1).z == 0f);
+            player.Teleport((Vector2)player.transform.position + Vector2.right);
+            yield return null;
+            Check("The light follows the player", ((Vector2)spots.Spot(0)).x > lit.x + 0.9f);
+            var secondPlayer = PlayerController.Spawn(1, (Vector2)player.transform.position + Vector2.left * 3f);
+            yield return null;
+            Check("The second player gets a light of their own", spots.Spot(1).z > 0f && spots.Spot(1).x < spots.Spot(0).x);
+            Destroy(secondPlayer.gameObject);
+        }
+        cut?.Restore();
+        yield return null;
+        Check("The breaker switched back on: power and machines are back", !PowerCut.Out && !game.WasherA.Halted);
+
+        Debug.Log($"[EVENTTEST] DONE fail={failures}");
+        Application.Quit(failures == 0 ? 0 : 1);
+    }
+
     private static float FoldProgress(GameBootstrap g) => g.FoldTable.WorkProgress;
 
     // ---------------- Cheat keys ----------------
+
+    private static void PreviewEvent(RandomEventManager events, RandomEventManager.EventKind kind)
+    {
+        if (events.Fire(kind)) return;
+        HUD.Toast("Wait for the current timed event (nano detergent / basket) to finish.", HUD.Info);
+    }
 
     private void Update()
     {
@@ -2304,6 +2411,12 @@ public class DebugTools : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.F5)) RandomEventManager.Instance.StartLavender(true);
         if (Input.GetKeyDown(KeyCode.F6)) RandomEventManager.Instance.StartSteam(true);
         if (Input.GetKeyDown(KeyCode.Alpha0)) RandomEventManager.Instance.StartStatic(true);
+        if (Time.timeScale > 0f && GameManager.Instance.IsRunning)
+        {
+            var events = RandomEventManager.Instance;
+            if (Input.GetKeyDown(KeyCode.Alpha8)) PreviewEvent(events, RandomEventManager.EventKind.Nano);
+            if (Input.GetKeyDown(KeyCode.Alpha9)) PreviewEvent(events, RandomEventManager.EventKind.Basket);
+        }
         if (Input.GetKeyDown(KeyCode.F8)) GameManager.Instance.Cash += 500;
         if (Input.GetKeyDown(KeyCode.F4)) GameManager.Instance.GameTime = 0.1f;
     }

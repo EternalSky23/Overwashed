@@ -260,6 +260,25 @@ public abstract class Station : MonoBehaviour
     /// <summary>Can the item in this slot be swapped with the one in the player's hands?</summary>
     protected virtual bool CanSwapOut(Slot s) => !s.IsEmpty && s.Progress <= 0f;
 
+    /// <summary>Clothes the player may collect without depositing what is already in the basket.</summary>
+    internal ClothBase TakeForBasket(PlayerController player)
+    {
+        if (IsBlocked) return null;
+        Slot pick = null;
+        float bestDistance = float.PositiveInfinity;
+        foreach (var candidate in slots)
+        {
+            if (candidate.Cloth == null || !CanBasketTake(candidate)) continue;
+            float distance = ((Vector2)candidate.Anchor.position - player.Probe).sqrMagnitude;
+            if (distance >= bestDistance) continue;
+            pick = candidate;
+            bestDistance = distance;
+        }
+        return pick != null ? Take(pick) as ClothBase : null;
+    }
+
+    protected virtual bool CanBasketTake(Slot slot) => slot.Done || slot.Progress <= 0f;
+
     // ---------------- Helpers ----------------
 
     protected void DefaultPutOrTake(PlayerController player)
@@ -295,7 +314,7 @@ public abstract class Station : MonoBehaviour
         var incoming = player.Release();
         var outgoing = Take(s);
         Place(incoming, s);
-        player.Hold(outgoing);
+        player.HoldSwap(outgoing);
         return true;
     }
 

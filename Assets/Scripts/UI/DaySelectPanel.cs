@@ -53,7 +53,7 @@ public class DaySelectPanel : MonoBehaviour
             two ? new Color(0.75f, 0.45f, 0.3f) : new Color(0.3f, 0.45f, 0.7f), TogglePlayers);
         UIFactory.Button(root, "BACK", new Vector2(200, -400), new Vector2(300, 90), new Color(0.55f, 0.3f, 0.3f), Close);
         if (two)
-            UIFactory.Label(root, "Keys", "<color=#73BFFF>P1</color> WASD · Space · E      <color=#FF8C73>P2</color> IJKL · U · O   (star goals x1.5)", 26, Color.white,
+            UIFactory.Label(root, "Keys", "<color=#73BFFF>P1</color> WASD · Space · E      <color=#FF8C73>P2</color> Arrows · R-Ctrl · R-Shift · Enter   (star goals x1.5)", 26, Color.white,
                 TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -320), new Vector2(1500, 40));
         UIFactory.Label(root, "Hint", "Click a day  ·  Enter: play the highlighted day  ·  ← → choose  ·  P: 1 / 2 players  ·  Esc: back", 26, new Color(0.75f, 0.78f, 0.9f),
             TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -480), new Vector2(1500, 40));

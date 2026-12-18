@@ -130,7 +130,7 @@ public class ShopManager : MonoBehaviour
         if (gm == null) return;
 
         if (Input.GetKeyDown(KeyCode.B) && gm.IsRunning && !TutorialPanel.IsOpen && (!PauseBlocked() || IsOpen)) Toggle();
-        if (IsOpen && Input.GetKeyDown(KeyCode.Escape)) Toggle();
+        if (IsOpen && (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace))) Toggle();
         if (IsOpen) Refresh();
 
         // wages

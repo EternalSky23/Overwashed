@@ -5,8 +5,8 @@ using UnityEngine.EventSystems;
 /// <summary>
 /// Top-down player (the shop owner). One player, or two on one keyboard:
 /// - one player: WASD / arrow keys move, Space interacts, E / left mouse works.
-/// - two players: P1 = WASD, Space, E (and the mouse); P2 = IJKL (or the arrow keys), U (or Right Shift) interacts,
-///   O (or Enter) works.
+/// - two players: P1 = WASD, Space, E (and the mouse); P2 = the arrow keys, Right Ctrl interacts,
+///   Right Shift works, Enter opens the order list (and the event cards).
 /// Space: interact (pick up / put down / use kit / deliver / shoo kid) with the station in front
 /// E or Left Mouse: work (scrub, remove stain, iron, fold). Mouse also clicks stations within reach.
 /// </summary>
@@ -44,7 +44,7 @@ public class PlayerController : MonoBehaviour
     public static PlayerController HolderOf(IHoldable item)
     {
         if (item == null) return null;
-        foreach (var p in All) if (p != null && p.Held == item) return p;
+        foreach (var p in All) if (p != null && p.carried.Contains(item) && p.Owns(item)) return p;
         return null;
     }
 
@@ -62,12 +62,49 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float reach = 0.75f;
     [SerializeField] private float mouseReach = 1.3f;
 
-    public IHoldable Held { get; private set; }
-    public bool IsHolding => Held != null && (Held as Object) != null;
+    public const int BasketCapacity = 3;
+    private readonly List<IHoldable> carried = new List<IHoldable>(BasketCapacity);
+
+    public IHoldable Held
+    {
+        get
+        {
+            for (int i = carried.Count - 1; i >= 0; i--)
+                if (Owns(carried[i])) return carried[i];
+            return null;
+        }
+    }
+
+    public bool IsHolding => Held != null;
+    public int CarryCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (var item in carried)
+                if (Owns(item)) count++;
+            return count;
+        }
+    }
+
+    /// <summary>The top item goes first in the HUD and at every station.</summary>
+    public ClothBase BasketItemAt(int index)
+    {
+        for (int i = carried.Count - 1; i >= 0; i--)
+        {
+            if (!Owns(carried[i])) continue;
+            if (index-- == 0) return carried[i] as ClothBase;
+        }
+        return null;
+    }
 
     private Rigidbody2D rb;
     private SpriteRenderer sr;
     private HandCarry hands;
+    // double-deck basket: the team's woven basket in both hands (fills up with the clothes in it)
+    private SpriteRenderer basket;
+    private int basketShown = -1; // clothes the basket shows (-1: not carried)
+    private float basketAnim;
     private Vector2 moveInput;
     /// <summary>Tests / screenshots: walk this way instead of reading the keyboard.</summary>
     public static Vector2? ScriptedMove;
@@ -125,7 +162,9 @@ public class PlayerController : MonoBehaviour
     }
 
     /// <summary>Speed multiplier (1 = normal).</summary>
-    public float SpeedMultiplier => FocusTime.PlayerSpeed; // slow while time stands still
+    /// <summary>Slow while time stands still (focus time) and with more than one cloth in the double-deck
+    /// basket (2 clothes: 80 %, 3 clothes: 60 %).</summary>
+    public float SpeedMultiplier => FocusTime.PlayerSpeed * (1f - 0.2f * Mathf.Max(0, CarryCount - 1));
     /// <summary>Tests: press Space with no station in front (shoo a kid / pick something up from the floor).</summary>
     public void DebugInteract() => DoInteract(null, true);
     public void DebugInteractAt(Station st) => DoInteract(st, true);
@@ -175,21 +214,23 @@ public class PlayerController : MonoBehaviour
         }
         else
         {
-            x = (Any(KeyCode.L, KeyCode.RightArrow) ? 1f : 0f) - (Any(KeyCode.J, KeyCode.LeftArrow) ? 1f : 0f);
-            y = (Any(KeyCode.I, KeyCode.UpArrow) ? 1f : 0f) - (Any(KeyCode.K, KeyCode.DownArrow) ? 1f : 0f);
+            // P2: the arrow keys (right hand), Right Ctrl picks up / puts down, Right Shift works
+            x = (Any(KeyCode.RightArrow) ? 1f : 0f) - (Any(KeyCode.LeftArrow) ? 1f : 0f);
+            y = (Any(KeyCode.UpArrow) ? 1f : 0f) - (Any(KeyCode.DownArrow) ? 1f : 0f);
         }
         return new Vector2(x, y);
     }
 
-    private bool InteractDown => Index == 0 ? Input.GetKeyDown(KeyCode.Space) : AnyDown(KeyCode.U, KeyCode.RightShift);
-    private bool WorkDown => Index == 0 ? Input.GetKeyDown(KeyCode.E) : AnyDown(KeyCode.O, KeyCode.Return, KeyCode.KeypadEnter);
-    private bool WorkHeld => Index == 0 ? Input.GetKey(KeyCode.E) : Any(KeyCode.O, KeyCode.Return, KeyCode.KeypadEnter);
+    private bool InteractDown => Index == 0 ? Input.GetKeyDown(KeyCode.Space) : AnyDown(KeyCode.RightControl);
+    private bool WorkDown => Index == 0 ? Input.GetKeyDown(KeyCode.E) : AnyDown(KeyCode.RightShift);
+    private bool WorkHeld => Index == 0 ? Input.GetKey(KeyCode.E) : Any(KeyCode.RightShift);
     /// <summary>The mouse belongs to P1.</summary>
     private bool UsesMouse => Index == 0;
 
     /// <summary>What this player's keys are, for hints ("Space" / "U").</summary>
-    public string InteractKey => Index == 0 ? "Space" : "U";
-    public string WorkKey => Index == 0 ? "E" : "O";
+    public string InteractKey => Index == 0 ? "Space" : "R-Ctrl";
+    public string WorkKey => Index == 0 ? "E" : "R-Shift";
+    public string BasketKey => Index == 0 ? "Q" : "/";
 
     private bool CanAct => GameManager.Instance != null && GameManager.Instance.IsRunning && Time.timeScale > 0f;
 
@@ -225,7 +266,11 @@ public class PlayerController : MonoBehaviour
         UpdateNameTag();
 
         // ---- Space: interact ----
-        if (InteractDown)
+        if (RandomEventManager.BasketActive && Input.GetKeyDown(Index == 0 ? KeyCode.Q : KeyCode.Slash))
+        {
+            TryBasketPickup(target);
+        }
+        else if (InteractDown)
         {
             DoInteract(target, true);
         }
@@ -327,24 +372,116 @@ public class PlayerController : MonoBehaviour
 
     // ---------------- Holding ----------------
 
+    private bool Owns(IHoldable item) => (item as Object) != null && item.transform.parent == transform;
+
     public void Hold(IHoldable item)
     {
-        if (item == null) return;
-        Held = item;
+        if ((item as Object) == null || IsHolding) return;
+        AddCarried(item);
+    }
+
+    internal void HoldSwap(IHoldable item)
+    {
+        if ((item as Object) != null) AddCarried(item);
+    }
+
+    internal bool TryBasketPickup(Station station)
+    {
+        if (!RandomEventManager.BasketActive || station == null) return false;
+        if (CarryCount >= BasketCapacity || (IsHolding && !(Held is ClothBase)))
+        {
+            HUD.Toast(IsHolding && !(Held is ClothBase) ? "Put the tool down before using the basket." : "Basket full.", HUD.Warn);
+            return false;
+        }
+
+        var cloth = station.TakeForBasket(this);
+        if (cloth == null)
+        {
+            HUD.Toast("No loose laundry to collect here.", HUD.Info);
+            return false;
+        }
+        AddCarried(cloth);
+        return true;
+    }
+
+    private void AddCarried(IHoldable item)
+    {
+        var oldTop = Held as ClothBase;
+        if (oldTop != null) oldTop.SetHidden(true);
         item.CurrentStation = null;
         item.AttachTo(transform, 12);
-        var r = item.gameObject.GetComponent<SpriteRenderer>();
-        hands.Carry(item.transform, item is ClothBase c ? (System.Action<int>)c.SetSorting : o => { if (r != null) r.sortingOrder = o; }, item is ClothBase ? ClothBase.Size : 0.5f);
+        carried.Add(item);
+        ShowHeld(item);
         AudioManager.Play(item is UpgradeKit ? AudioManager.Sfx.Kit : AudioManager.Sfx.Pickup, 0.8f, 1.2f, 0.08f);
+    }
+
+    /// <summary>Clothes in the basket while it is carried (the double-deck basket event, or still more than one
+    /// cloth after it), -1 when no basket is carried. Only with the team's basket art.</summary>
+    private int BasketLoad
+    {
+        get
+        {
+            bool clothesOnly = Held == null || Held is ClothBase;
+            if (!clothesOnly || !(RandomEventManager.BasketActive || CarryCount > 1)) return -1;
+            return ThirdPartyArt.Basket(0) != null ? CarryCount : -1;
+        }
+    }
+
+    private void ShowHeld(IHoldable item)
+    {
+        int load = BasketLoad;
+        basketShown = load;
+        if (load >= 0)
+        {
+            // the basket in both hands, the clothes in it (its picture shows how full it is)
+            foreach (var c in carried) if (c is ClothBase bc && Owns(c)) bc.SetHidden(true);
+            if (basket == null)
+            {
+                basket = new GameObject("Basket").AddComponent<SpriteRenderer>();
+                basket.transform.SetParent(transform, false);
+            }
+            basket.gameObject.SetActive(true);
+            basket.sprite = ThirdPartyArt.Basket(load)[0];
+            hands.Carry(basket.transform, order => basket.sortingOrder = order, 1f);
+            hands.Tick(facing, moveInput.sqrMagnitude > 0.01f);
+            return;
+        }
+        if (basket != null && basket.gameObject.activeSelf)
+        {
+            if (hands.Item == basket.transform) hands.Drop();
+            basket.gameObject.SetActive(false);
+        }
+        if (item == null)
+        {
+            hands.Drop();
+            return;
+        }
+        if (item is ClothBase cloth)
+        {
+            cloth.SetHidden(false);
+            hands.Carry(item.transform, cloth.SetSorting, ClothBase.Size);
+        }
+        else
+        {
+            var renderer = item.gameObject.GetComponent<SpriteRenderer>();
+            hands.Carry(item.transform, order => { if (renderer != null) renderer.sortingOrder = order; }, 0.5f);
+        }
+        hands.Tick(facing, moveInput.sqrMagnitude > 0.01f);
     }
 
     public IHoldable Release()
     {
         var item = Held;
-        if (item != null) AudioManager.Play(AudioManager.Sfx.PutDown, 0.8f, 1.2f, 0.08f);
-        Held = null;
-        hands.Drop();
-        if (item is ClothBase) item.transform.localScale = Vector3.one * ClothBase.Size;
+        if (item == null) return null;
+        carried.Remove(item);
+        item.transform.SetParent(null, true);
+        if (item is ClothBase released)
+        {
+            released.transform.localScale = Vector3.one * ClothBase.Size;
+            released.SetHidden(false); // it was in the basket
+        }
+        ShowHeld(Held);
+        AudioManager.Play(AudioManager.Sfx.PutDown, 0.8f, 1.2f, 0.08f);
         return item;
     }
 
@@ -363,7 +500,16 @@ public class PlayerController : MonoBehaviour
     /// <summary>Held item sits in both hands in front of the body (same carry pose as the customers).</summary>
     private void UpdateHand()
     {
-        hands.Tick(facing, moveInput.sqrMagnitude > 0.01f);
+        if (carried.RemoveAll(item => !Owns(item)) > 0 || BasketLoad != basketShown) ShowHeld(Held);
+        bool moving = moveInput.sqrMagnitude > 0.01f;
+        if (basketShown >= 0 && basket != null)
+        {
+            // the clothes in the basket bounce a little while walking (the sheet's 4 frames, 175 ms each)
+            basketAnim = moving ? basketAnim + Time.deltaTime : 0f;
+            var frames = ThirdPartyArt.Basket(basketShown);
+            if (frames != null) basket.sprite = frames[(int)(basketAnim / 0.175f) % frames.Length];
+        }
+        hands.Tick(facing, moving);
     }
 
     // ---------------- Targeting ----------------

@@ -29,6 +29,9 @@ public static class GameData
     public static int Players = 1;
     /// <summary>Two players earn more: the star goals are this much higher.</summary>
     public static float StarScale => Players > 1 ? 1.5f : 1f;
+    /// <summary>Two players get more customers: the shop's wanted load, the open orders and the gap between
+    /// customers scale by this (2x for now - the final number is still to be tuned).</summary>
+    public static float CustomerScale => Players > 1 ? 2f : 1f;
 
     /// <summary>Tests and screenshots: no day, everything in it (the old 10-minute round).</summary>
     public static bool FreePlay;

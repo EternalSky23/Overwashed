@@ -231,7 +231,7 @@ public class OrderManager : MonoBehaviour
         float sum = 0f;
         foreach (var o in ActiveOrders) sum += RemainingBusy(o);
         Backlog = sum;
-        Load = Backlog / Mathf.Max(1f, B.capacityWindow * Pace);
+        Load = Backlog / Mathf.Max(1f, B.capacityWindow * Pace * GameData.CustomerScale);
     }
 
     /// <summary>Remaining player work of an order (busy time × share of steps left, + repairs).</summary>
@@ -263,8 +263,8 @@ public class OrderManager : MonoBehaviour
 
     private bool ShouldSpawn()
     {
-        if (sinceSpawn < B.minSpawnGap) return false;
-        if (ActiveOrders.Count >= B.maxActiveOrders) return false;
+        if (sinceSpawn < B.minSpawnGap / GameData.CustomerScale) return false;
+        if (ActiveOrders.Count >= Mathf.RoundToInt(B.maxActiveOrders * GameData.CustomerScale)) return false;
         if (counter == null) return false;
         if (Customer.LineCount >= B.maxLine) return false;
         int pendingDropOffs = 0;
@@ -273,7 +273,7 @@ public class OrderManager : MonoBehaviour
         if (ActiveOrders.Count == 0) return true; // never leave the player idle
         var est = PacingModel.For(nextType, nextStained);
         est.Active *= nextCount; est.Handle *= nextCount; est.Walk *= nextCount; // roughly: more clothes, more work
-        float capacity = PacingModel.TargetLoad(Elapsed) * B.capacityWindow * Pace;
+        float capacity = PacingModel.TargetLoad(Elapsed) * B.capacityWindow * Pace * GameData.CustomerScale; // two players: 2x
         return Backlog + est.Busy * 0.5f <= capacity;
     }
 

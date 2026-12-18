@@ -85,8 +85,9 @@ public class DryingRackStation : Station
             if (s.Progress >= 1f)
             {
                 s.Done = true;
+                int previousStep = cloth.StepIndex;
                 cloth.Dry(DryMethod.AirDry, null);
-                if (!cloth.IsBroken && !cloth.NeedsRepair) HUD.Toast($"{cloth.DisplayName} is dry on the rack.", HUD.Info);
+                if (cloth.StepIndex > previousStep && !cloth.IsBroken && !cloth.NeedsRepair) HUD.Toast($"{cloth.DisplayName} is dry on the rack.", HUD.Info);
             }
         }
     }

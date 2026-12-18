@@ -112,6 +112,227 @@ public static class PixelArt
 
     // ---------------- Sprites ----------------
 
+    private static Sprite FoamPatch()
+    {
+        return Make(48, 24, 16, p =>
+        {
+            for (int y = 0; y < p.H; y++)
+            {
+                for (int x = 0; x < p.W; x++)
+                {
+                    float dx = (x + 0.5f - p.W * 0.5f) / (p.W * 0.5f);
+                    float dy = (y + 0.5f - p.H * 0.5f) / (p.H * 0.5f);
+                    float distance = dx * dx + dy * dy;
+                    if (distance > 1f) continue;
+                    if (distance > 0.8f)
+                        p.Set(x, y, (x + y) % 5 < 3 ? C(208, 246, 255, 242) : C(77, 178, 217, 200));
+                    else
+                        p.Set(x, y, C(105, 201, 225, 170));
+                }
+            }
+            p.Circle(12f, 13f, 4.2f, C(211, 244, 249, 190));
+            p.Circle(17f, 11f, 3.1f, C(223, 249, 255, 220));
+            p.Circle(26f, 16f, 4.5f, C(227, 250, 255, 226));
+            p.Circle(30f, 10f, 3.3f, C(220, 249, 255, 205));
+            p.Circle(37f, 13f, 2.5f, C(210, 245, 255, 215));
+            p.Rect(11, 14, 3, 1, C(255, 255, 255, 220));
+            p.Rect(25, 17, 3, 1, C(255, 255, 255, 225));
+        });
+    }
+
+    private static Sprite EventNano()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Box(4, 2, 8, 9, C(78, 191, 165), C(141, 242, 203));
+            p.Rect(6, 11, 4, 2, C(154, 237, 216));
+            p.Rect(5, 13, 6, 2, C(221, 255, 243));
+            p.Rect(6, 5, 4, 4, C(211, 255, 231));
+            p.Set(8, 8, C(255, 255, 255));
+        });
+    }
+
+    private static Sprite EventBasket()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Rect(5, 10, 6, 2, C(211, 178, 254));
+            p.Rect(4, 9, 2, 3, C(211, 178, 254));
+            p.Rect(10, 9, 2, 3, C(211, 178, 254));
+            p.Box(2, 4, 12, 6, C(147, 107, 200), C(218, 189, 251));
+            p.Rect(3, 5, 10, 1, C(173, 137, 222));
+            p.Rect(5, 6, 1, 2, C(221, 198, 255));
+            p.Rect(8, 6, 1, 2, C(221, 198, 255));
+            p.Rect(11, 6, 1, 2, C(221, 198, 255));
+        });
+    }
+
+    private static Sprite EventFoam()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Circle(6f, 7f, 4.5f, C(125, 220, 248));
+            p.Circle(11f, 6f, 3.5f, C(105, 192, 234));
+            p.Circle(11f, 12f, 2.4f, C(167, 231, 252));
+            p.Rect(4, 8, 2, 1, C(237, 252, 255));
+            p.Set(10, 12, C(237, 252, 255));
+        });
+    }
+
+    private static Sprite EventBlackout()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Circle(8f, 9.5f, 5.5f, C(115, 124, 156));
+            p.Circle(8f, 9.5f, 4.3f, C(53, 64, 92));
+            p.Rect(6, 3, 4, 3, C(115, 124, 156));
+            p.Rect(6, 3, 4, 1, C(232, 174, 104));
+            p.Rect(7, 2, 2, 1, C(232, 174, 104));
+            for (int x = 2; x < 14; x++)
+                p.Rect(x, 14 - x / 2, 1, 2, C(255, 218, 146));
+        });
+    }
+
+    // the other events' icons, in the same 16x16 style (menu chips, tutorial, the event card in the corner)
+
+    private static Sprite EventKid()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Circle(8f, 8f, 5.5f, C(238, 190, 150));                 // face
+            p.Rect(3, 11, 10, 3, C(226, 92, 82));                     // cap
+            p.Rect(10, 11, 5, 1, C(190, 62, 58));                     // peak
+            p.Rect(5, 7, 2, 2, C(52, 46, 60));                        // eyes
+            p.Rect(9, 7, 2, 2, C(52, 46, 60));
+            p.Rect(6, 4, 4, 1, C(150, 70, 66));                       // grin
+            p.Circle(3.5f, 3.5f, 2.2f, C(132, 98, 64));               // mud splat
+            p.Set(1, 6, C(132, 98, 64));
+        });
+    }
+
+    private static Sprite EventKit()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Rect(6, 11, 4, 2, C(120, 128, 140));                    // handle
+            p.Box(2, 3, 12, 8, C(214, 92, 70), C(255, 160, 120));    // toolbox
+            p.Rect(2, 7, 12, 1, C(160, 60, 48));
+            p.Rect(8, 4, 2, 2, C(255, 224, 110));                     // bolt
+            p.Rect(7, 6, 2, 2, C(255, 224, 110));
+            p.Rect(6, 8, 2, 2, C(255, 224, 110));
+        });
+    }
+
+    private static Sprite EventVip()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Rect(2, 4, 12, 5, C(240, 190, 70));                     // crown
+            p.Rect(2, 9, 2, 4, C(240, 190, 70));
+            p.Rect(7, 9, 2, 5, C(240, 190, 70));
+            p.Rect(12, 9, 2, 4, C(240, 190, 70));
+            p.Rect(2, 4, 12, 1, C(190, 130, 40));
+            p.Rect(4, 6, 2, 2, C(230, 80, 110));                      // gems
+            p.Rect(7, 6, 2, 2, C(110, 200, 240));
+            p.Rect(10, 6, 2, 2, C(230, 80, 110));
+            p.Set(3, 12, C(255, 240, 170));
+            p.Set(8, 13, C(255, 240, 170));
+        });
+    }
+
+    private static Sprite EventFocus()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Rect(3, 14, 10, 1, C(150, 120, 90));                    // hourglass frame
+            p.Rect(3, 1, 10, 1, C(150, 120, 90));
+            for (int y = 2; y < 14; y++)
+            {
+                int half = Mathf.Abs(y - 7) / 2 + 1;
+                p.Rect(8 - half - 1, y, 1, 1, C(180, 200, 230));
+                p.Rect(8 + half, y, 1, 1, C(180, 200, 230));
+            }
+            p.Rect(6, 11, 4, 2, C(226, 230, 240));                    // sand, stopped
+            p.Rect(7, 3, 2, 2, C(226, 230, 240));
+            p.Rect(7, 7, 2, 2, C(150, 170, 210));
+        });
+    }
+
+    private static Sprite EventOverclock()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            Color32 o = C(255, 150, 40), y = C(255, 226, 110);
+            p.Rect(8, 12, 4, 3, o);                                   // zig-zag bolt
+            p.Rect(6, 9, 4, 3, o);
+            p.Rect(4, 7, 9, 2, o);
+            p.Rect(7, 4, 4, 3, o);
+            p.Rect(5, 1, 3, 3, o);
+            p.Rect(9, 13, 2, 1, y);
+            p.Rect(7, 10, 2, 1, y);
+            p.Rect(5, 7, 6, 1, y);
+            p.Rect(8, 5, 2, 1, y);
+        });
+    }
+
+    private static Sprite EventLavender()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Rect(7, 1, 2, 7, C(110, 170, 100));                     // stem
+            p.Rect(4, 4, 3, 1, C(110, 170, 100));
+            for (int i = 0; i < 4; i++)                                // flower buds
+            {
+                p.Circle(6.5f, 8f + i * 1.8f, 1.6f, C(170, 120, 230));
+                p.Circle(9.5f, 8.8f + i * 1.8f, 1.6f, C(196, 150, 245));
+            }
+            p.Set(8, 15, C(220, 190, 255));
+            p.Set(13, 12, C(220, 190, 255));                           // drifting petals
+            p.Set(2, 10, C(220, 190, 255));
+        });
+    }
+
+    private static Sprite EventSteam()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Circle(5f, 7f, 3.6f, C(214, 226, 236));
+            p.Circle(10f, 8f, 4.3f, C(232, 240, 247));
+            p.Circle(8f, 11.5f, 3.2f, C(244, 248, 252));
+            p.Rect(3, 4, 11, 2, C(200, 214, 226));
+            p.Rect(7, 7, 2, 3, C(120, 140, 170));                     // "?"
+            p.Rect(8, 10, 2, 1, C(120, 140, 170));
+            p.Rect(7, 5, 2, 1, C(120, 140, 170));
+        });
+    }
+
+    private static Sprite EventStatic()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Box(2, 2, 10, 9, C(96, 150, 220), C(160, 205, 255));   // sweater
+            p.Rect(0, 7, 2, 4, C(96, 150, 220));                      // sleeves
+            p.Rect(12, 7, 2, 4, C(96, 150, 220));
+            p.Rect(5, 10, 4, 1, C(60, 100, 170));                     // collar
+            p.Rect(13, 13, 2, 2, C(255, 240, 130));                   // sparks
+            p.Rect(14, 11, 1, 1, C(255, 240, 130));
+            p.Rect(11, 14, 1, 1, C(255, 240, 130));
+            p.Rect(1, 13, 1, 2, C(255, 240, 130));
+        });
+    }
+
+    private static Sprite OrderCard()
+    {
+        return Make(16, 16, 16, p =>
+        {
+            p.Box(1, 3, 14, 10, C(233, 241, 247), C(88, 126, 160));
+            p.Rect(3, 8, 4, 3, C(106, 163, 204));
+            p.HLine(9, 12, 10, C(86, 110, 137));
+            p.HLine(9, 12, 8, C(142, 161, 178));
+            p.HLine(3, 12, 5, C(104, 178, 156));
+        });
+    }
+
     private static Sprite Build(string key)
     {
         if (key.StartsWith("swing_door_front_")) return SwingDoor(int.Parse(key.Substring("swing_door_front_".Length)), true);
@@ -143,6 +364,20 @@ public static class PixelArt
             // sewing needle (silver, eye at the top, a red thread tail) and one stitch of thread
             case "needle": return Make(4, 9, 16, p => { p.VLine(1, 0, 7, C(210, 215, 225)); p.Set(1, 0, C(150, 155, 165)); p.Set(1, 7, Outline); p.Set(1, 8, C(210, 215, 225)); p.Set(2, 8, C(220, 70, 70)); p.Set(3, 7, C(220, 70, 70)); });
             case "stitch": return Make(3, 2, 16, p => { p.Rect(0, 0, 3, 1, C(60, 40, 60)); p.Rect(0, 1, 3, 1, C(250, 240, 210)); });
+            case "foam_patch": return FoamPatch();
+            case "event_nano": return EventNano();
+            case "event_basket": return EventBasket();
+            case "event_foam": return EventFoam();
+            case "event_blackout": return EventBlackout();
+            case "event_kid": return EventKid();
+            case "event_kit": return EventKit();
+            case "event_vip": return EventVip();
+            case "event_focus": return EventFocus();
+            case "event_overclock": return EventOverclock();
+            case "event_lavender": return EventLavender();
+            case "event_steam": return EventSteam();
+            case "event_static": return EventStatic();
+            case "order_card": return OrderCard();
             case "foam_s": return Make(3, 3, 16, p => { p.Rect(0, 1, 3, 1, C(235, 245, 255)); p.Rect(1, 0, 1, 3, C(235, 245, 255)); p.Set(1, 1, C(255, 255, 255)); });
             case "foam_l": return Make(5, 5, 16, p => { p.Circle(2f, 2f, 2.3f, C(200, 228, 248)); p.Circle(2f, 2f, 1.5f, C(250, 252, 255)); p.Set(1, 3, C(255, 255, 255)); });
             case "iron": return IronBoard();

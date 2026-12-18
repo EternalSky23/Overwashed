@@ -168,7 +168,7 @@ public class MachineStation : Station
                 var incoming = player.Release();
                 var outgoing = Take(slot);
                 Place(incoming, slot);
-                player.Hold(outgoing);
+                player.HoldSwap(outgoing);
                 return;
             }
             HUD.Toast($"The {title} is busy.", HUD.Warn);
@@ -530,16 +530,21 @@ public class MachineStation : Station
         overdueHits = overdue >= GameData.Balance.overdueSecondHit ? 2 : overdue >= overdueLimit ? 1 : 0;
     }
 
+    protected override bool CanBasketTake(Slot itemSlot) => itemSlot.Done;
+
     private void ApplyStep(ClothBase cloth)
     {
         if (cloth == null || cloth.IsBroken) return;
+        int previousStep = cloth.StepIndex;
         switch (kind)
         {
             case MachineKind.Washer: cloth.Wash(WashMethod.MachineWash, null); break;
             case MachineKind.DryCleaner: cloth.Wash(WashMethod.DryClean, null); break;
             case MachineKind.Dryer: cloth.Dry(DryMethod.MachineDry, null); break;
         }
-        if (!cloth.IsBroken && !cloth.NeedsRepair && !Overclocked) // overclocked: it shoots out at once instead
+        // a step that was not done (nano detergent kept a wrong one from counting) does not finish the cloth;
+        // overclocked: it shoots out at once instead
+        if (cloth.StepIndex > previousStep && !cloth.IsBroken && !cloth.NeedsRepair && !Overclocked)
         {
             HUD.Toast($"{cloth.DisplayName} is done in the {title}! Take it out soon.", HUD.Info);
         }

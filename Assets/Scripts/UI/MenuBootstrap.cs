@@ -11,7 +11,7 @@ public class MenuBootstrap : MonoBehaviour
         if (cam != null)
         {
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.14f, 0.12f, 0.2f);
+            cam.backgroundColor = new Color32(14, 23, 38, 255);
         }
 
         AudioManager.PlayBgm(AudioManager.Bgm.Menu);
@@ -20,41 +20,48 @@ public class MenuBootstrap : MonoBehaviour
         var root = canvas.transform;
         menuRoot = root;
         Instance = this;
-        UIFactory.Stretch(root, "Bg", new Color(0.14f, 0.12f, 0.2f), false);
+        UIFactory.Stretch(root, "Bg", new Color32(14, 23, 38, 255), false);
 
-        // decorative clothes
-        string[] keys = { "cloth_tshirt", "cloth_shirt", "cloth_sweater", "cloth_suit", "washer", "dryer" };
-        for (int i = 0; i < keys.Length; i++)
+        var cover = UIFactory.Card(root, "Shift selection", new Color32(21, 34, 53, 255), Vector2.zero, new Vector2(1120, 820), false);
+        var center = Vector2.one * 0.5f;
+        var mark = UIFactory.Panel(cover.transform, "Washer", Color.white, center, center, center,
+            new Vector2(0, 263), new Vector2(106, 106));
+        mark.sprite = PixelArt.Get("washer");
+        mark.preserveAspect = true;
+
+        var title = UIFactory.Label(cover.transform, "Title", "OVERWASHED", 112, new Color32(214, 242, 250, 255), TextAnchor.MiddleCenter,
+            center, center, center, new Vector2(0, 141), new Vector2(1060, 135));
+        title.fontStyle = FontStyle.Bold;
+        UIFactory.Label(cover.transform, "Subtitle", "A chaotic laundromat", 34, new Color32(182, 205, 224, 255), TextAnchor.MiddleCenter,
+            center, center, center, new Vector2(0, 51), new Vector2(800, 48));
+
+        UIFactory.Button(cover.transform, "START SHIFT", new Vector2(0, -77), new Vector2(472, 82), new Color32(32, 137, 113, 255), StartGame);
+        UIFactory.Button(cover.transform, "TUTORIAL", new Vector2(-122, -179), new Vector2(224, 66), new Color32(51, 72, 102, 255), () => TutorialPanel.Open(false));
+        UIFactory.Button(cover.transform, "QUIT", new Vector2(122, -179), new Vector2(224, 66), new Color32(51, 72, 102, 255), Quit);
+
+        // every random event, in the order the days bring them in (3 rows of 4)
+        var events = EventInfo.All;
+        const int perRow = 4;
+        for (int i = 0; i < events.Length; i++)
         {
-            var img = UIFactory.Panel(root, "Deco" + i, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-500 + i * 200, 250), new Vector2(110, 110));
-            img.sprite = PixelArt.Get(keys[i]);
-            img.preserveAspect = true;
+            int col = i % perRow, row = i / perRow;
+            float x = (col - (perRow - 1) * 0.5f) * 255f;
+            float y = -262f - row * 56f;
+            var chip = UIFactory.Card(cover.transform, events[i].Name, new Color32(28, 45, 66, 255),
+                new Vector2(x, y), new Vector2(241, 48), false);
+            var icon = UIFactory.Panel(chip.transform, "Event icon", Color.white, center, center, center,
+                new Vector2(-92, 0), new Vector2(26, 26));
+            icon.sprite = PixelArt.Get(events[i].Icon);
+            icon.preserveAspect = true;
+            UIFactory.Label(chip.transform, "Event name", events[i].Name, 19, new Color32(190, 214, 233, 255), TextAnchor.MiddleLeft,
+                center, center, center, new Vector2(19, 0), new Vector2(173, 40));
         }
 
-        UIFactory.Label(root, "Title", "OVERWASHED", 150, new Color(0.6f, 0.85f, 1f), TextAnchor.MiddleCenter,
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 410), new Vector2(1400, 180));
-        UIFactory.Label(root, "Subtitle", "A chaotic laundromat — wash it right, wash it fast!", 40, Color.white, TextAnchor.MiddleCenter,
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 140), new Vector2(1400, 60));
-
-        var how = UIFactory.Card(root, "HowToCard", new Color(1f, 1f, 1f, 0.06f), new Vector2(0, -110), new Vector2(1560, 470), false);
-        UIFactory.Label(how.transform, "HowTo",
-            "<b>How to play</b>\n" +
-            "Customers drop clothes at the <b>Front Desk</b>. Take them through the door to the <b>Workshop</b>, process each one in the right order and bring it back.\n" +
-            "Mistakes cost a <color=#FFD040>★</color> - fix the defect at the <b>Fix Bench</b> and carry on. Spend your money in the <b>shop (B)</b>.\n\n" +
-            HUD.RecipeText() + "\n\n" +
-            "<b>WASD</b> move  |  <b>Space</b> pick up / put down / swap  |  <b>E / Click</b> work  |  <b>Tab</b> orders  |  <b>B</b> shop  |  <b>Esc</b> pause",
-            28, new Color(0.88f, 0.9f, 1f), TextAnchor.MiddleCenter,
-            Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-60, -30));
-
-        UIFactory.Button(root, "START", new Vector2(-380, -420), new Vector2(320, 100), new Color(0.25f, 0.6f, 0.35f), StartGame);
-        UIFactory.Button(root, "TUTORIAL", new Vector2(0, -420), new Vector2(320, 100), new Color(0.3f, 0.45f, 0.7f), () => TutorialPanel.Open(false));
-        UIFactory.Button(root, "QUIT", new Vector2(380, -420), new Vector2(320, 100), new Color(0.55f, 0.3f, 0.3f), Quit);
-
-        if (DebugTools.HasArg("-autoshot") || DebugTools.HasArg("-playtest") || DebugTools.HasArg("-selftest") || DebugTools.HasArg("-dayshot"))
+        bool eventTest = DebugTools.HasArg("-eventtest");
+        if (eventTest || DebugTools.HasArg("-autoshot") || DebugTools.HasArg("-playtest") || DebugTools.HasArg("-selftest") || DebugTools.HasArg("-dayshot"))
             DayProgress.KeyPrefix = "overwashed_test_day"; // never touch the player's saved stars
         if (DebugTools.HasArg("-autoshot")) gameObject.AddComponent<DebugTools>().StartMenuShots();
-        if (DebugTools.HasArg("-playtest") || DebugTools.HasArg("-selftest") || DebugTools.HasArg("-dayshot"))
+        if (eventTest || DebugTools.HasArg("-playtest") || DebugTools.HasArg("-selftest") || DebugTools.HasArg("-dayshot"))
         {
             Application.runInBackground = true;
             SceneManager.LoadScene("MainGame");

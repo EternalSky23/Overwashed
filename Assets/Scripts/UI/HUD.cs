@@ -21,7 +21,7 @@ public class HUD : MonoBehaviour
     public const float BottomBand = 54f;
     public const float RightBand = 0f; // the order list overlays the room, so no band is reserved
     private const float TicketWidth = 330f;
-    private const float PopupSeconds = 4f;
+    public const float PopupSeconds = 4f; // a new order (or random event) card shows this long, then folds away until Tab
     public Canvas Canvas { get; private set; }
 
     public static readonly Color Good = new Color(0.45f, 0.95f, 0.5f);
@@ -29,7 +29,7 @@ public class HUD : MonoBehaviour
     public static readonly Color Warn = new Color(1f, 0.8f, 0.35f);
     public static readonly Color Info = new Color(0.85f, 0.92f, 1f);
 
-    private static readonly Color PanelColor = new Color(0.12f, 0.1f, 0.17f, 0.92f);
+    private static readonly Color PanelColor = new Color32(20, 31, 48, 248);
     private static readonly Color TicketColor = new Color(0.98f, 0.96f, 0.89f, 0.97f);
     private static readonly Color HeldFrame = new Color(1f, 0.9f, 0.3f); // the pick marker's yellow
     private const int MaxTickets = 6;
@@ -74,6 +74,7 @@ public class HUD : MonoBehaviour
     private readonly List<Toasty> toasts = new List<Toasty>();
 
     private GameBootstrap game;
+    private LaundryEventHUD laundryEvents;
     private GameObject pausePanel;
     private GameObject resultPanel;
     private Text resultTitle;
@@ -168,14 +169,15 @@ public class HUD : MonoBehaviour
         toastRoot = UIFactory.Rect(root, "Toasts", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-RightBand / 2, 62), new Vector2(1300, 200));
 
         // ---- Controls hint ----
-        var hintBg = UIFactory.Panel(root, "Controls", new Color(0f, 0f, 0f, 0.6f), new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0),
+        var hintBg = UIFactory.Panel(root, "Controls", new Color32(20, 31, 48, 235), new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0),
             new Vector2(0, 0), new Vector2(0, 46));
         UIFactory.Label(hintBg.transform, "Text", GameData.Players > 1
-            ? "<color=#73BFFF><b>P1</b></color> <b>WASD</b> move  <b>Space</b> pick up  <b>E</b> work     " +
-              "<color=#FF8C73><b>P2</b></color> <b>IJKL</b> move  <b>U</b> pick up  <b>O</b> work     <b>Tab</b> orders  <b>B</b> shop  <b>Esc</b> pause"
+            ? "<color=#73BFFF><b>P1</b></color> <b>WASD</b> move  <b>Space</b> pick up  <b>E</b> work  <b>Tab</b> orders  <b>Esc</b> pause     " +
+              "<color=#FF8C73><b>P2</b></color> <b>Arrows</b> move  <b>R-Ctrl</b> pick up  <b>R-Shift</b> work  <b>Enter</b> orders  <b>Bksp</b> pause     <b>B</b> shop"
             : "<b>WASD</b> move   <b>Space</b> pick up / put down / swap   <b>E</b> / <b>Click</b> work   <b>Tab</b> orders   <b>B</b> shop   <b>Esc</b> pause   <b>M</b> mute",
             23, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
 
+        laundryEvents = new LaundryEventHUD(root);
         BuildPausePanel(root);
         BuildResultPanel(root);
     }
@@ -394,11 +396,13 @@ public class HUD : MonoBehaviour
         UpdateTickets();
         UpdateToasts();
         UpdateBanner();
+        laundryEvents.Refresh(gm.IsRunning && !pausePanel.activeSelf && !ShopManager.IsOpen && !TutorialPanel.IsOpen);
 
         bool blocked = resultShown || TutorialPanel.IsOpen || ShopManager.IsOpen || ShopManager.ClosedFrame == Time.frameCount;
-        if (Input.GetKeyDown(KeyCode.Tab) && !blocked) ToggleOrdersPanel();
+        // the order list (and the event cards): Tab, or Enter for P2 (right hand on the arrow keys)
+        if ((Input.GetKeyDown(KeyCode.Tab) || (PlayerController.TwoPlayers && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))) && !blocked) ToggleOrdersPanel();
         // Esc closes the tutorial / shop first (they handle the key themselves)
-        if (Input.GetKeyDown(KeyCode.Escape) && !blocked) TogglePause();
+        if ((Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace)) && !blocked) TogglePause(); // Backspace: P2's Esc
 
         // last 30 seconds: switch to the hurry-up music
         if (gm.IsRunning && (gm.Endless ? gm.Strikes >= gm.StrikeLimit - 1 : gm.GameTime <= 30f)) AudioManager.PlayBgm(AudioManager.Bgm.Hurry);

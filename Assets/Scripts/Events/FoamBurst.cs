@@ -6,6 +6,8 @@ using UnityEngine;
 /// few seconds the bubble clumps start to creep across the floor to the drain in the workshop floor, where they are
 /// swallowed one by one; the event is over when the last clump is gone. On any clump the players slide like on ice:
 /// a bit faster, slow to turn and slow to stop - so the stream of foam on its way to the drain is slippery too.
+/// Warning first (idea from tonyxax's foam spill): for foamWarning seconds the washer bubbles and the patch where the
+/// foam will land is marked faintly on the floor (not slippery yet), so the players can step out of the way.
 /// </summary>
 public class FoamBurst : MonoBehaviour
 {
@@ -30,8 +32,14 @@ public class FoamBurst : MonoBehaviour
     private float age;
     private MachineStation washer;
     private float puffIn, gulpIn;
+    private float warnLeft; // seconds until the foam bursts out (the warning)
+
+    /// <summary>Still bubbling in the washer: the patch is marked, the floor is not slippery yet.</summary>
+    public bool Warning => warnLeft > 0f;
 
     public static bool AnyActive { get { All.RemoveAll(f => f == null); return All.Count > 0; } }
+    /// <summary>A washer is bubbling (the warning before the foam bursts out).</summary>
+    public static bool AnyWarning { get { foreach (var f in All) if (f != null && f.Warning) return true; return false; } }
 
     /// <summary>How slippery the floor is here: 0 dry, 1 on a clump of foam.</summary>
     public static float SlipAt(Vector2 pos)
@@ -40,7 +48,7 @@ public class FoamBurst : MonoBehaviour
         {
             if (f == null) continue;
             foreach (var b in f.blobs)
-                if (!b.gone && f.Grown > 0.3f && Vector2.Distance(pos, b.pos) < 0.6f * b.Scale) return 1f;
+                if (!f.Warning && !b.gone && f.Grown > 0.3f && Vector2.Distance(pos, b.pos) < 0.6f * b.Scale) return 1f;
         }
         return 0f;
     }
@@ -92,15 +100,29 @@ public class FoamBurst : MonoBehaviour
             f.blobs.Add(b);
         }
         All.Add(f);
-        // the burst itself
+        f.warnLeft = bc.foamWarning;
+        if (f.Warning)
+        {
+            var top = washer.transform.position + Vector3.up * 0.2f;
+            FloatingText.Spawn(top + Vector3.up * 1f, "BUBBLING...", new Color(0.7f, 0.9f, 1f), 1.1f);
+            AudioManager.Play(AudioManager.Sfx.Scrub, 0.6f, 0.5f);
+            HUD.Toast($"The {washer.Title} is bubbling - it's about to foam over! Step away from it.", HUD.Warn);
+        }
+        else f.Burst();
+        f.Draw();
+        return f;
+    }
+
+    /// <summary>The foam bursts out of the washer (after the warning).</summary>
+    private void Burst()
+    {
+        if (washer == null) return;
         var top = washer.transform.position + Vector3.up * 0.2f;
         for (int i = 0; i < 3; i++) Fx.Steam(top, 6);
         Fx.Burst(top, new Color(0.85f, 0.95f, 1f), 18, 3.2f);
         FloatingText.Spawn(top + Vector3.up * 1f, "FOAM!", new Color(0.7f, 0.9f, 1f), 1.3f);
         AudioManager.Play(AudioManager.Sfx.Spray, 0.9f, 0.7f);
         HUD.Toast($"The {washer.Title} foamed over - the floor is slippery!", HUD.Warn);
-        f.Draw();
-        return f;
     }
 
     private void OnDestroy() => All.Remove(this);
@@ -110,6 +132,15 @@ public class FoamBurst : MonoBehaviour
         foreach (var b in blobs)
         {
             if (b.gone) { b.r.enabled = false; continue; }
+            if (Warning)
+            {
+                // the warning: where the foam will land, marked faintly (blinking)
+                b.r.transform.position = b.spread;
+                b.r.transform.localScale = Vector3.one * b.size * 0.55f;
+                b.r.color = new Color(1f, 1f, 1f, Mathf.Repeat(Time.time * 4f, 1f) < 0.5f ? 0.35f : 0.18f);
+                continue;
+            }
+            b.r.color = Color.white;
             b.r.transform.position = b.pos;
             float wobble = 1f + 0.06f * Mathf.Sin(Time.time * 3f + b.phase);
             b.r.transform.localScale = Vector3.one * b.Scale * wobble * Mathf.Lerp(0.3f, 1f, Grown);
@@ -125,6 +156,19 @@ public class FoamBurst : MonoBehaviour
     private void Step(float dt)
     {
         var bc = GameData.Balance;
+        if (Warning)
+        {
+            // bubbles out of the washer's door, then it bursts
+            warnLeft -= dt;
+            puffIn -= dt;
+            if (puffIn <= 0f && washer != null)
+            {
+                puffIn = 0.2f;
+                Fx.Steam(washer.transform.position + new Vector3(Random.Range(-0.35f, 0.35f), 0.1f, 0f), 1);
+            }
+            if (!Warning) Burst();
+            return;
+        }
         age += dt;
         bool hurry = age > bc.foamTime; // safety net: never lasts forever
         foreach (var b in blobs)

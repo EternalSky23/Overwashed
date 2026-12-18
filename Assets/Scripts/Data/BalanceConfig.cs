@@ -204,6 +204,8 @@ public class BalanceConfig : ScriptableObject
     public float foamWobble = 1.4f;
     [Tooltip("Wet shoes: the players stay slippery this many seconds after stepping off the foam.")]
     public float foamWetShoes = 0.6f;
+    [Tooltip("Foam warning: the washer bubbles and shakes this many seconds before the foam bursts out.")]
+    [Min(0.5f)] public float foamWarning = 1.6f;
     [Tooltip("Focus time (good event): at most every N seconds time stands still for focusTime seconds.")]
     public float focusGap = 110f;
     public float focusTime = 6f;
@@ -213,6 +215,16 @@ public class BalanceConfig : ScriptableObject
     public float breakerTime = 1.2f;
     [Tooltip("Events are skipped while the player load is above this (no pile-ups during a rush).")]
     public float eventMaxLoad = 0.9f;
+
+    [Header("Timed helper events (nano detergent, double-deck basket)")]
+    [Tooltip("Nano detergent (good event): at most every N seconds; for nanoDuration seconds wrong steps cost no star.")]
+    [Min(5f)] public float nanoGap = 65f;
+    [Min(1f)] public float nanoDuration = 24f;
+    [Tooltip("Double-deck basket (good event): at most every N seconds; for basketDuration seconds a player carries up to 3 clothes.")]
+    [Min(5f)] public float basketGap = 80f;
+    [Min(1f)] public float basketDuration = 32f;
+    [Tooltip("Power cut: the radius (units) of the light around each player while the workshop is dark.")]
+    public float powerLightRadius = 1.4f;
 
     [Header("Shop & staff")]
     public int runnerHire = 200;

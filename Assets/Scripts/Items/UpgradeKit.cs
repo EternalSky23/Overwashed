@@ -6,6 +6,10 @@ using UnityEngine;
 /// </summary>
 public class UpgradeKit : MonoBehaviour, IHoldable
 {
+    private static readonly System.Collections.Generic.List<UpgradeKit> All = new System.Collections.Generic.List<UpgradeKit>();
+    /// <summary>An upgrade kit somewhere in the shop that has not been used yet (the event card shows it).</summary>
+    public static bool AnyWaiting { get { All.RemoveAll(k => k == null); return All.Count > 0; } }
+
     public Station CurrentStation { get; set; }
     public bool OnFloor { get; private set; } = true;
 
@@ -14,6 +18,7 @@ public class UpgradeKit : MonoBehaviour, IHoldable
 
     private void Awake()
     {
+        All.Add(this);
         sr = gameObject.AddComponent<SpriteRenderer>();
         sr.sprite = PixelArt.Get("kit");
         sr.sortingOrder = -45; // lies on the floor: under everyone standing (Crowd uses -40 and up)
@@ -21,6 +26,8 @@ public class UpgradeKit : MonoBehaviour, IHoldable
         col.isTrigger = true;
         col.radius = 0.45f;
     }
+
+    private void OnDestroy() => All.Remove(this);
 
     private void Update()
     {

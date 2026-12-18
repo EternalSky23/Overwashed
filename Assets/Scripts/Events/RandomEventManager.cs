@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using Random = UnityEngine.Random;
 using UnityEngine;
 
 /// <summary>
@@ -6,13 +8,16 @@ using UnityEngine;
 ///  - Kid           : runs in from the street and smears a cloth that is not inside a machine.
 ///  - Upgrade kit   : appears on the floor; use it on a machine for 2x speed.
 ///  - VIP customer  : pays double, but has less patience.
-///  - Power cut     : the breaker trips, the workshop machines stop until someone switches it back on.
+///  - Power cut     : the breaker trips: the workshop machines stop and the room goes black (a small light around
+///                    each player) until someone switches it back on at the breaker box.
 ///  - Focus time    : time stands still for a few seconds, only the players move (slowly).
-///  - Foam          : a running washer foams over, the floor in front of it is slippery for a while.
+///  - Foam          : a running washer bubbles (warning), then foams over: the floor is slippery for a while.
 ///  - Overclock     : a machine runs 4x faster, but shoots each finished cloth out of its door.
 ///  - Lavender haze : the controls are reversed for a few seconds, the world turns purple and sways.
 ///  - Static cling  : the players are magnets: loose clothes stick to them in a chain, Space feeds the first in.
 ///  - Blind steam   : every cloth looks like a "?" box for a few seconds, the order cards are fogged too.
+///  - Nano detergent: (good, timed) wrong steps cost no star for a while.
+///  - Double basket : (good, timed) each player can carry up to 3 clothes for a while.
 ///
 /// Every event has a minimum gap (BalanceConfig), events never come closer than 12 s to each other,
 /// and they are postponed while the player load (OrderManager.Load) is above eventMaxLoad, so a rush
@@ -22,7 +27,32 @@ public class RandomEventManager : MonoBehaviour
 {
     public static RandomEventManager Instance { get; private set; }
 
-    public enum EventKind { Kid, Kit, Vip, Power, Focus, Foam, Overclock, Lavender, Steam, Static }
+    public enum EventKind { Kid, Kit, Vip, Power, Focus, Foam, Overclock, Lavender, Steam, Static, Nano, Basket }
+
+    private static readonly EventKind[] EventOrder =
+    {
+        EventKind.Kid, EventKind.Kit, EventKind.Vip, EventKind.Power, EventKind.Focus, EventKind.Foam,
+        EventKind.Overclock, EventKind.Lavender, EventKind.Steam, EventKind.Static, EventKind.Nano, EventKind.Basket,
+    };
+
+    // timed helper effects (nano detergent, double-deck basket): one at a time, shown by LaundryEventHUD
+    public EventKind? ActiveEffect { get; private set; }
+    public float EffectRemaining { get; private set; }
+    public float EffectDuration { get; private set; }
+
+    public static bool NanoActive => Instance != null && Instance.ActiveEffect == EventKind.Nano;
+    public static bool BasketActive => Instance != null && Instance.ActiveEffect == EventKind.Basket;
+
+    /// <summary>The overclocked machine right now (null when none) - the event card shows it.</summary>
+    public MachineStation OverclockedMachine
+    {
+        get
+        {
+            if (stations == null) return null;
+            foreach (var s in stations) if (s is MachineStation m && m.OverclockActive) return m;
+            return null;
+        }
+    }
 
     private Vector2 entrance;
     private Vector2[] floorPoints;
@@ -53,10 +83,13 @@ public class RandomEventManager : MonoBehaviour
         timers[EventKind.Lavender] = B.lavenderGap * Random.Range(0.6f, 0.9f);
         timers[EventKind.Steam] = B.steamGap * Random.Range(0.6f, 0.9f);
         timers[EventKind.Static] = B.staticGap * Random.Range(0.6f, 0.9f);
+        timers[EventKind.Nano] = B.nanoGap * Random.Range(0.35f, 0.5f);
+        timers[EventKind.Basket] = B.basketGap * Random.Range(0.7f, 0.85f);
     }
 
     private void OnDestroy()
     {
+        ClearEffect();
         if (Instance == this) Instance = null;
     }
 
@@ -66,6 +99,7 @@ public class RandomEventManager : MonoBehaviour
         {
             case EventKind.Kid: return B.kidGap;
             case EventKind.Kit: return B.kitGap;
+            case EventKind.Vip: return B.vipGap;
             case EventKind.Power: return B.powerGap;
             case EventKind.Focus: return B.focusGap;
             case EventKind.Foam: return B.foamGap;
@@ -73,31 +107,42 @@ public class RandomEventManager : MonoBehaviour
             case EventKind.Lavender: return B.lavenderGap;
             case EventKind.Steam: return B.steamGap;
             case EventKind.Static: return B.staticGap;
-            default: return B.vipGap;
+            case EventKind.Nano: return B.nanoGap;
+            case EventKind.Basket: return B.basketGap;
+            default: throw new ArgumentOutOfRangeException(nameof(k));
         }
     }
 
     private void Update()
     {
-        if (GameManager.Instance == null || !GameManager.Instance.IsRunning || !AutoEvents) return;
-        if (FocusTime.Active) return; // the event clock stands still too
+        if (GameManager.Instance == null || !GameManager.Instance.IsRunning)
+        {
+            if (ActiveEffect.HasValue) ClearEffect();
+            return;
+        }
+        if (FocusTime.Active) return; // the event clock (and the timed effects) stand still too
+
         float dt = Time.deltaTime;
+        AdvanceEffect(dt);
+        if (!AutoEvents || dt <= 0f) return;
         sinceLastEvent += dt;
 
-        var keys = new List<EventKind>(timers.Keys);
-        foreach (var k in keys) timers[k] -= dt;
+        foreach (var k in EventOrder) timers[k] -= dt;
 
         if (sinceLastEvent < 12f) return;
         float load = OrderManager.Instance != null ? OrderManager.Instance.Load : 0f;
 
-        foreach (var k in keys)
+        foreach (var k in EventOrder)
         {
             if (timers[k] > 0f) continue;
             if (GameData.Day != null && !GameData.Day.Allows(k)) continue; // not today
-            // good events (kit, focus time) are allowed during a rush, bad ones wait
-            if (k != EventKind.Kit && k != EventKind.Focus && k != EventKind.Overclock && k != EventKind.Static && load > B.eventMaxLoad) continue;
+            bool hasTimedEffect = k == EventKind.Nano || k == EventKind.Basket;
+            if (hasTimedEffect && ActiveEffect.HasValue) continue;
+            // good events (kit, focus time, nano, basket ...) are allowed during a rush, bad ones wait
+            if (k != EventKind.Kit && k != EventKind.Focus && k != EventKind.Overclock && k != EventKind.Static &&
+                k != EventKind.Nano && k != EventKind.Basket && load > B.eventMaxLoad) continue;
             bool fired = Fire(k);
-            timers[k] = Gap(k) * Random.Range(1f, 1.4f);
+            timers[k] = !fired && k == EventKind.Foam ? 3f : Gap(k) * Random.Range(1f, 1.4f);
             if (fired)
             {
                 sinceLastEvent = 0f;
@@ -121,8 +166,31 @@ public class RandomEventManager : MonoBehaviour
             case EventKind.Lavender: return StartLavender();
             case EventKind.Steam: return StartSteam();
             case EventKind.Static: return StartStatic();
+            case EventKind.Nano: return StartEffect(k, B.nanoDuration);
+            case EventKind.Basket: return StartEffect(k, B.basketDuration);
         }
         return false;
+    }
+
+    private bool StartEffect(EventKind kind, float duration)
+    {
+        if (ActiveEffect.HasValue || GameManager.Instance == null || !GameManager.Instance.IsRunning) return false;
+        ActiveEffect = kind;
+        EffectRemaining = EffectDuration = duration;
+        return true;
+    }
+
+    internal void AdvanceEffect(float dt)
+    {
+        if (!ActiveEffect.HasValue) return;
+        EffectRemaining = Mathf.Max(0f, EffectRemaining - dt);
+        if (EffectRemaining <= 0f) ClearEffect();
+    }
+
+    private void ClearEffect()
+    {
+        ActiveEffect = null;
+        EffectRemaining = 0f;
     }
 
     public Kid SpawnKid()
@@ -236,7 +304,7 @@ public class RandomEventManager : MonoBehaviour
     public Order SpawnVip()
     {
         var om = OrderManager.Instance;
-        if (om == null || om.ActiveOrders.Count >= B.maxActiveOrders) return null;
+        if (om == null || om.ActiveOrders.Count >= Mathf.RoundToInt(B.maxActiveOrders * GameData.CustomerScale)) return null;
         var o = om.SpawnOrder(null, null, null, true);
         HUD.Toast("A VIP customer! Double pay - but they are impatient.", HUD.Info);
         return o;

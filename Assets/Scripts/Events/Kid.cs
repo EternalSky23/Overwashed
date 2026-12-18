@@ -50,6 +50,9 @@ public class Kid : MonoBehaviour
     private CharacterAnimator animator;
     private Vector2 lastMove = Vector2.down;
 
+    /// <summary>A kid in the shop up to mischief (not running off yet) - the event card shows it.</summary>
+    public static bool AnyMischief { get { foreach (var k in All) if (k != null && k.mode != Mode.Fleeing) return true; return false; } }
+
     /// <summary>A kid up to mischief (not running off) in that room.</summary>
     public static bool AnyIn(Room room)
     {
