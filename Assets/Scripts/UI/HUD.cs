@@ -110,13 +110,13 @@ public class HUD : MonoBehaviour
             string marks = $"<color=#FF6A5A>{new string('✖', used)}</color><color=#5A5670>{new string('✖', gm.StrikeLimit - used)}</color>";
             int bestMoney = DayProgress.BestMoney(GameData.DayCount);
             string best = DayProgress.HasBest(GameData.DayCount) ? $"best ${bestMoney}" : "no best yet";
-            return $"<size=26><b>ENDLESS</b> {marks}</size>\n<size=17>earned ${gm.EarnedToday}  ·  {best}</size>";
+            return $"<size=26>ENDLESS {marks}</size>\n<size=17>earned {gm.EarnedToday}\n{best}</size>";
         }
         int stars = gm.StarsNow;
         int next = day.NextStarAt(gm.EarnedToday);
         string starRow = $"<color=#FFD040>{new string('★', stars)}</color><color=#5A5670>{new string('★', 3 - stars)}</color>";
-        string goal = next > 0 ? $"next ★ at ${next}" : "<color=#FFD040>3 stars!</color>";
-        return $"<size=26><b>DAY {GameData.DayIndex + 1}</b> {starRow}</size>\n<size=17>today ${gm.EarnedToday}  ·  {goal}</size>";
+        string goal = next > 0 ? $"next ★ at {next}" : "<color=#FFD040>3 stars!</color>";
+        return $"<size=26>DAY {GameData.DayIndex + 1}  {starRow}</size>\n<size=17>today: {gm.EarnedToday}\n{goal}</size>";
     }
 
     /// <summary>When the day starts (after the tutorial): its name big, what is new in a toast.</summary>
@@ -207,16 +207,19 @@ public class HUD : MonoBehaviour
     {
         var bar = UIFactory.Panel(root, "TopBar", PanelColor, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(0, TopBand - 34));
         var t = bar.transform;
-        timeText = UIFactory.Label(t, "Time", "10:00", 52, Color.white, TextAnchor.MiddleLeft,
-            new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(22, 0), new Vector2(160, 0));
-        cashText = UIFactory.Label(t, "Cash", "$0", 38, new Color(1f, 0.9f, 0.4f), TextAnchor.MiddleLeft,
-            new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(190, 0), new Vector2(190, 0));
+        timeText = UIFactory.Label(t, "Time", "10:00", 50, Color.white, TextAnchor.MiddleLeft,
+            new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(20, 0), new Vector2(180, 0));
+        var cashMarkText = UIFactory.Label(t, "CashMark", "$", 38, new Color(1f, 0.9f, 0.4f), TextAnchor.MiddleLeft,
+            new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(190, 0), new Vector2(40, 0));
+        cashMarkText.font = Resources.Load<Font>("Fonts/PixelifySans"); // Force font
+        cashText = UIFactory.Label(t, "Cash", "0", 38, new Color(1f, 0.9f, 0.4f), TextAnchor.MiddleLeft,
+            new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(218, 0), new Vector2(140, 0));
         // the day and its stars so far ("DAY 2 ★★☆" / "$230 · next ★ $600"); the score in free play
         scoreText = UIFactory.Label(t, "Score", "Score 0", 30, Info, TextAnchor.MiddleLeft,
             new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(380, 0), new Vector2(260, 0));
         scoreText.supportRichText = true;
         // on-time streak, small under the cash: "x3 ON TIME +30%" (empty with no streak; the cash moves up a bit)
-        cashText.rectTransform.anchoredPosition = new Vector2(190, 9);
+        // cashText.rectTransform.anchoredPosition = new Vector2(190, 9);
         streakText = UIFactory.Label(t, "Streak", "", 20, new Color(1f, 0.8f, 0.25f), TextAnchor.MiddleLeft,
             new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(192, -22), new Vector2(200, 24));
         streakText.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
@@ -231,7 +234,7 @@ public class HUD : MonoBehaviour
         loadFill = loadFillImg.rectTransform;
 
         roomText = UIFactory.Label(t, "Room", "", 30, new Color(1f, 0.92f, 0.55f), TextAnchor.MiddleRight,
-            new Vector2(1, 0), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-560, 0), new Vector2(300, 0));
+            new Vector2(1, 0), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-500, 0), new Vector2(300, 0));
         statsText = UIFactory.Label(t, "Stats", "", 24, Color.white, TextAnchor.MiddleRight,
             new Vector2(1, 0), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-22, 0), new Vector2(520, 0));
     }
@@ -240,7 +243,7 @@ public class HUD : MonoBehaviour
     {
         // small tab in the top-right corner: order count + how to open the list
         var tab = UIFactory.Panel(root, "OrdersTab", new Color(0.12f, 0.1f, 0.17f, 0.85f), new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1),
-            new Vector2(-12, -TopBand + 26), new Vector2(TicketWidth - 24, 40));
+            new Vector2(-12, -TopBand + 24), new Vector2(TicketWidth - 24, 62));
         UIFactory.Round(tab);
         ordersHeader = UIFactory.Label(tab.transform, "Text", "", 24, new Color(1f, 0.92f, 0.55f), TextAnchor.MiddleCenter,
             Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -411,7 +414,7 @@ public class HUD : MonoBehaviour
             timeText.text = gm.GetRemainingTime(); // time left today (the wall clocks show the shop's time of day)
             timeText.color = gm.GameTime < 30f && Mathf.Repeat(Time.unscaledTime, 1f) < 0.5f ? Bad : Color.white;
         }
-        cashText.text = $"$ {gm.Cash}";
+        cashText.text = $"{gm.Cash}";
         scoreText.text = DayLine(gm);
         if (!introShown && Time.timeScale > 0f && !TutorialPanel.IsOpen && gm.IsRunning) ShowDayIntro();
         statsText.text = $"Delivered <color=#7CF080>{gm.ClothesDelivered}</color>   Ruined <color=#FF7A70>{gm.ClothesRuined}</color>   Left <color=#FFCC60>{gm.CustomersLost}</color>";
@@ -529,8 +532,8 @@ public class HUD : MonoBehaviour
         int count = 0;
         foreach (var o in orders) if (o.Cloth != null && !o.Queued) count++;
         ordersHeader.text = listOpen
-            ? $"ORDERS ({count})   <size=19>[Tab] hide list</size>"
-            : $"ORDERS ({count})   <size=19>[Tab] show list</size>";
+            ? $"ORDERS ({count})\n<size=19>[Tab] hide list</size>"
+            : $"ORDERS ({count})\n<size=19>[Tab] show list</size>";
 
         // which orders get a ticket: all of them while the list is open, otherwise only fresh pop-ups
         var visible = new List<Order>();
@@ -886,8 +889,10 @@ public class HUD : MonoBehaviour
         string pace = ratio > 0f ? $"Average order took <b>{ratio:0.0}x</b> the ideal time  (pace x{om.Pace:0.00})\n" : "";
         string stats =
             $"Clothes delivered:  <color=#7CF080>{gm.ClothesDelivered}</color>   (late: {gm.LateDeliveries})\n" +
-            $"Repairs made:  <color=#C8A0FF>{gm.Repairs}</color>     Clothes ruined:  <color=#FF7A70>{gm.ClothesRuined}</color>\n" +
-            $"Handed back unfinished:  <color=#FFCC60>{gm.ClothesReturned}</color>     gave up in line:  <color=#FFCC60>{gm.CustomersLost}</color>\n" +
+            $"Repairs made:  <color=#C8A0FF>{gm.Repairs}</color>\n" + 
+            $"Clothes ruined:  <color=#FF7A70>{gm.ClothesRuined}</color>\n" +
+            $"Handed back unfinished:  <color=#FFCC60>{gm.ClothesReturned}</color>" +
+            $"Gave up in line:  <color=#FFCC60>{gm.CustomersLost}</color>\n" +
             $"Tips from on-time streaks:  <color=#FFCC40>${gm.TipsEarned}</color>   (best streak: x{gm.BestStreak})\n" +
             $"Money spent in the shop / on staff:  ${gm.MoneySpent}\n";
 
