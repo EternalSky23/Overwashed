@@ -22,22 +22,22 @@ public class MenuBootstrap : MonoBehaviour
         Instance = this;
         UIFactory.Stretch(root, "Bg", new Color32(14, 23, 38, 255), false);
 
-        var cover = UIFactory.Card(root, "Shift selection", new Color32(21, 34, 53, 255), Vector2.zero, new Vector2(1120, 820), false);
+        var cover = UIFactory.Card(root, "Shift selection", new Color32(21, 34, 53, 255), Vector2.zero, new Vector2(1500, 860), false);
         var center = Vector2.one * 0.5f;
         var mark = UIFactory.Panel(cover.transform, "Washer", Color.white, center, center, center,
-            new Vector2(0, 263), new Vector2(106, 106));
+            new Vector2(0, 282), new Vector2(112, 112));
         mark.sprite = PixelArt.Get("washer");
         mark.preserveAspect = true;
 
-        var title = UIFactory.Label(cover.transform, "Title", "OVERWASHED", 112, new Color32(214, 242, 250, 255), TextAnchor.MiddleCenter,
-            center, center, center, new Vector2(0, 141), new Vector2(1060, 135));
+        var title = UIFactory.Label(cover.transform, "Title", "OVERWASHED", 118, new Color32(214, 242, 250, 255), TextAnchor.MiddleCenter,
+            center, center, center, new Vector2(0, 150), new Vector2(1200, 150));
         title.fontStyle = FontStyle.Bold;
         UIFactory.Label(cover.transform, "Subtitle", "A chaotic laundromat", 34, new Color32(182, 205, 224, 255), TextAnchor.MiddleCenter,
-            center, center, center, new Vector2(0, 51), new Vector2(800, 48));
+            center, center, center, new Vector2(0, 60), new Vector2(800, 48));
 
-        UIFactory.Button(cover.transform, "START SHIFT", new Vector2(0, -77), new Vector2(472, 82), new Color32(32, 137, 113, 255), StartGame);
-        UIFactory.Button(cover.transform, "TUTORIAL", new Vector2(-122, -179), new Vector2(224, 66), new Color32(51, 72, 102, 255), () => TutorialPanel.Open(false));
-        UIFactory.Button(cover.transform, "QUIT", new Vector2(122, -179), new Vector2(224, 66), new Color32(51, 72, 102, 255), Quit);
+        UIFactory.Button(cover.transform, "START SHIFT", new Vector2(0, -45), new Vector2(492, 82), new Color32(32, 137, 113, 255), StartGame);
+        UIFactory.Button(cover.transform, "TUTORIAL", new Vector2(-124, -126), new Vector2(244, 68), new Color32(51, 72, 102, 255), () => TutorialPanel.Open(false));
+        UIFactory.Button(cover.transform, "QUIT", new Vector2(124, -126), new Vector2(244, 68), new Color32(51, 72, 102, 255), Quit);
 
         // every random event, in the order the days bring them in (3 rows of 4)
         var events = EventInfo.All;
@@ -45,16 +45,16 @@ public class MenuBootstrap : MonoBehaviour
         for (int i = 0; i < events.Length; i++)
         {
             int col = i % perRow, row = i / perRow;
-            float x = (col - (perRow - 1) * 0.5f) * 255f;
-            float y = -262f - row * 56f;
+            float x = (col - (perRow - 1) * 0.5f) * 299f;
+            float y = -219f - row * 71f;
             var chip = UIFactory.Card(cover.transform, events[i].Name, new Color32(28, 45, 66, 255),
-                new Vector2(x, y), new Vector2(241, 48), false);
+                new Vector2(x, y), new Vector2(287, 65), false);
             var icon = UIFactory.Panel(chip.transform, "Event icon", Color.white, center, center, center,
-                new Vector2(-92, 0), new Vector2(26, 26));
+                new Vector2(-109, 0), new Vector2(28, 28));
             icon.sprite = PixelArt.Get(events[i].Icon);
             icon.preserveAspect = true;
-            UIFactory.Label(chip.transform, "Event name", events[i].Name, 19, new Color32(190, 214, 233, 255), TextAnchor.MiddleLeft,
-                center, center, center, new Vector2(19, 0), new Vector2(173, 40));
+            UIFactory.Label(chip.transform, "Event name", events[i].Name, 21, new Color32(190, 214, 233, 255), TextAnchor.MiddleLeft,
+                center, center, center, new Vector2(35, 0), new Vector2(215, 58));
         }
 
         bool eventTest = DebugTools.HasArg("-eventtest");
