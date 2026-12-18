@@ -21,41 +21,25 @@ public class MenuBootstrap : MonoBehaviour
         menuRoot = root;
         Instance = this;
         UIFactory.Stretch(root, "Bg", new Color32(14, 23, 38, 255), false);
+        MenuBackdrop.Create(root); // soap bubbles rising, clothes tumbling by
 
-        var cover = UIFactory.Card(root, "Shift selection", new Color32(21, 34, 53, 255), Vector2.zero, new Vector2(1120, 820), false);
+        var cover = UIFactory.Card(root, "Shift selection", new Color32(21, 34, 53, 255), Vector2.zero, new Vector2(1500, 900), false);
         var center = Vector2.one * 0.5f;
         var mark = UIFactory.Panel(cover.transform, "Washer", Color.white, center, center, center,
-            new Vector2(0, 263), new Vector2(106, 106));
+            new Vector2(0, 270), new Vector2(150, 150));
         mark.sprite = PixelArt.Get("washer");
         mark.preserveAspect = true;
+        var spin = ThirdPartyArt.TryGetAnim("washer"); // the drum turning
+        UIFrames.On(mark, spin, 8f, 0f);
 
-        var title = UIFactory.Label(cover.transform, "Title", "OVERWASHED", 112, new Color32(214, 242, 250, 255), TextAnchor.MiddleCenter,
-            center, center, center, new Vector2(0, 141), new Vector2(1060, 135));
-        title.fontStyle = FontStyle.Bold;
-        UIFactory.Label(cover.transform, "Subtitle", "A chaotic laundromat", 34, new Color32(182, 205, 224, 255), TextAnchor.MiddleCenter,
-            center, center, center, new Vector2(0, 51), new Vector2(800, 48));
+        UIWaveTitle.Create((RectTransform)cover.transform, "OVERWASHED", 150, new Color32(214, 242, 250, 255), new Vector2(0, 95));
+        var subtitle = UIFactory.Label(cover.transform, "Subtitle", "A chaotic laundromat", 42, new Color32(182, 205, 224, 255), TextAnchor.MiddleCenter,
+            center, center, center, new Vector2(0, -15), new Vector2(900, 60));
 
-        UIFactory.Button(cover.transform, "START SHIFT", new Vector2(0, -77), new Vector2(472, 82), new Color32(32, 137, 113, 255), StartGame);
-        UIFactory.Button(cover.transform, "TUTORIAL", new Vector2(-122, -179), new Vector2(224, 66), new Color32(51, 72, 102, 255), () => TutorialPanel.Open(false));
-        UIFactory.Button(cover.transform, "QUIT", new Vector2(122, -179), new Vector2(224, 66), new Color32(51, 72, 102, 255), Quit);
+        UIFactory.Button(cover.transform, "START", new Vector2(0, -155), new Vector2(560, 100), new Color32(32, 137, 113, 255), StartGame);
+        UIFactory.Button(cover.transform, "TUTORIAL", new Vector2(-145, -290), new Vector2(270, 80), new Color32(51, 72, 102, 255), () => TutorialPanel.Open(false));
+        UIFactory.Button(cover.transform, "QUIT", new Vector2(145, -290), new Vector2(270, 80), new Color32(51, 72, 102, 255), Quit);
 
-        // every random event, in the order the days bring them in (3 rows of 4)
-        var events = EventInfo.All;
-        const int perRow = 4;
-        for (int i = 0; i < events.Length; i++)
-        {
-            int col = i % perRow, row = i / perRow;
-            float x = (col - (perRow - 1) * 0.5f) * 255f;
-            float y = -262f - row * 56f;
-            var chip = UIFactory.Card(cover.transform, events[i].Name, new Color32(28, 45, 66, 255),
-                new Vector2(x, y), new Vector2(241, 48), false);
-            var icon = UIFactory.Panel(chip.transform, "Event icon", Color.white, center, center, center,
-                new Vector2(-92, 0), new Vector2(26, 26));
-            icon.sprite = PixelArt.Get(events[i].Icon);
-            icon.preserveAspect = true;
-            UIFactory.Label(chip.transform, "Event name", events[i].Name, 19, new Color32(190, 214, 233, 255), TextAnchor.MiddleLeft,
-                center, center, center, new Vector2(19, 0), new Vector2(173, 40));
-        }
 
         bool eventTest = DebugTools.HasArg("-eventtest");
         if (eventTest || DebugTools.HasArg("-autoshot") || DebugTools.HasArg("-playtest") || DebugTools.HasArg("-selftest") || DebugTools.HasArg("-dayshot"))
@@ -74,7 +58,7 @@ public class MenuBootstrap : MonoBehaviour
     private void OnDestroy() { if (Instance == this) Instance = null; }
 
     /// <summary>Screenshots: the day select over this menu.</summary>
-    public DaySelectPanel OpenDays() => DaySelectPanel.Open(menuRoot);
+    public DaySelectPanel OpenDays() => DaySelectPanel.OpenFresh(menuRoot);
 
     private void Update()
     {
@@ -86,7 +70,7 @@ public class MenuBootstrap : MonoBehaviour
     private void StartGame()
     {
         if (DaySelectPanel.IsOpen) return;
-        DaySelectPanel.Open(menuRoot);
+        DaySelectPanel.OpenFresh(menuRoot);
     }
 
     private void Quit()

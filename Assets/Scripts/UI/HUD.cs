@@ -292,15 +292,13 @@ public class HUD : MonoBehaviour
     {
         var dim = UIFactory.Stretch(root, "PausePanel", new Color(0f, 0f, 0f, 0.7f), true);
         pausePanel = dim.gameObject;
-        var box = UIFactory.Card(dim.transform, "Box", new Color(0.16f, 0.13f, 0.22f, 0.98f), new Vector2(0, 20), new Vector2(1100, 620));
+        var box = UIFactory.Card(dim.transform, "Box", new Color(0.16f, 0.13f, 0.22f, 0.98f), new Vector2(0, 20), new Vector2(1100, 340));
         UIFactory.Label(box.transform, "Title", "PAUSED", 80, Color.white, TextAnchor.MiddleCenter,
             new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(800, 110));
-        UIFactory.Label(box.transform, "Recipes", RecipeText(), 28, Info, TextAnchor.UpperLeft,
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(900, 250));
-        UIFactory.Button(box.transform, "Resume", new Vector2(-340, -220), new Vector2(300, 84), new Color(0.25f, 0.6f, 0.35f), TogglePause);
+        UIFactory.Button(box.transform, "Resume", new Vector2(-340, -70), new Vector2(300, 84), new Color(0.25f, 0.6f, 0.35f), TogglePause);
         // game is already paused here, so the tutorial must not touch the time scale
-        UIFactory.Button(box.transform, "Tutorial", new Vector2(0, -220), new Vector2(300, 84), new Color(0.3f, 0.45f, 0.7f), () => TutorialPanel.Open(false));
-        UIFactory.Button(box.transform, "Main Menu", new Vector2(340, -220), new Vector2(300, 84), new Color(0.6f, 0.32f, 0.32f), GoToMenu);
+        UIFactory.Button(box.transform, "Tutorial", new Vector2(0, -70), new Vector2(300, 84), new Color(0.3f, 0.45f, 0.7f), () => TutorialPanel.Open(false));
+        UIFactory.Button(box.transform, "Main Menu", new Vector2(340, -70), new Vector2(300, 84), new Color(0.6f, 0.32f, 0.32f), GoToMenu);
         pausePanel.SetActive(false);
     }
 
@@ -884,12 +882,14 @@ public class HUD : MonoBehaviour
         var om = OrderManager.Instance;
         float ratio = om != null ? om.AverageLeadRatio() : 0f;
         string pace = ratio > 0f ? $"Average order took <b>{ratio:0.0}x</b> the ideal time  (pace x{om.Pace:0.00})\n" : "";
+        int open = om != null ? om.ActiveOrders.Count : 0;
+        // what happened to the orders, then where the money came from and went (earned today = money in - money out)
         string stats =
-            $"Clothes delivered:  <color=#7CF080>{gm.ClothesDelivered}</color>   (late: {gm.LateDeliveries})\n" +
-            $"Repairs made:  <color=#C8A0FF>{gm.Repairs}</color>     Clothes ruined:  <color=#FF7A70>{gm.ClothesRuined}</color>\n" +
-            $"Handed back unfinished:  <color=#FFCC60>{gm.ClothesReturned}</color>     gave up in line:  <color=#FFCC60>{gm.CustomersLost}</color>\n" +
-            $"Tips from on-time streaks:  <color=#FFCC40>${gm.TipsEarned}</color>   (best streak: x{gm.BestStreak})\n" +
-            $"Money spent in the shop / on staff:  ${gm.MoneySpent}\n";
+            $"<b>Clothes</b>  <color=#7CF080>{gm.ClothesDelivered} done</color> (late {gm.LateDeliveries})   <color=#FFCC60>{gm.ClothesReturned} handed back</color>   <color=#FF7A70>{gm.ClothesRuined} ruined</color>\n" +
+            $"<b>Customers</b>  <color=#FFCC60>{open} still waiting at closing   {gm.CustomersLost} gave up in line</color>\n" +
+            $"<b>Money in</b>  <color=#7CF080>+${gm.IncomePay} pay   +${gm.TipsEarned} tips</color> (best streak x{gm.BestStreak})\n" +
+            $"<b>Money out</b>  <color=#FF7A70>-${gm.Refunds} refunds   -${gm.Supplies} bags</color>\n" +
+            $"<color=#AFC0D8>Shop -${gm.ShopBuys}   Wages -${gm.Wages}   (no effect on stars)</color>\n";
 
         var day = GameData.Day;
         if (day == null)

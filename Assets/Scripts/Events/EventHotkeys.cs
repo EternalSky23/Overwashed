@@ -2,13 +2,13 @@ using UnityEngine;
 
 /// <summary>
 /// Number keys start the random events at once, for testing and for showing them off: key N starts event N in the
-/// order of <see cref="EventInfo.All"/> (the order of the event chips on the main menu, which show the keys):
+/// order of <see cref="EventInfo.All"/> (the tutorial's last page lists the keys):
 /// 1-9, then 0 = 10, - = 11, = = 12 (the number pad works too). Works in every build while
 /// <see cref="BalanceConfig.eventHotkeys"/> is on.
 /// </summary>
 public class EventHotkeys : MonoBehaviour
 {
-    /// <summary>The key label for event number i (0-based), as the menu chips show it.</summary>
+    /// <summary>The key label for event number i (0-based), as the tutorial shows it.</summary>
     public static string KeyLabel(int i) => i < 9 ? (i + 1).ToString() : i == 9 ? "0" : i == 10 ? "-" : "=";
 
     private static readonly KeyCode[][] Keys =

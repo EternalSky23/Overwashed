@@ -302,7 +302,7 @@ public class Customer : MonoBehaviour
             hands.Carry(pickup.transform, pickup.SetSorting, ClothBase.Size);
             if (refund > 0)
             {
-                if (GameManager.Instance != null) GameManager.Instance.ModifyCash(-refund);
+                if (GameManager.Instance != null) GameManager.Instance.PayRefund(refund);
                 FloatingText.Spawn(transform.position + Vector3.up * 1.2f, $"-${refund}", HUD.Bad, 1.4f);
                 AudioManager.Play(AudioManager.Sfx.Ruined, 0.5f, 1.2f);
             }

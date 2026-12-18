@@ -118,7 +118,11 @@ public static class UIFactory
 public class HoverGrow : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
 {
     public RectTransform Edge;
-    private float target = 1f;
+    /// <summary>Picked with the keyboard: grows like under the mouse (lists where mouse and keys pick the same thing).</summary>
+    public bool Selected;
+    /// <summary>Called when the mouse comes over it (so a list can move its selection there).</summary>
+    public System.Action OnHover;
+    private bool hovered;
     private float press;
     private Vector2 basePos;
     private RectTransform rt;
@@ -138,13 +142,14 @@ public class HoverGrow : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         basePos = pos;
     }
 
-    public void OnPointerEnter(PointerEventData e) { if (sel == null || sel.interactable) target = 1.05f; }
-    public void OnPointerExit(PointerEventData e) { target = 1f; press = 0f; }
+    public void OnPointerEnter(PointerEventData e) { if (sel == null || sel.interactable) hovered = true; OnHover?.Invoke(); }
+    public void OnPointerExit(PointerEventData e) { hovered = false; press = 0f; }
     public void OnPointerDown(PointerEventData e) { if (sel == null || sel.interactable) press = 4f; }
     public void OnPointerUp(PointerEventData e) { press = 0f; }
 
     private void Update()
     {
+        float target = hovered || Selected ? 1.05f : 1f;
         float s = Mathf.Lerp(rt.localScale.x, target, Time.unscaledDeltaTime * 14f);
         rt.localScale = new Vector3(s, s, 1f);
         rt.anchoredPosition = basePos + new Vector2(0f, -press);

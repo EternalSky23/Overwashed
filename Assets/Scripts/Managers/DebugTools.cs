@@ -1707,9 +1707,9 @@ public class DebugTools : MonoBehaviour
         gm.Cash += 2000;
         var shop = ShopManager.Instance;
         Check("Shop: hire runner", shop.Buy(0) && shop.Staff.Count == 1);
-        Check("Shop: extra washer", shop.Buy(3) && g.WasherC != null);
-        Check("Shop: coffee corner adds patience", shop.Buy(4) && om.PatienceBonus > 0f);
-        Check("Shop: can't buy the same washer twice", !shop.Buy(3));
+        Check("Shop: extra washer", shop.Buy(2) && g.WasherC != null);
+        Check("Shop: coffee corner adds patience", shop.Buy(3) && om.PatienceBonus > 0f);
+        Check("Shop: can't buy the same washer twice", !shop.Buy(2));
 
         // ---- Runner unloads a finished machine and delivers packed clothes ----
         var o10 = om.SpawnOrder(ClothType.TShirt, false, g.Dryer);

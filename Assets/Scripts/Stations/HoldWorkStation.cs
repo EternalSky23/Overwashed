@@ -202,7 +202,7 @@ public class HoldWorkStation : Station
         int added = GameData.Balance.bagMax - BagStock;
         int cost = GameData.Balance.bagPackCost;
         BagStock = GameData.Balance.bagMax;
-        if (GameManager.Instance != null) GameManager.Instance.ModifyCash(-cost);
+        if (GameManager.Instance != null) GameManager.Instance.PaySupplies(cost);
         var at = transform.position + (Vector3)BagIconPos;
         Fx.Burst(at, new Color(0.6f, 0.9f, 0.65f), 10, 2f);
         Pop.On(bagIcon.transform, 0.3f);

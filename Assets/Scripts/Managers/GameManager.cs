@@ -25,10 +25,18 @@ public class GameManager : MonoBehaviour
     public int BestStreak = 0;
     public int ClothesReturned = 0; // handed back unfinished
     public int Repairs = 0;
-    public int MoneySpent = 0;
+    public int MoneySpent = 0;          // shop items + staff wages (ShopBuys + Wages)
 
-    /// <summary>What the shop earned today (the day's stars are rated on this).</summary>
-    public int EarnedToday => Cash - startingCash;
+    // today's money, by kind (the result screen lists these)
+    public int IncomePay;   // paid for finished clothes (+ the bonus for a full bag)
+    public int Refunds;     // paid back to customers for ruined / unfinished clothes
+    public int Supplies;    // new packs of bags
+    public int ShopBuys;    // shop items
+    public int Wages;       // staff
+
+    /// <summary>What the shop earned today: pay + tips - refunds - supplies. The day's stars are rated on this;
+    /// the shop and the staff wages do not count against it (spending is an investment, not a penalty).</summary>
+    public int EarnedToday => Cash - startingCash + ShopBuys + Wages;
     /// <summary>Stars earned so far today (0 in free play and the endless mode).</summary>
     public int StarsNow => GameData.Day != null && !GameData.Day.endless ? GameData.Day.StarsFor(EarnedToday) : 0;
 
@@ -93,6 +101,7 @@ public class GameManager : MonoBehaviour
         ClothesReturned = 0;
         Repairs = 0;
         MoneySpent = 0;
+        IncomePay = Refunds = Supplies = ShopBuys = Wages = 0;
         IsRunning = true;
     }
 
@@ -149,8 +158,15 @@ public class GameManager : MonoBehaviour
 
         Cash -= value;
         MoneySpent += value;
+        ShopBuys += value;
         return true;
     }
+
+    public void AddPay(int v) { Cash += v; IncomePay += v; }
+    public void AddTip(int v) { Cash += v; TipsEarned += v; }
+    public void PayRefund(int v) { Cash -= v; Refunds += v; }
+    public void PaySupplies(int v) { Cash -= v; Supplies += v; }
+    public void PayWage(int v) { Cash -= v; Wages += v; MoneySpent += v; }
 
     /// <summary>Shop time of day in hours (openHour at the start of the round, closeHour at the end).</summary>
     public float ShopHours

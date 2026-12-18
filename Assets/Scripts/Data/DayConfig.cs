@@ -133,20 +133,20 @@ public class DayConfig
     {
         new DayConfig
         {
-            title = "Grand Opening", intro = "T-shirts and shirts only. Learn the ropes!",
+            title = "Grand Opening", intro = "T-shirts and shirts.",
             shirtFrom = 45f, kits = true, loadScale = 0.8f,
             oneStar = 150, twoStars = 300, threeStars = 450,
         },
         new DayConfig
         {
-            title = "Sweater Weather", intro = "New: sweaters (Hand Wash).\nSome customers bring 2 clothes.\nWatch out for kids!",
+            title = "Sweater Weather", intro = "New: sweaters.\nWatch out for kids!",
             watchOut = "An overclocked machine shoots clothes out: catch them at its door!\nNano detergent: for a while, wrong steps cost no star!",
             shirtFrom = 0f, sweaterFrom = 30f, twoClothFrom = 100f, kids = true, kits = true, focus = true, overclock = true, nano = true, loadScale = 0.9f,
             oneStar = 200, twoStars = 400, threeStars = 600,
         },
         new DayConfig
         {
-            title = "Suit Up", intro = "New: suits (Dry Cleaner).\nVIP customers pay double, but they are impatient.",
+            title = "Suit Up", intro = "New: suits\nand VIPs.",
             watchOut = "A washer may foam over - the floor gets slippery!\nA lavender scent may flip your controls!",
             shirtFrom = 0f, sweaterFrom = 0f, suitFrom = 40f, twoClothFrom = 60f,
             kids = true, kits = true, vips = true, focus = true, foam = true, overclock = true, lavender = true, nano = true, loadScale = 1f,
@@ -154,7 +154,7 @@ public class DayConfig
         },
         new DayConfig
         {
-            title = "Big Bags", intro = "New: customers bring up to 3 clothes.\nAll of them go into one bag!",
+            title = "Big Bags", intro = "Up to 3 clothes\na customer.",
             watchOut = "The wiring may trip: the workshop goes dark - switch the power back on at the breaker box.\nSteam may hide the clothes: remember which is which!\nDouble-deck basket: carry up to 3 clothes for a while!",
             shirtFrom = 0f, sweaterFrom = 0f, suitFrom = 0f, twoClothFrom = 30f, threeClothFrom = 110f,
             kids = true, kits = true, vips = true, power = true, focus = true, foam = true, overclock = true, lavender = true, steam = true, nano = true, basket = true, loadScale = 1.05f,
@@ -162,7 +162,7 @@ public class DayConfig
         },
         new DayConfig
         {
-            title = "Rush Day", intro = "Everything, all day long. Good luck!",
+            title = "Rush Day", intro = "Everything!",
             watchOut = "Static: clothes stick to you - Space at a station puts the first one in!",
             shirtFrom = 0f, sweaterFrom = 0f, suitFrom = 0f, twoClothFrom = 0f, threeClothFrom = 50f,
             kids = true, kits = true, vips = true, power = true, focus = true, foam = true, overclock = true, lavender = true, steam = true, clingy = true, nano = true, basket = true, loadScale = 1.15f,

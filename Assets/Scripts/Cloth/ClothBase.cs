@@ -418,6 +418,14 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
         return d.ToString();
     }
 
+    /// <summary>What a station this cloth must never go to does to it ("Sweater shrank in the dryer!"), or null when
+    /// the cloth type has nothing special to say about the step (tutorial: the stations to stay away from).</summary>
+    public string DangerReason(ProcessStep step)
+    {
+        string r = WrongStepReason(step);
+        return r == $"{DisplayName} damaged by the {ProcessStepUtil.ShortName(step)} (wrong step)!" ? null : r;
+    }
+
     /// <summary>Flavour text when a wrong step damages this cloth. Cloth types can override it.</summary>
     protected virtual string WrongStepReason(ProcessStep step)
     {
@@ -681,7 +689,7 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     public void Deliver(int cash, int score)
     {
         if (GameManager.Instance == null) return;
-        GameManager.Instance.ModifyCash(cash);
+        GameManager.Instance.AddPay(cash);
         GameManager.Instance.ModifyScore(score);
         GameManager.Instance.ClothesDelivered++;
     }

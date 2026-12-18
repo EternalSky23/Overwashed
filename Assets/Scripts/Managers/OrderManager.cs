@@ -479,8 +479,7 @@ public class OrderManager : MonoBehaviour
                 tip = Mathf.RoundToInt(cash * TipRate(Streak));
                 if (gm != null)
                 {
-                    gm.ModifyCash(tip);
-                    gm.TipsEarned += tip;
+                    gm.AddTip(tip);
                     gm.BestStreak = Mathf.Max(gm.BestStreak, Streak);
                 }
             }
@@ -546,12 +545,12 @@ public class OrderManager : MonoBehaviour
         }
         if (gm != null)
         {
-            gm.ModifyCash(pay + tip);
+            gm.AddPay(pay);
+            gm.AddTip(tip);
             gm.ModifyScore(score);
             gm.ClothesDelivered += good;
             gm.ClothesReturned += returned;
             if (order.Late) gm.LateDeliveries++;
-            gm.TipsEarned += tip;
             if (tip > 0) gm.BestStreak = Mathf.Max(gm.BestStreak, Streak);
         }
         order.Closed = true;
@@ -566,7 +565,7 @@ public class OrderManager : MonoBehaviour
         Fx.Burst(at + Vector3.up * 0.3f, new Color(1f, 0.85f, 0.3f), 14, 3f);
         RecordPace(order);
         if (HandOver(order, bag)) return;
-        if (gm != null) gm.ModifyCash(-charge);
+        if (gm != null) gm.PayRefund(charge);
         Destroy(bag.gameObject);
     }
 
@@ -598,7 +597,7 @@ public class OrderManager : MonoBehaviour
             : $"{cloth.DisplayName} handed back unfinished. The customer gets a ${charge} refund when they collect it.", HUD.Warn);
         if (HandOver(order, cloth)) return;
         // no room (should not happen: CanDeliver is checked first): settle right away
-        if (GameManager.Instance != null) GameManager.Instance.ModifyCash(-charge);
+        if (GameManager.Instance != null) GameManager.Instance.PayRefund(charge);
         if (order.Customer != null) order.Customer.Served(null);
         Destroy(cloth.gameObject);
     }
