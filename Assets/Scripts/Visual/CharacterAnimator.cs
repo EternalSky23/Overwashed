@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// 4-direction idle / walk animation from a Townsfolk sprite sheet (see ThirdPartyArt).
+/// Four-direction idle, walk and carry visuals for Overwashed and Townsfolk character sheets.
 /// </summary>
 public class CharacterAnimator : MonoBehaviour
 {
@@ -13,6 +13,25 @@ public class CharacterAnimator : MonoBehaviour
     private float time;
     private int lastDir;
     private Sprite[,] carryFrames;
+    private bool packedArt;
+
+    // Character/characters.json uses the same top-left item anchors for all four carry sheets.
+    // Customers have walk poses only, so use the same chest position without adding fake hands.
+    internal bool PoseItem(Transform item, float baseScale, System.Action<int> sorting)
+    {
+        bool behind = lastDir == 3;
+        if (!packedArt) return false;
+        var frame = frames[lastDir, 0];
+        float x = lastDir == 1 ? 35f : lastDir == 2 ? 61f : 48f;
+        float y = lastDir == 0 ? 61f : behind ? 60f : 59f;
+        var anchor = (new Vector2(x, frame.rect.height - y) - frame.pivot) / frame.pixelsPerUnit;
+        anchor.y += BodyBob;
+        item.localPosition = anchor;
+        float scale = baseScale * 0.8f;
+        item.localScale = new Vector3(scale, scale, 1f);
+        sorting?.Invoke(behind ? 5 : 12);
+        return true;
+    }
     private Color? skin;
     private int[,] bobPixels;
     private Sprite[,] headFrames;
@@ -27,11 +46,14 @@ public class CharacterAnimator : MonoBehaviour
     /// <summary>Adds the animator if the sheet exists, otherwise returns null (keep the placeholder sprite).</summary>
     public static CharacterAnimator TryAttach(SpriteRenderer renderer, string character, float pixelsPerUnit)
     {
-        var frames = ThirdPartyArt.TryGetCharacter(character, pixelsPerUnit);
+        var packed = ThirdPartyArt.TryGetPackCharacter(renderer.gameObject, character, pixelsPerUnit, out var carrying);
+        var frames = packed ?? ThirdPartyArt.TryGetCharacter(character, pixelsPerUnit);
         if (frames == null) return null;
         var anim = renderer.gameObject.AddComponent<CharacterAnimator>();
         anim.sr = renderer;
         anim.frames = frames;
+        anim.packedArt = packed != null;
+        anim.carryFrames = carrying;
         renderer.flipX = false;
         renderer.sprite = frames[0, 0];
         return anim;
@@ -56,7 +78,7 @@ public class CharacterAnimator : MonoBehaviour
         {
             if (carryFrames == null) carryFrames = BuildCarryFrames();
             sr.sprite = carryFrames[dir, frame];
-            ShowHead(dir != 3, dir, frame); // the held item goes under the chin, the face stays visible
+            ShowHead(!packedArt && dir != 3, dir, frame); // the held item goes under the chin, the face stays visible
             return;
         }
         ShowHead(false, 0, 0);
@@ -223,11 +245,14 @@ public class CharacterAnimator : MonoBehaviour
 
     private static int TopRow(Sprite s)
     {
-        var px = Copy(s, out var get);
-        if (px == null) return 0;
-        for (int row = 0; row < 32; row++)
-            for (int x = 0; x < 32; x++)
-                if (get(x, row).a > 0) return row;
+        var tex = Readable(s.texture);
+        if (tex == null) return 0;
+        var rect = s.rect;
+        int w = (int)rect.width, h = (int)rect.height;
+        var pixels = tex.GetPixels((int)rect.x, (int)rect.y, w, h);
+        for (int row = 0; row < h; row++)
+            for (int x = 0; x < w; x++)
+                if (pixels[(h - row - 1) * w + x].a > 0) return row;
         return 0;
     }
 
@@ -249,11 +274,12 @@ public class CharacterAnimator : MonoBehaviour
         var counts = new System.Collections.Generic.Dictionary<Color32, int>();
         Color32 best = fallback;
         int bestN = 0;
-        // face area: middle of the head, rows 12-15 from the top of the 32 px frame
-        for (int py = 12; py <= 15; py++)
-            for (int px = 12; px <= 19; px++)
+        // Face area expressed in the same coordinates for both the 32 px and 96 px frames.
+        int scale = (int)r.height / 32;
+        for (int py = 12 * scale; py < 16 * scale; py++)
+            for (int px = 12 * scale; px < 20 * scale; px++)
             {
-                Color32 c = tex.GetPixel((int)r.x + px, (int)r.y + 31 - py);
+                Color32 c = tex.GetPixel((int)r.x + px, (int)r.y + (int)r.height - 1 - py);
                 if (c.a < 250 || c.r + c.g + c.b < 120) continue; // skip outline / eyes
                 counts.TryGetValue(c, out int n);
                 counts[c] = ++n;

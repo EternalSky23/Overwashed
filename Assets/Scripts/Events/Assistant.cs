@@ -71,7 +71,10 @@ public class Assistant : MonoBehaviour
 
     private void Animate(bool moving)
     {
-        if (anim != null) anim.Set(lastMove, moving);
+        if (anim == null) return;
+        anim.Carrying = carrying != null;
+        anim.Set(lastMove, moving);
+        if (carrying != null) anim.PoseItem(carrying.transform, ClothBase.Size, carrying.SetSorting);
     }
 
     // ---------------- Folder ----------------

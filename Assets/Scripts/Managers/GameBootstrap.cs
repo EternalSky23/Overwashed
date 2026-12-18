@@ -236,15 +236,12 @@ public class GameBootstrap : MonoBehaviour
         float cx = r.center.x;
         Deco("FrontFloor", "floor_front", new Vector2(cx, r.yMin + 4.6f), -100);
         Deco("FrontWall", "wall_front", new Vector2(cx, r.yMax - 0.55f), -99);
-        // on the wall, clear of the door (middle): windows, a poster, a clock, the price board, lamps
+        // on the wall, clear of the door (middle): windows, clock and price board
         float wy = r.yMax - 0.5f;
-        Deco("WallLamp", "deco_lamp", new Vector2(cx - 9.3f, wy), -98);
         Deco("WallWindow", "deco_window", new Vector2(cx - 6.6f, wy), -98);
         Deco("WallWindow", "deco_window", new Vector2(cx - 4.0f, wy), -98);
-        Deco("WallPoster", "deco_poster", new Vector2(cx - 1.65f, wy), -98);
-        WallClock.Create(new Vector2(cx + 5.9f, wy));
-        Deco("PriceBoard", "deco_prices", new Vector2(cx + 7.8f, wy), -98);
-        Deco("WallLamp", "deco_lamp", new Vector2(cx + 9.4f, wy), -98);
+        WallClock.Create(new Vector2(cx + 4.3f, wy));
+        Deco("PriceBoard", "deco_prices", new Vector2(cx + 6.9f, wy), -98);
         // street entrance in the bottom wall, the doorway up into the workshop in the middle of the back wall
         Walls(r, RoomManager.Entrance.x, EntranceGap, RoomManager.FrontDoor.x, RoomManager.RoomDoorGap);
 
@@ -276,19 +273,19 @@ public class GameBootstrap : MonoBehaviour
         var r = RoomManager.BackBounds;
         Deco("Floor", "floor", new Vector2(r.center.x, -1f), -100);
         Deco("Wall", "wall", new Vector2(r.center.x, 4f), -99);
-        // on the tiles, in the upper part (the machines' hints are on the lower part): supplies over the washers,
-        // windows, the clock, a notice board right of the rack
-        float wy = 4.12f;
-        Deco("WallShelf", "deco_shelf", new Vector2(-6.4f, wy), -98);
-        Deco("WallWindow", "deco_window", new Vector2(-2.3f, wy), -98);
-        WallClock.Create(new Vector2(2.4f, wy));
-        Deco("WallWindow", "deco_window", new Vector2(4.9f, wy), -98);
-        Deco("NoticeBoard", "deco_notice", new Vector2(8.4f, wy), -98);
+        // Keep the left windows together, with the shelf to the right of the clock.
+        float wy = 4.06f;
+        Deco("WallShelf", "deco_shelf", new Vector2(6.8f, wy), -98, 0.88f);
+        Deco("WallWindow", "deco_window", new Vector2(-6.4f, wy), -98);
+        WallClock.Create(new Vector2(4.3f, wy));
+        Deco("WallWindow", "deco_window", new Vector2(-3.8f, wy), -98);
         Walls(r, RoomManager.BackDoor.x, RoomManager.RoomDoorGap, null, 0f);
         // the opening in the middle of the bottom wall leads straight down through the swing door to the front desk
         Deco("DoorMat", "doormat", new Vector2(RoomManager.BackDoor.x, r.yMin + 0.32f), -98);
-        // a drain in the floor, on the walkway below the washers: spilled foam runs down it
-        Deco("FloorDrain", "floor_drain", FoamBurst.Drain, -98);
+        // Match RandomEventManager: free play allows every event.
+        var day = GameData.Day;
+        if (day == null || day.Allows(RandomEventManager.EventKind.Foam))
+            Deco("FloorDrain", "floor_drain", FoamBurst.Drain, -98);
     }
 
     private static GameObject MakeWall(Vector2 pos, Vector2 size)

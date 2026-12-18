@@ -108,6 +108,7 @@ public class HandCarry : MonoBehaviour
             if (handL.enabled) handL.enabled = handR.enabled = false;
             return;
         }
+        if (anim != null && anim.PoseItem(item, baseScale, setSorting)) return;
         float dy;
         if (anim != null) dy = anim.BodyBob;
         else { bob = moving ? bob + Time.deltaTime * 14f : 0f; dy = moving ? -Mathf.Abs(Mathf.Sin(bob)) * 0.04f : 0f; }

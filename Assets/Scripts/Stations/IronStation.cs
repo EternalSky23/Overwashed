@@ -17,6 +17,7 @@ public class IronStation : Station
     // team art: the cloth lies flat on the board and the iron glides over it while E is held
     private const float FlatY = 0.62f;
     private SpriteRenderer iron;
+    private Sprite workingBoard, idleBoard;
     private Vector2 ironRest, boardTop;
     private float glide;
     private bool holding;
@@ -43,6 +44,9 @@ public class IronStation : Station
             iron.transform.localPosition = ironRest;
             iron.sprite = ironSprite;
             iron.sortingOrder = 9; // over the cloth (5) and its stain / stars (6-8)
+            workingBoard = body.sprite;
+            idleBoard = ThirdPartyArt.IronIdle(workingBoard);
+            RefreshIronBody();
         }
         else slot = AddSlot(new Vector2(-0.15f, 0.05f), new Vector2(0f, 0.8f), 1.4f);
         slot.Bar.SetZone(zoneMin, zoneMax);
@@ -168,7 +172,16 @@ public class IronStation : Station
             glide = 0f;
             iron.transform.localPosition = Vector2.MoveTowards(pos, ironRest, Time.deltaTime * 4f);
         }
+        RefreshIronBody();
         float heat = holding ? Mathf.Clamp01(slot.Progress / Mathf.Max(0.01f, zoneMax)) : 0f;
         iron.color = Color.Lerp(Color.white, new Color(1f, 0.55f, 0.45f), heat * heat * 0.8f);
+    }
+
+    private void RefreshIronBody()
+    {
+        if (idleBoard == null) return;
+        bool parked = slot.IsEmpty && ((Vector2)iron.transform.localPosition - ironRest).sqrMagnitude < 0.0001f;
+        body.sprite = parked ? idleBoard : workingBoard;
+        iron.enabled = !parked;
     }
 }
