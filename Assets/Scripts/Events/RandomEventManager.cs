@@ -19,9 +19,14 @@ using UnityEngine;
 ///  - Nano detergent: (good, timed) wrong steps cost no star for a while.
 ///  - Double basket : (good, timed) each player can carry up to 3 clothes for a while.
 ///
-/// Every event has a minimum gap (BalanceConfig), events never come closer than 12 s to each other,
-/// and they are postponed while the player load (OrderManager.Load) is above eventMaxLoad, so a rush
-/// hour is not made impossible by a pile of events on top.
+/// The event director decides WHEN and WHICH (all numbers in BalanceConfig):
+///  - when: a random roll at about one event per eventMeanGap seconds, times the day's intensity (eventIntensity:
+///    busy from the start, busier towards closing time); never in the first eventWarmup seconds, never closer than
+///    eventMinSpacing to the last event.
+///  - which: a weighted draw. Weight = base weight (eventWeights, all 1 by default) x freshness (not happened yet today: eventUnseenBonus; each time it happens: x eventRepeatFactor, which
+///    wears off after eventForgetTime seconds). An event also waits eventCooldownShare of its gap after it happened.
+///  - bad events wait while the player load (OrderManager.Load) is above eventMaxLoad, so a rush hour is not made
+///    impossible by a pile of events on top.
 /// </summary>
 public class RandomEventManager : MonoBehaviour
 {
@@ -58,7 +63,10 @@ public class RandomEventManager : MonoBehaviour
     private Vector2[] floorPoints;
     private List<Station> stations;
     private readonly Dictionary<EventKind, float> timers = new Dictionary<EventKind, float>();
-    private float sinceLastEvent;
+    private readonly Dictionary<EventKind, float> repeats = new Dictionary<EventKind, float>();
+    private readonly Dictionary<EventKind, int> fired = new Dictionary<EventKind, int>();
+    private float sinceLastEvent, retry;
+    private bool eventDue;
     private readonly List<UpgradeKit> floorKits = new List<UpgradeKit>();
 
     /// <summary>Turn off automatic events (used by the scripted playtest).</summary>
@@ -72,19 +80,8 @@ public class RandomEventManager : MonoBehaviour
         entrance = entrancePos;
         floorPoints = backRoomFloorPoints;
         stations = allStations;
-        // first occurrence: somewhere after one gap (with a bit of randomness)
-        timers[EventKind.Kid] = B.kidGap * Random.Range(0.8f, 1.2f);
-        timers[EventKind.Kit] = B.kitGap * Random.Range(0.8f, 1.2f);
-        timers[EventKind.Vip] = B.vipGap * Random.Range(1.2f, 1.5f);
-        timers[EventKind.Power] = B.powerGap * Random.Range(0.6f, 0.9f);
-        timers[EventKind.Focus] = B.focusGap * Random.Range(0.6f, 0.9f);
-        timers[EventKind.Foam] = B.foamGap * Random.Range(0.6f, 0.9f);
-        timers[EventKind.Overclock] = B.overclockGap * Random.Range(0.6f, 0.9f);
-        timers[EventKind.Lavender] = B.lavenderGap * Random.Range(0.6f, 0.9f);
-        timers[EventKind.Steam] = B.steamGap * Random.Range(0.6f, 0.9f);
-        timers[EventKind.Static] = B.staticGap * Random.Range(0.6f, 0.9f);
-        timers[EventKind.Nano] = B.nanoGap * Random.Range(0.35f, 0.5f);
-        timers[EventKind.Basket] = B.basketGap * Random.Range(0.7f, 0.85f);
+        foreach (var k in EventOrder) { timers[k] = 0f; repeats[k] = 0f; fired[k] = 0; }
+        sinceLastEvent = 0f; eventDue = false; retry = 0f;
     }
 
     private void OnDestroy()
@@ -124,32 +121,128 @@ public class RandomEventManager : MonoBehaviour
 
         float dt = Time.deltaTime;
         AdvanceEffect(dt);
-        if (!AutoEvents || dt <= 0f) return;
+        if (dt <= 0f) return;
         sinceLastEvent += dt;
-
-        foreach (var k in EventOrder) timers[k] -= dt;
-
-        if (sinceLastEvent < 12f) return;
-        float load = OrderManager.Instance != null ? OrderManager.Instance.Load : 0f;
-
         foreach (var k in EventOrder)
         {
-            if (timers[k] > 0f) continue;
-            if (GameData.Day != null && !GameData.Day.Allows(k)) continue; // not today
-            bool hasTimedEffect = k == EventKind.Nano || k == EventKind.Basket;
-            if (hasTimedEffect && ActiveEffect.HasValue) continue;
-            // good events (kit, focus time, nano, basket ...) are allowed during a rush, bad ones wait
-            if (k != EventKind.Kit && k != EventKind.Focus && k != EventKind.Overclock && k != EventKind.Static &&
-                k != EventKind.Nano && k != EventKind.Basket && load > B.eventMaxLoad) continue;
-            bool fired = Fire(k);
-            timers[k] = !fired && k == EventKind.Foam ? 3f : Gap(k) * Random.Range(1f, 1.4f);
-            if (fired)
-            {
-                sinceLastEvent = 0f;
-                Debug.Log($"[EVENT] {k} at {GameManager.Instance.Elapsed:0}s (load {load:0.00})");
-                break;
-            }
+            timers[k] -= dt;                                                        // per-event cooldown
+            repeats[k] = Mathf.Max(0f, repeats[k] - dt / B.eventForgetTime);         // repeats wear off
         }
+        if (!AutoEvents) return;
+        if (GameManager.Instance.Elapsed < B.eventWarmup || sinceLastEvent < B.eventMinSpacing) return;
+
+        // the event clock: a random roll at a rate that follows the day (quiet start, busy close) ...
+        if (!eventDue && Random.value < dt * Intensity / B.eventMeanGap) eventDue = true;
+        if (!eventDue) return;
+        // ... then, once due, the director picks one (tried twice a second until one can happen)
+        retry -= dt;
+        if (retry > 0f) return;
+        retry = 0.5f;
+        if (PickAndFire()) eventDue = false;
+    }
+
+    // ---------------- The event director ----------------
+
+    /// <summary>How far into the day we are: 0 = opening, 1 = closing time (Endless: ramps up over eventEndlessRamp).</summary>
+    public float DayProgress
+    {
+        get
+        {
+            var gm = GameManager.Instance;
+            if (gm == null) return 0f;
+            float len = gm.Endless ? B.eventEndlessRamp : gm.RoundLength;
+            return len > 0f ? Mathf.Clamp01(gm.Elapsed / len) : 0f;
+        }
+    }
+
+    /// <summary>The event rate multiplier right now (eventIntensity: start / middle / closing time).</summary>
+    public float Intensity => EventWeight.Curve3(B.eventIntensity.x, B.eventIntensity.y, B.eventIntensity.z, DayProgress);
+
+    /// <summary>How many times an event happened today.</summary>
+    public int TimesFired(EventKind k) => fired.TryGetValue(k, out int n) ? n : 0;
+
+    /// <summary>The weight of an event right now (0 when it can't happen now) - its chance is its share of the sum.</summary>
+    public float WeightNow(EventKind k)
+    {
+        float load = OrderManager.Instance != null ? OrderManager.Instance.Load : 0f;
+        return CanPick(k, load) ? Weight(WeightOf(k), TimesFired(k), repeats[k], B) : 0f;
+    }
+
+    /// <summary>
+    /// The director's formula: base weight x freshness. Freshness: never happened today =
+    /// eventUnseenBonus; after that eventRepeatFactor ^ (recent repeats), where each repeat is forgotten after
+    /// eventForgetTime seconds - so what came a lot lately gets rarer, and what hasn't come gets likelier.
+    /// </summary>
+    public static float Weight(EventWeight w, int timesFired, float recentRepeats, BalanceConfig b)
+    {
+        if (w == null) return 0f;
+        float fresh = timesFired == 0 ? b.eventUnseenBonus : Mathf.Pow(b.eventRepeatFactor, recentRepeats);
+        return Mathf.Max(0f, w.weight) * fresh;
+    }
+
+    private static EventWeight WeightOf(EventKind k)
+    {
+        if (B.eventWeights != null) foreach (var w in B.eventWeights) if (w != null && w.kind == k) return w;
+        foreach (var w in EventWeight.Defaults()) if (w.kind == k) return w; // not in the asset: the default
+        return null;
+    }
+
+    private bool CanPick(EventKind k, float load)
+    {
+        if (timers[k] > 0f) return false;                                         // its cooldown
+        if (GameData.Day != null && !GameData.Day.Allows(k)) return false;        // not today
+        if ((k == EventKind.Nano || k == EventKind.Basket) && ActiveEffect.HasValue) return false;
+        // good events (kit, focus time, nano, basket ...) are allowed during a rush, bad ones wait
+        bool good = k == EventKind.Kit || k == EventKind.Focus || k == EventKind.Overclock || k == EventKind.Static ||
+                    k == EventKind.Nano || k == EventKind.Basket;
+        return good || load <= B.eventMaxLoad;
+    }
+
+    private readonly List<EventKind> pickKinds = new List<EventKind>();
+    private readonly List<float> pickWeights = new List<float>();
+
+    /// <summary>A weighted draw among the events that can happen now; one that can't start after all (no running
+    /// washer for the foam ...) is dropped and the draw goes again.</summary>
+    private bool PickAndFire()
+    {
+        float load = OrderManager.Instance != null ? OrderManager.Instance.Load : 0f;
+        float p = DayProgress;
+        pickKinds.Clear(); pickWeights.Clear();
+        float sum = 0f;
+        foreach (var k in EventOrder)
+        {
+            if (!CanPick(k, load)) continue;
+            float w = Weight(WeightOf(k), TimesFired(k), repeats[k], B);
+            if (w <= 0f) continue;
+            pickKinds.Add(k); pickWeights.Add(w); sum += w;
+        }
+        while (pickKinds.Count > 0)
+        {
+            float r = Random.value * sum;
+            int i = 0;
+            for (; i < pickKinds.Count - 1; i++) { r -= pickWeights[i]; if (r <= 0f) break; }
+            var k = pickKinds[i];
+            if (Fire(k))
+            {
+                Debug.Log($"[EVENT] {k} at {GameManager.Instance.Elapsed:0}s (day {p:P0}, load {load:0.00}, " +
+                          $"chance {pickWeights[i] / sum:P0}, {TimesFired(k)} before today)");
+                Record(k);
+                return true;
+            }
+            timers[k] = 3f; // couldn't start (nothing to do it to): ask again a bit later
+            sum -= pickWeights[i];
+            pickKinds.RemoveAt(i); pickWeights.RemoveAt(i);
+        }
+        return false;
+    }
+
+    /// <summary>An event happened: start its cooldown and count it (it gets rarer for a while).</summary>
+    private void Record(EventKind k)
+    {
+        fired[k] = TimesFired(k) + 1;
+        repeats[k] += 1f;
+        timers[k] = Gap(k) * B.eventCooldownShare;
+        sinceLastEvent = 0f;
     }
 
     public bool Fire(EventKind k)
@@ -168,6 +261,40 @@ public class RandomEventManager : MonoBehaviour
             case EventKind.Static: return StartStatic();
             case EventKind.Nano: return StartEffect(k, B.nanoDuration);
             case EventKind.Basket: return StartEffect(k, B.basketDuration);
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Start an event right now, whatever the day and the shop look like (the number keys, for testing and demos):
+    /// skips the "only when it matters" checks; a timed helper effect replaces the one going on. False when it
+    /// really can't happen (e.g. the same event is already on, or there is no washer in this day's shop).
+    /// </summary>
+    public bool ForceFire(EventKind k)
+    {
+        if (!ForceStart(k)) return false;
+        Record(k); // counts like any other event: the director makes it rarer for a while
+        return true;
+    }
+
+    private bool ForceStart(EventKind k)
+    {
+        switch (k)
+        {
+            case EventKind.Kid: return SpawnKid() != null;
+            case EventKind.Kit: return SpawnKit() != null;
+            case EventKind.Vip: return SpawnVip() != null;
+            case EventKind.Power: return CutPower(true);
+            case EventKind.Focus: return StartFocus(true);
+            case EventKind.Foam: return SpawnFoam(true) != null;
+            case EventKind.Overclock: return StartOverclock(true) != null;
+            case EventKind.Lavender: return StartLavender(true);
+            case EventKind.Steam: return StartSteam(true);
+            case EventKind.Static: return StartStatic(true);
+            case EventKind.Nano:
+            case EventKind.Basket:
+                ClearEffect();
+                return StartEffect(k, k == EventKind.Nano ? B.nanoDuration : B.basketDuration);
         }
         return false;
     }

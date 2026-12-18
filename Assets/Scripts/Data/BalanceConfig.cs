@@ -99,7 +99,7 @@ public class BalanceConfig : ScriptableObject
     [Tooltip("Seconds of holding E to open a new pack.")]
     public float bagRefillTime = 1.5f;
 
-    [Header("Orders of several clothes (packed into one bag on the Bag Rack)")]
+    [Header("Orders of several clothes (packed into one bag on the Bag Hooks)")]
     [Tooltip("From this many seconds into the day a customer may bring 2 clothes.")]
     public float twoClothAfter = 90f;
     [Range(0f, 1f)] public float twoClothChance = 0.35f;
@@ -110,7 +110,7 @@ public class BalanceConfig : ScriptableObject
     public float twoClothBonus = 0.1f;
     public float threeClothBonus = 0.2f;
     [Tooltip("An order of several clothes waits this much longer per cloth after the first (one late cloth makes " +
-             "the whole order late, and there is the Bag Rack to manage).")]
+             "the whole order late, and there is the Bag Hooks to manage).")]
     public float multiClothPatience = 0.1f;
 
     [Header("On-time streak tips")]
@@ -167,6 +167,9 @@ public class BalanceConfig : ScriptableObject
     public float powerGap = 150f;
     [Tooltip("New-player help: an arrow points at the station a carried cloth goes to next.")]
     public bool guideArrows = true;
+    [Tooltip("Number keys start the random events at once (1-9, 0, -, = in the order of the menu's event chips), in every " +
+             "build - for testing and demos. Turn off for a build players get.")]
+    public bool eventHotkeys = true;
     [Tooltip("Static cling (mixed event): at most every N seconds the players turn magnetic for staticTime seconds " +
              "and loose clothes they walk past stick to them in a chain (at most staticMax).")]
     public float staticGap = 85f;
@@ -204,6 +207,10 @@ public class BalanceConfig : ScriptableObject
     public float foamWobble = 1.4f;
     [Tooltip("Wet shoes: the players stay slippery this many seconds after stepping off the foam.")]
     public float foamWetShoes = 0.6f;
+    [Tooltip("Sliding on foam into a wall, a station or someone at least this fast (units/s) knocks the player dizzy " +
+             "for foamStunTime seconds (stars round the head, can't move or work). A slide that hits nothing is just a slide.")]
+    public float foamStunSpeed = 3.5f;
+    public float foamStunTime = 1.6f;
     [Tooltip("Foam warning: the washer bubbles and shakes this many seconds before the foam bursts out.")]
     [Min(0.5f)] public float foamWarning = 1.6f;
     [Tooltip("Focus time (good event): at most every N seconds time stands still for focusTime seconds.")]
@@ -215,6 +222,30 @@ public class BalanceConfig : ScriptableObject
     public float breakerTime = 1.2f;
     [Tooltip("Events are skipped while the player load is above this (no pile-ups during a rush).")]
     public float eventMaxLoad = 0.9f;
+
+    [Header("Event director: how often events come, and which one")]
+    [Tooltip("On average one event every N seconds at intensity 1 (a random roll, so it varies).")]
+    [Min(5f)] public float eventMeanGap = 26f;
+    [Tooltip("Events never come closer than this to each other (seconds).")]
+    public float eventMinSpacing = 12f;
+    [Tooltip("No events in the first N seconds of a day.")]
+    public float eventWarmup = 8f;
+    [Tooltip("How busy the day is with events: x = at the start, y = in the middle, z = at closing time " +
+             "(multiplies the event rate; smooth in between).")]
+    public Vector3 eventIntensity = new Vector3(1f, 1.1f, 1.3f);
+    [Tooltip("Endless mode has no closing time: it counts as 'late' after this many seconds.")]
+    public float eventEndlessRamp = 360f;
+    [Tooltip("An event that has not happened yet today is this many times as likely.")]
+    [Min(1f)] public float eventUnseenBonus = 2f;
+    [Tooltip("Each time an event happens it becomes this many times as likely (0.55 = about half as likely) ...")]
+    [Range(0.05f, 1f)] public float eventRepeatFactor = 0.55f;
+    [Tooltip("... and that wears off again: one repeat is forgotten every N seconds.")]
+    [Min(1f)] public float eventForgetTime = 120f;
+    [Tooltip("After an event, the same event waits at least this share of its gap (kidGap, foamGap ...).")]
+    [Range(0f, 2f)] public float eventCooldownShare = 0.6f;
+    [Tooltip("Per event: its base weight (all 1 = equally likely). The chance of an event = its share of the weights of " +
+             "the events that can happen now, after freshness.")]
+    public EventWeight[] eventWeights = EventWeight.Defaults();
 
     [Header("Timed helper events (nano detergent, double-deck basket)")]
     [Tooltip("Nano detergent (good event): at most every N seconds; for nanoDuration seconds wrong steps cost no star.")]
@@ -235,4 +266,31 @@ public class BalanceConfig : ScriptableObject
     public int coffeePrice = 120;
     [Tooltip("Coffee corner: customers wait this much longer.")]
     public float coffeePatienceBonus = 0.25f;
+}
+
+/// <summary>How likely one random event is, next to the others (see RandomEventManager's event director).</summary>
+[Serializable]
+public class EventWeight
+{
+    public RandomEventManager.EventKind kind;
+    [Min(0f)] public float weight = 1f;
+
+    public EventWeight() { }
+    public EventWeight(RandomEventManager.EventKind k, float w) { kind = k; weight = w; }
+
+    /// <summary>Smooth through three values: a at 0, b at 0.5, c at 1.</summary>
+    public static float Curve3(float a, float b, float c, float p)
+    {
+        p = Mathf.Clamp01(p);
+        return p < 0.5f ? Mathf.Lerp(a, b, Mathf.SmoothStep(0f, 1f, p * 2f)) : Mathf.Lerp(b, c, Mathf.SmoothStep(0f, 1f, p * 2f - 1f));
+    }
+
+    /// <summary>Every event equally likely to begin with; what they are now comes from freshness.</summary>
+    public static EventWeight[] Defaults()
+    {
+        var kinds = (RandomEventManager.EventKind[])Enum.GetValues(typeof(RandomEventManager.EventKind));
+        var all = new EventWeight[kinds.Length];
+        for (int i = 0; i < kinds.Length; i++) all[i] = new EventWeight(kinds[i], 1f);
+        return all;
+    }
 }

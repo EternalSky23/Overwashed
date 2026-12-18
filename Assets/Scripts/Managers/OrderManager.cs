@@ -352,6 +352,7 @@ public class OrderManager : MonoBehaviour
             var t = i == 0 ? type : PickType();
             bool st = i == 0 ? stained : Random.value < GameData.Cloth(t).stainChance;
             var cloth = CreateCloth(t);
+            cloth.SetColor(Random.Range(0, PixelArt.ClothColors)); // each cloth in one of its 4 colours
             cloth.SetStained(st);
             st = cloth.IsStained;
             var e = PacingModel.For(t, st);
@@ -502,7 +503,7 @@ public class OrderManager : MonoBehaviour
         Destroy(cloth.gameObject);
     }
 
-    /// <summary>The bag of an order of several clothes (all of them in it, from the Bag Rack): the done ones are
+    /// <summary>The bag of an order of several clothes (all of them in it, from the Bag Hooks): the done ones are
     /// paid now (+ the bonus when every one is done, + the streak tip when on time and nothing goes back); for the
     /// ruined / unfinished ones the customer is paid compensation when they collect the bag.</summary>
     private void DeliverBag(ClothBase bag, Vector3 at)

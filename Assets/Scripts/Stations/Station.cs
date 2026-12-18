@@ -67,7 +67,7 @@ public abstract class Station : MonoBehaviour
         // drop shadow = cheap depth
         Shadow = Fx.AddShadow(transform, new Vector2(0.08f, -size.y * 0.5f + 0.02f), size.x * 1.05f).transform;
 
-        WorldText.Create(transform, new Vector2(0f, -size.y * 0.5f - 0.22f), displayTitle, 0.28f, new Color(1f, 1f, 1f, 0.9f), 30);
+        // no name under the station: it is recognised by its picture (the order cards show the same pictures)
     }
 
     /// <summary>A box on the floor (counter, table): a thin contact band along its bottom edge instead of the round

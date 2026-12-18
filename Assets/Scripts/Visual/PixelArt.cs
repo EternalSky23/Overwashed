@@ -10,6 +10,12 @@ public static class PixelArt
 {
     private static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
 
+    /// <summary>Colours of each cloth (the team sheets have 4 of every garment).</summary>
+    public const int ClothColors = 4;
+
+    /// <summary>The art key of a cloth in one of its colours: "cloth_tshirt" (colour 0), "cloth_tshirt_c2" ...</summary>
+    public static string ClothKey(ClothType type, int color) => color <= 0 ? ClothKey(type) : ClothKey(type) + "_c" + color;
+
     public static string ClothKey(ClothType type)
     {
         switch (type)
@@ -32,6 +38,8 @@ public static class PixelArt
         if (thirdParty != null) return thirdParty;
         if (cache.TryGetValue(key, out var s) && s != null) return s;
         s = Build(key);
+        var joy = ThirdPartyArt.TryCustom(key, s); // joy's redrawn version of it, same size and pivot
+        if (joy != null) s = joy;
         cache[key] = s;
         return s;
     }
@@ -333,8 +341,46 @@ public static class PixelArt
         });
     }
 
+
+    private static readonly Dictionary<string, Sprite> iconCache = new Dictionary<string, Sprite>();
+
+    /// <summary>The sprite of a key cut down to its drawn part (no empty margin), pivot in the middle: for small
+    /// pictures in the UI, so a sprite with room around it (the drying rack) sits centred like the others.</summary>
+    public static Sprite Icon(string key)
+    {
+        if (iconCache.TryGetValue(key, out var hit) && hit != null) return hit;
+        var s = Get(key);
+        if (s == null) return null;
+        Sprite result = s;
+        try
+        {
+            var tex = CharacterAnimator.Readable(s.texture);
+            var r = s.textureRect;
+            int x0 = (int)r.x, y0 = (int)r.y, w = (int)r.width, h = (int)r.height;
+            var px = tex.GetPixels(x0, y0, w, h);
+            int minX = w, minY = h, maxX = -1, maxY = -1;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    if (px[y * w + x].a > 0.1f) { minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x); minY = Mathf.Min(minY, y); maxY = Mathf.Max(maxY, y); }
+            if (maxX >= 0 && (minX > 0 || minY > 0 || maxX < w - 1 || maxY < h - 1))
+            {
+                int cw = maxX - minX + 1, ch = maxY - minY + 1;
+                var t = new Texture2D(cw, ch, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+                t.SetPixels(tex.GetPixels(x0 + minX, y0 + minY, cw, ch));
+                t.Apply();
+                result = Sprite.Create(t, new Rect(0, 0, cw, ch), new Vector2(0.5f, 0.5f), s.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+            }
+        }
+        catch (System.Exception) { result = s; }
+        iconCache[key] = result;
+        return result;
+    }
+    /// <summary>The generated picture, whatever replaces it (tools: comparing the sizes).</summary>
+    public static Sprite Generated(string key) => Build(key);
+
     private static Sprite Build(string key)
     {
+        if (key.StartsWith("cloth_")) { var cloth = BuildClothVariant(key); if (cloth != null) return cloth; }
         if (key.StartsWith("swing_door_front_")) return SwingDoor(int.Parse(key.Substring("swing_door_front_".Length)), true);
         if (key.StartsWith("swing_door_")) return SwingDoor(int.Parse(key.Substring("swing_door_".Length)), false);
         if (key.StartsWith("entrance_door_")) return EntranceDoor(int.Parse(key.Substring("entrance_door_".Length)));
@@ -884,6 +930,31 @@ public static class PixelArt
         });
     }
 
+
+    /// <summary>
+    /// Colour variants of the clothes. A folded one ("..._folded") is the generated stack in the main colour of the
+    /// team sheet when there is one; a colour key with no team art ("cloth_tshirt_c2") falls back to the default
+    /// colour. Null: not a variant, build it the normal way.
+    /// </summary>
+    private static Sprite BuildClothVariant(string key)
+    {
+        bool folded = key.EndsWith("_folded");
+        string flat = folded ? key.Substring(0, key.Length - "_folded".Length) : key;
+        if (folded)
+        {
+            var sheet = ThirdPartyArt.TryGetIcon(flat);
+            if (sheet != null)
+            {
+                Color32 col = ThirdPartyArt.MainColor(sheet);
+                var dark = new Color32((byte)(col.r * 0.75f), (byte)(col.g * 0.75f), (byte)(col.b * 0.75f), 255);
+                return Folded(col, dark);
+            }
+        }
+        int c = flat.LastIndexOf("_c", StringComparison.Ordinal);
+        if (c > 0 && int.TryParse(flat.Substring(c + 2), out _))
+            return Get(flat.Substring(0, c) + (folded ? "_folded" : ""));
+        return null;
+    }
     private static Sprite Folded(Color32 col, Color32 dark)
     {
         // a little stack of folded clothes seen from the 3/4 view: a lit top face and a shaded front side
@@ -1128,13 +1199,39 @@ public static class PixelArt
 
     private static Sprite Star()
     {
-        return Make(7, 7, 24, p =>
+        // a classic five-pointed star like the HUD's: dark outline, yellow at the top going orange at the bottom;
+        // 15 px drawn at the old 7 px star's size
+        string[] fill =
         {
-            var y = C(255, 215, 60);
-            p.Rect(3, 0, 1, 7, y);
-            p.Rect(0, 4, 7, 1, y);
-            p.Rect(1, 1, 5, 3, y);
-            p.Set(1, 0, y); p.Set(5, 0, y);
+            "......X......",
+            ".....XXX.....",
+            ".....XXX.....",
+            "....XXXXX....",
+            "XXXXXXXXXXXXX",
+            ".XXXXXXXXXXX.",
+            "..XXXXXXXXX..",
+            "...XXXXXXX...",
+            "...XXXXXXX...",
+            "..XXXXXXXXX..",
+            "..XXXX.XXXX..",
+            ".XXX.....XXX.",
+            ".X.........X.",
+        };
+        int n = fill.Length, size = n + 2;
+        bool In(int x, int y) => x >= 0 && y >= 0 && x < n && y < n && fill[y][x] == 'X'; // y: row from the top
+        var top = C(255, 216, 66);
+        var mid = C(252, 192, 48);
+        var low = C(238, 150, 34);
+        return Make(size, size, 24f * size / 7f, p =>
+        {
+            for (int y = -1; y <= n; y++)
+                for (int x = -1; x <= n; x++)
+                {
+                    int px = x + 1, py = size - 2 - y; // to the canvas, y up
+                    if (In(x, y)) p.Set(px, py, y <= 5 ? top : y <= 8 ? mid : low);
+                    else if (In(x - 1, y) || In(x + 1, y) || In(x, y - 1) || In(x, y + 1))
+                        p.Set(px, py, Outline);
+                }
         });
     }
 
@@ -1728,7 +1825,7 @@ public static class PixelArt
         });
     }
 
-    /// <summary>The Bag Rack: a wooden bar on two legs with three hooks.</summary>
+    /// <summary>The Bag Hooks: a wooden bar on two legs with three hooks.</summary>
     private static Sprite BagRack()
     {
         return Make(36, 22, 16, p =>

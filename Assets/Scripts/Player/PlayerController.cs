@@ -177,6 +177,73 @@ public class PlayerController : MonoBehaviour
     public bool Slipping { get; private set; }
     private float slideFx, wetShoes;
 
+    /// <summary>Slid on foam into something: dizzy for a moment (can't move or work, stars circle the head).
+    /// A slide that hits nothing stays a plain slide.</summary>
+    public bool Stunned => stunLeft > 0f;
+    private float stunLeft, stunImmune;
+    private Transform stars;
+    private SpriteRenderer[] starSprites;
+
+    private void OnCollisionEnter2D(Collision2D c)
+    {
+        if (!Slipping || Stunned || stunImmune > 0f || c.collider.isTrigger) return;
+        if (c.relativeVelocity.magnitude < GameData.Balance.foamStunSpeed) return;
+        var contact = c.GetContact(0);
+        Stun(GameData.Balance.foamStunTime, contact.point, contact.normal);
+    }
+
+    /// <summary>Knock the player dizzy (also for tests).</summary>
+    public void Stun(float seconds, Vector2 at, Vector2 away)
+    {
+        EndWork();
+        stunLeft = seconds;
+        rb.velocity = away.normalized * 2.2f; // a small bounce off what they hit
+        Fx.Burst(at, new Color(1f, 0.9f, 0.4f), 8, 2.2f);
+        Fx.Burst(at, new Color(0.9f, 0.97f, 1f), 6, 1.6f);
+        AudioManager.Play(AudioManager.Sfx.PutDown, 1f, 0.4f, 0.05f); // a thud
+        if (stars == null)
+        {
+            stars = new GameObject("DizzyStars").transform;
+            stars.SetParent(transform, false);
+            starSprites = new SpriteRenderer[3];
+            for (int i = 0; i < 3; i++)
+            {
+                var s = new GameObject("Star" + i).AddComponent<SpriteRenderer>();
+                s.transform.SetParent(stars, false);
+                s.sprite = PixelArt.Get("star");
+                s.sortingOrder = 60;
+                starSprites[i] = s;
+            }
+        }
+        stars.gameObject.SetActive(true);
+        UpdateStars();
+    }
+
+    private void UpdateStars()
+    {
+        if (stars == null) return;
+        // three stars on a flat ellipse round the head; the ones at the back are smaller and dimmer
+        for (int i = 0; i < starSprites.Length; i++)
+        {
+            float a = Time.time * 7f + i * Mathf.PI * 2f / starSprites.Length;
+            float depth = Mathf.Sin(a);                                  // -1 front .. 1 back
+            starSprites[i].transform.localPosition = new Vector3(Mathf.Cos(a) * 0.36f, 0.95f + depth * 0.09f, 0f);
+            float k = 1.35f - depth * 0.35f;
+            starSprites[i].transform.localScale = new Vector3(k, k, 1f);
+            starSprites[i].transform.localRotation = Quaternion.identity; // upright (a turned pixel star breaks up)
+            starSprites[i].color = new Color(1f, 1f, 1f, 0.75f - depth * 0.25f);
+            starSprites[i].sortingOrder = depth > 0f ? 8 : 60;               // behind the head at the back
+        }
+        stars.localPosition = new Vector3(Mathf.Sin(Time.time * 3f) * 0.04f, 0f, 0f);
+    }
+
+    private void EndStun()
+    {
+        stunLeft = 0f;
+        stunImmune = 0.8f; // don't get knocked out again straight away by the same wall
+        if (stars != null) stars.gameObject.SetActive(false);
+    }
+
     private void OnDestroy()
     {
         if (Instance == this) Instance = null;
@@ -240,6 +307,19 @@ public class PlayerController : MonoBehaviour
         {
             moveInput = Vector2.zero;
             EndWork();
+            return;
+        }
+
+        if (stunImmune > 0f) stunImmune -= Time.deltaTime;
+        if (Stunned)
+        {
+            // dizzy: no walking, no work, no picking up - just the stars going round
+            stunLeft -= Time.deltaTime;
+            moveInput = Vector2.zero;
+            EndWork();
+            UpdateStars();
+            if (anim != null) anim.Set(facing, false);
+            if (stunLeft <= 0f) EndStun();
             return;
         }
 
@@ -327,6 +407,7 @@ public class PlayerController : MonoBehaviour
         if (slip > 0f) wetShoes = GameData.Balance.foamWetShoes;
         else wetShoes -= Time.fixedDeltaTime; // wet shoes: still slippery for a moment after stepping off
         Slipping = slip > 0f || wetShoes > 0f;
+        if (Stunned) { rb.velocity *= Mathf.Max(0f, 1f - 7f * Time.fixedDeltaTime); return; } // the bounce dies out
         if (Slipping)
         {
             // ice physics: the keys only push, they don't set the speed. Holding a key keeps speeding up towards a

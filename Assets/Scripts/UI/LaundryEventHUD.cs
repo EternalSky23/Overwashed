@@ -14,7 +14,7 @@ internal sealed class LaundryEventHUD
     private static readonly Color Lilac = new Color32(219, 184, 255, 255);
 
     private const int MaxCards = 3;
-    private const float CardHeight = 100f, CardGap = 8f;
+    private const float CardHeight = 72f, CardGap = 8f;
 
     private readonly CardView[] cards = new CardView[MaxCards];
     private readonly List<EventInfo.Live> live = new List<EventInfo.Live>();
@@ -60,42 +60,32 @@ internal sealed class LaundryEventHUD
         }
     }
 
-    /// <summary>One event card: icon, name, what to do, and the seconds left with a bar (timed events only).</summary>
+    /// <summary>One event card, icon only (more room): the event's picture in a square in its colour, and for the
+    /// timed events a bar under it running down. The name and what to do are on the menu's event chips.</summary>
     private sealed class CardView
     {
-        private readonly Image card, icon, accent, progress;
-        private readonly GameObject timerBadge, track;
-        private readonly Text title, instruction, clock;
+        private const float Size = 72f;
+        private readonly Image card, icon, edge, progress;
+        private readonly GameObject track;
 
         internal CardView(Transform parent, float y)
         {
             var topLeft = new Vector2(0f, 1f);
             card = UIFactory.Round(UIFactory.Panel(parent, "Event card", Surface, topLeft, topLeft, topLeft,
-                new Vector2(20f, y), new Vector2(458f, CardHeight)));
+                new Vector2(20f, y), new Vector2(Size, Size)));
             var root = card.transform;
-            var centerLeft = new Vector2(0f, 0.5f);
-            var badge = UIFactory.Round(UIFactory.Panel(root, "Icon background", new Color32(39, 58, 76, 255),
-                centerLeft, centerLeft, centerLeft, new Vector2(14f, 4f), new Vector2(56f, 56f)));
-            icon = UIFactory.Panel(badge.transform, "Event icon", Color.white, Vector2.one * 0.5f, Vector2.one * 0.5f,
-                Vector2.one * 0.5f, Vector2.zero, Vector2.one * 34f);
+            edge = UIFactory.Panel(root, "Event color", Color.white, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(2f, 2f));
+            edge.sprite = PixelArt.Get("ui_select_frame");
+            edge.type = Image.Type.Sliced;
+            edge.pixelsPerUnitMultiplier = 2.6f;
+            edge.fillCenter = false;
+            var mid = Vector2.one * 0.5f;
+            icon = UIFactory.Panel(root, "Event icon", Color.white, mid, mid, mid, new Vector2(0f, 3f), Vector2.one * 46f);
             icon.preserveAspect = true;
-            title = Label(root, "Event title", 28, Color.white, new Vector2(84f, -13f), new Vector2(280f, 34f));
-            title.fontStyle = FontStyle.Bold;
-            instruction = Label(root, "What to do", 19, Muted, new Vector2(84f, -49f), new Vector2(359f, 28f));
-
-            var tb = UIFactory.Round(UIFactory.Panel(root, "Timer badge", new Color32(39, 58, 76, 255),
-                Vector2.one, Vector2.one, Vector2.one, new Vector2(-15f, -16f), new Vector2(63f, 33f)));
-            timerBadge = tb.gameObject;
-            clock = Label(tb.transform, "Seconds left", 21, Color.white, Vector2.zero, new Vector2(63f, 33f));
-            clock.alignment = TextAnchor.MiddleCenter;
-            clock.fontStyle = FontStyle.Bold;
-
-            accent = UIFactory.Panel(root, "Event color", Color.white, Vector2.zero, Vector2.zero,
-                new Vector2(0f, 0.5f), new Vector2(17f, 12f), new Vector2(53f, 3f));
             var tr = UIFactory.Panel(root, "Progress track", new Color32(59, 78, 100, 255), Vector2.zero,
                 new Vector2(1f, 0f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            tr.rectTransform.offsetMin = new Vector2(84f, 10f);
-            tr.rectTransform.offsetMax = new Vector2(-17f, 13f);
+            tr.rectTransform.offsetMin = new Vector2(9f, 7f);
+            tr.rectTransform.offsetMax = new Vector2(-9f, 11f);
             track = tr.gameObject;
             progress = UIFactory.Stretch(tr.transform, "Progress", Color.white, false);
             card.gameObject.SetActive(false);
@@ -107,16 +97,11 @@ internal sealed class LaundryEventHUD
             if (!ev.HasValue) return;
             var e = ev.Value;
             icon.sprite = PixelArt.Get(e.Info.Icon);
-            title.text = e.Info.Name;
-            instruction.text = e.Instruction;
-            title.color = clock.color = accent.color = progress.color = e.Info.Color;
-            timerBadge.SetActive(e.Timed);
+            edge.color = progress.color = e.Info.Color;
             track.SetActive(e.Timed);
-            if (e.Timed)
-            {
-                clock.text = $"{Mathf.CeilToInt(e.Left)}s";
-                progress.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(e.Left / e.Total), 1f);
-            }
+            if (e.Timed) progress.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(e.Left / e.Total), 1f);
+            float pulse = 1f + 0.04f * Mathf.Sin(Time.unscaledTime * 5f);
+            icon.rectTransform.localScale = new Vector3(pulse, pulse, 1f);
         }
     }
 
@@ -171,7 +156,7 @@ internal sealed class LaundryEventHUD
             {
                 var cloth = player.BasketItemAt(i);
                 items[i].enabled = cloth != null;
-                if (cloth != null) items[i].sprite = PixelArt.Get(PixelArt.ClothKey(cloth.Type));
+                if (cloth != null) items[i].sprite = PixelArt.Get(cloth.ArtKey);
                 slots[i].color = i == 0 && cloth != null
                     ? new Color32(104, 78, 134, 255)
                     : new Color32(40, 53, 75, 255);

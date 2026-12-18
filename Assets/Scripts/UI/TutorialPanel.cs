@@ -95,7 +95,7 @@ public class TutorialPanel : MonoBehaviour
             {
                 new TutorialCard("Nano Detergent", "Protects clothing quality.\nFollow the recipe as usual.", "event_nano"),
                 new TutorialCard("Double-Deck Basket", "Press <b>Q</b> (<b>/</b> for P2) to stack.\nCarry 3. Extra pieces slow you.", "event_basket"),
-                new TutorialCard("Foam Apocalypse", "A bubbling washer foams over.\nThe foam is slippery: step aside!", "event_foam"),
+                new TutorialCard("Foam Apocalypse", "A bubbling washer foams over.\nSlide into something and you get dizzy!", "event_foam"),
                 new TutorialCard("Power Cut", "Machines stop, lights go out.\nHold <b>E</b> at the breaker box.", "event_blackout"),
             },
         },
@@ -279,7 +279,7 @@ public class TutorialPanel : MonoBehaviour
             case ProcessStep.MachineWash: return "Washer";
             case ProcessStep.MachineDry: return "Dryer";
             case ProcessStep.DryClean: return "Dry Cleaner";
-            case ProcessStep.AirDry: return "Drying Rack";
+            case ProcessStep.AirDry: return "Clothesline";
             case ProcessStep.HandWash: return "Hand Wash";
             case ProcessStep.Iron: return "Iron";
             case ProcessStep.Fold: return "Pack";

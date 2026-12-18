@@ -61,7 +61,7 @@ public sealed class EventInfo
         if (PowerCut.Out)
             Add(into, EventKind.Power, "Machines stopped! Hold E at the breaker box.");
         if (FoamBurst.AnyActive)
-            Add(into, EventKind.Foam, FoamBurst.AnyWarning ? "A washer is bubbling. Step away!" : "Slippery foam! It drains away.");
+            Add(into, EventKind.Foam, FoamBurst.AnyWarning ? "A washer is bubbling. Step away!" : "Slippery foam! Don't slide into things.");
         if (Kid.AnyMischief)
             Add(into, EventKind.Kid, "Press Space near the kid to shoo them.");
         var oc = events != null ? events.OverclockedMachine : null;

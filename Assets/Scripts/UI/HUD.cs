@@ -53,6 +53,8 @@ public class HUD : MonoBehaviour
         public Image Icon;
         public Text Title;
         public Text Steps;
+        public RectTransform StepRow;                          // the steps as station pictures
+        public readonly List<StepSlot> StepIcons = new List<StepSlot>();
         public Text Where;
         public RectTransform TimeFill;
         public Image TimeFillImg;
@@ -61,6 +63,16 @@ public class HUD : MonoBehaviour
         public float Y;
     }
     private readonly List<Ticket> tickets = new List<Ticket>();
+
+    // one picture in a card's step row: the station (or the cloth), a tick when done, a bar under the current one
+    private class StepSlot { public Image Icon; public Text Tick; public Image Arrow; }
+    private enum StepState { Done, Now, Later, Alert }
+    private struct StepIcon
+    {
+        public string Key; public StepState State; public bool Gap;
+        public StepIcon(string key, StepState state, bool gap = false) { Key = key; State = state; Gap = gap; }
+    }
+    private static readonly List<StepIcon> stepBuf = new List<StepIcon>();
     private readonly Dictionary<int, float> popupUntil = new Dictionary<int, float>();
     private bool listOpen;
     private Text ordersHeader;
@@ -123,8 +135,13 @@ public class HUD : MonoBehaviour
 
     public static bool OrdersPanelOpen => Instance != null && Instance.listOpen;
 
+    /// <summary>Text on screen kept off for now (pictures instead of words): the keys bar, the line about the other
+    /// room under the top bar, the message toasts at the bottom.</summary>
+    public static bool ShowControls = false, ShowOtherRoomLine = false, ShowToasts = false;
+
     public static void Toast(string message, Color color)
     {
+        if (!ShowToasts) { Debug.Log("[Toast] " + message); return; }
         if (Instance != null) Instance.AddToast(message, color);
         else Debug.Log("[Toast] " + message);
     }
@@ -168,7 +185,9 @@ public class HUD : MonoBehaviour
         // ---- Toasts ----
         toastRoot = UIFactory.Rect(root, "Toasts", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-RightBand / 2, 62), new Vector2(1300, 200));
 
-        // ---- Controls hint ----
+        // ---- Controls hint: off (more room; the keys are in the tutorial and the pause menu) ----
+        if (ShowControls)
+        {
         var hintBg = UIFactory.Panel(root, "Controls", new Color32(20, 31, 48, 235), new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0),
             new Vector2(0, 0), new Vector2(0, 46));
         UIFactory.Label(hintBg.transform, "Text", GameData.Players > 1
@@ -176,6 +195,7 @@ public class HUD : MonoBehaviour
               "<color=#FF8C73><b>P2</b></color> <b>Arrows</b> move  <b>R-Ctrl</b> pick up  <b>R-Shift</b> work  <b>Enter</b> orders  <b>Bksp</b> pause     <b>B</b> shop"
             : "<b>WASD</b> move   <b>Space</b> pick up / put down / swap   <b>E</b> / <b>Click</b> work   <b>Tab</b> orders   <b>B</b> shop   <b>Esc</b> pause   <b>M</b> mute",
             23, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+        }
 
         laundryEvents = new LaundryEventHUD(root);
         BuildPausePanel(root);
@@ -237,6 +257,11 @@ public class HUD : MonoBehaviour
             tk.Steps = UIFactory.Label(bg.transform, "Steps", "", 17, new Color(0.3f, 0.3f, 0.35f), TextAnchor.UpperLeft,
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(12, -56), new Vector2(-24, 48));
             tk.Steps.GetComponent<Shadow>().enabled = false;
+            var row = new GameObject("StepRow", typeof(RectTransform));
+            tk.StepRow = (RectTransform)row.transform;
+            tk.StepRow.SetParent(bg.transform, false);
+            tk.StepRow.anchorMin = new Vector2(0, 1); tk.StepRow.anchorMax = new Vector2(1, 1); tk.StepRow.pivot = new Vector2(0, 1);
+            tk.StepRow.anchoredPosition = new Vector2(12, -56); tk.StepRow.sizeDelta = new Vector2(-24, 46);
             tk.Where = UIFactory.Label(bg.transform, "Where", "", 15, new Color(0.35f, 0.38f, 0.5f), TextAnchor.LowerLeft,
                 new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(12, 24), new Vector2(-24, 24));
             tk.Where.GetComponent<Shadow>().enabled = false;
@@ -307,8 +332,8 @@ public class HUD : MonoBehaviour
     {
         return "<b>Recipes</b>  (stained clothes: Fix Bench first!)\n" +
                "T-shirt :  Washer → Dryer → Pack\n" +
-               "Shirt   :  Washer → Drying Rack → Iron → Pack\n" +
-               "Sweater :  Hand Wash → Drying Rack → Pack\n" +
+               "Shirt   :  Washer → Clothesline → Iron → Pack\n" +
+               "Sweater :  Hand Wash → Clothesline → Pack\n" +
                "Suit    :  Dry Cleaner → Iron → Pack\n" +
                "<color=#FFCC60>Mistake = -1★ + defect → Fix Bench, then continue.</color>";
     }
@@ -436,7 +461,7 @@ public class HUD : MonoBehaviour
             return;
         }
         roomText.text = RoomManager.NameOf(rm.Current);
-        otherRoomText.text = OtherRoomNews(rm.Current);
+        otherRoomText.text = ShowOtherRoomLine ? OtherRoomNews(rm.Current) : ""; // the bell bubble at the door says it instead
     }
 
     /// <summary>What needs attention in the room you are NOT in.</summary>
@@ -537,7 +562,7 @@ public class HUD : MonoBehaviour
             tk.Y = tk.Shown <= 0f ? y : Mathf.Lerp(tk.Y, y, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 12f));
             tk.Shown = Mathf.MoveTowards(tk.Shown, 1f, Time.unscaledDeltaTime * 3.5f);
             // pop-ups are compact (name, price, patience); the open list shows every detail (one line per cloth)
-            float h = listOpen ? 140f + ExtraLines(o) * 20f : 76f;
+            float h = listOpen ? 124f : 76f;
             SetCompact(tk, !listOpen, h);
             PlaceTicket(tk);
             y -= h + 8f;
@@ -546,13 +571,15 @@ public class HUD : MonoBehaviour
     }
 
     /// <summary>Lines the open card needs beyond the usual two (an order of 3 clothes: one line each).</summary>
-    private static int ExtraLines(Order o) => o.Multi ? Mathf.Max(0, o.Items.Count - 2) + 1 : 0;
+    private static int ExtraLines(Order o) => 0; // the steps are one row of pictures, also for an order of several
 
     private static void SetCompact(Ticket tk, bool compact, float height)
     {
         tk.Root.sizeDelta = new Vector2(TicketWidth - 24, height);
-        tk.Steps.rectTransform.sizeDelta = new Vector2(-24, 48 + (height - 140f));
-        tk.Steps.enabled = tk.Where.enabled = !compact;
+        tk.Steps.rectTransform.sizeDelta = new Vector2(-24, 48 + (height - 124f));
+        tk.Steps.enabled = !compact;
+        tk.Where.enabled = false; // no "@ where / back in" line: the time bar says it
+        tk.StepRow.gameObject.SetActive(!compact);
     }
 
     private Ticket TicketFor(Order o)
@@ -573,12 +600,14 @@ public class HUD : MonoBehaviour
     {
         if (o.Multi) { FillMultiTicket(tk, o); return; }
         var cloth = o.Cloth;
-        tk.Icon.sprite = PixelArt.Get(PixelArt.ClothKey(cloth.Type));
+        tk.Icon.sprite = PixelArt.Get(cloth.ArtKey);
         string stars = cloth.Stars < ClothBase.MaxStars ? $" <color=#D08A20>{new string('★', cloth.Stars)}{new string('☆', ClothBase.MaxStars - cloth.Stars)}</color>" : "";
         string vip = o.Vip ? "<color=#C8A000><b>VIP </b></color>" : "";
         int pay = OrderManager.Payout(o, cloth, out _);
         tk.Title.text = $"{vip}<b>{cloth.DisplayName}</b>  <size=20>${pay}</size>{stars}";
-        tk.Steps.text = StepsText(cloth);
+        tk.Steps.text = "";
+        StepIcons(cloth, stepBuf);
+        ShowSteps(tk, stepBuf);
         tk.Where.text = "@ " + WhereIs(o) + (o.Late ? "  <color=#D04030><b>CUSTOMER WAITING!</b></color>" : $"  <color=#6A7080>back in {Mathf.CeilToInt(o.TimeLeft)}s</color>");
 
         // the bar: time until the customer comes back; once they are back, how long they still wait
@@ -602,6 +631,8 @@ public class HUD : MonoBehaviour
         tk.Icon.sprite = PixelArt.Get("steam_puff");
         tk.Title.text = $"{vip}<b>???</b>  <size=20>${pay}</size>";
         tk.Steps.text = "<i>Lost in the steam...</i>";
+        stepBuf.Clear();
+        ShowSteps(tk, stepBuf);
         tk.Frame.enabled = false; // no hint which card the box in your hands belongs to
         tk.Where.text = "@ ???" + (o.Late ? "  <color=#D04030><b>CUSTOMER WAITING!</b></color>" : $"  <color=#6A7080>back in {Mathf.CeilToInt(o.TimeLeft)}s</color>");
     }
@@ -609,20 +640,23 @@ public class HUD : MonoBehaviour
     /// <summary>An order of several clothes: "#7 3 clothes $250", then one line per cloth with its next step.</summary>
     private static void FillMultiTicket(Ticket tk, Order o)
     {
-        tk.Icon.sprite = PixelArt.Get(PixelArt.ClothKey(o.Cloth != null ? o.Cloth.Type : o.Type));
+        tk.Icon.sprite = PixelArt.Get(o.Cloth != null ? o.Cloth.ArtKey : PixelArt.ClothKey(o.Type));
         string vip = o.Vip ? "<color=#C8A000><b>VIP </b></color>" : "";
         tk.Title.text = $"{vip}<color={o.TagHex}><b>#{o.Id}</b></color> <b>{o.Items.Count} clothes</b>  <size=20>${OrderManager.OrderPayout(o)}</size>";
-        var sb = new StringBuilder();
+        // per cloth: its picture and the picture of where it goes next (a tick when it is in the bag)
+        stepBuf.Clear();
         foreach (var c in o.Items)
         {
             if (c == null) continue;
-            if (sb.Length > 0) sb.Append('\n');
-            sb.Append($"<b>{c.DisplayName}</b>: {NextStep(c)}");
+            string next = NextStation(c, out bool done, out bool alert);
+            stepBuf.Add(new StepIcon(c.ArtKey, done ? StepState.Done : StepState.Later, stepBuf.Count > 0));
+            if (next != null) stepBuf.Add(new StepIcon(next, alert ? StepState.Alert : StepState.Now));
         }
-        tk.Steps.text = sb.ToString();
+        tk.Steps.text = "";
+        ShowSteps(tk, stepBuf);
         int packed = BagRackStation.Instance != null ? BagRackStation.Instance.PackedOf(o) : 0;
         int bonusPct = Mathf.RoundToInt(OrderManager.MultiBonus(o.Items.Count) * 100f);
-        string bag = (packed > 0 ? $"bag <b>{packed}/{o.Items.Count}</b> on the Bag Rack" : "one bag on the Bag Rack")
+        string bag = (packed > 0 ? $"bag <b>{packed}/{o.Items.Count}</b> on the Bag Hooks" : "one bag on the Bag Hooks")
                    + (bonusPct > 0 ? $" <color=#3A9A4A>+{bonusPct}% all done</color>" : "");
         tk.Where.text = bag + (o.Late ? "  <color=#D04030><b>CUSTOMER WAITING!</b></color>" : $"  <color=#6A7080>back in {Mathf.CeilToInt(o.TimeLeft)}s</color>");
 
@@ -639,38 +673,97 @@ public class HUD : MonoBehaviour
         if (BlindSteam.Active) Fog(tk, o, vip, OrderManager.OrderPayout(o));
     }
 
-    /// <summary>One cloth of an order of several, in a few words: what to do with it next.</summary>
-    private static string NextStep(ClothBase c)
+    /// <summary>One cloth of an order of several: the art key of where it goes next (null when it is in the bag).</summary>
+    private static string NextStation(ClothBase c, out bool done, out bool alert)
     {
-        if (c.BagCarrier != null || (c.MultiOrder && c.BundleCount > 1)) return "<color=#3A9A4A>✓ in the bag</color>";
-        if (c.ReturnBagged) return "<color=#B0702A>✓ in the bag (going back)</color>";
-        if (c.IsBroken) return "<color=#C04020><b>RUINED</b></color> → Pack";
-        if (c.NeedsRepair) return $"<color=#C04020><b>{c.DefectShort}</b></color> → Fix Bench";
-        if (c.IsFinished) return "<color=#3A9A4A>✓ in the bag</color>";
-        if (c.IsStained) return "<color=#B0702A><b>STAIN</b></color> → Fix Bench";
+        done = alert = false;
+        if (c.BagCarrier != null || (c.MultiOrder && c.BundleCount > 1) || c.IsFinished) { done = true; return null; }
+        if (c.ReturnBagged) { done = true; return null; }
+        if (c.IsBroken) { alert = true; return "fold"; }
+        if (c.NeedsRepair || c.IsStained) { alert = true; return "fixbench"; }
         var proc = c.GetProcedure();
-        string next = c.StepIndex < proc.Length ? ProcessStepUtil.ShortName(proc[c.StepIndex]) : "Pack";
-        return $"next <color=#C04020><b>{next}</b></color> <color=#8A8A95>({c.StepIndex}/{proc.Length})</color>";
+        return c.StepIndex < proc.Length ? ProcessStepUtil.StationArt(proc[c.StepIndex]) : "fold";
     }
 
-    private static string StepsText(ClothBase cloth)
+    /// <summary>A cloth's steps as station pictures: done ones ticked, the current one marked, then the rest.</summary>
+    private static void StepIcons(ClothBase cloth, List<StepIcon> list)
     {
-        var sb = new StringBuilder();
-        if (cloth.ReturnBagged) return "<color=#B0702A><b>BAGGED TO RETURN</b></color> → <b>Pickup</b>";
-        if (cloth.NeedsRepair) return $"<color=#C04020><b>{ClothBase.DefectName(cloth.CurrentDefect)}!</b></color>{(cloth.DefectCount > 1 ? $" <color=#C04020>+{cloth.DefectCount - 1} more</color>" : "")} → <b>Fix Bench</b>";
-        if (cloth.IsBroken) return "<color=#C04020><b>RUINED</b></color> → bag it at <b>Pack</b>";
-        if (cloth.IsStained) sb.Append("<color=#B0702A><b>STAIN!</b></color> → ");
+        list.Clear();
+        if (cloth.ReturnBagged || cloth.IsFinished) { list.Add(new StepIcon("counter_pickup", StepState.Now)); return; }
+        if (cloth.NeedsRepair)
+        {
+            list.Add(new StepIcon(ClothBase.DefectMarkKey(cloth.CurrentDefect), StepState.Alert));
+            list.Add(new StepIcon("fixbench", StepState.Now));
+            return;
+        }
+        if (cloth.IsBroken) { list.Add(new StepIcon("fold", StepState.Alert)); return; }
+        if (cloth.IsStained) list.Add(new StepIcon("fixbench", StepState.Alert));
         var proc = cloth.GetProcedure();
         for (int i = 0; i < proc.Length; i++)
         {
-            if (i > 0) sb.Append(" → ");
-            string name = ProcessStepUtil.ShortName(proc[i]);
-            if (i < cloth.StepIndex) sb.Append($"<color=#3A9A4A>✓{name}</color>");
-            else if (i == cloth.StepIndex && !cloth.IsStained) sb.Append($"<color=#C04020><b>{name}</b></color>");
-            else sb.Append($"<color=#8A8A95>{name}</color>");
+            var state = i < cloth.StepIndex ? StepState.Done : i == cloth.StepIndex && !cloth.IsStained ? StepState.Now : StepState.Later;
+            list.Add(new StepIcon(ProcessStepUtil.StationArt(proc[i]), state));
         }
-        if (cloth.IsFinished) return "<color=#3A9A4A><b>PACKED - bring it to the Pickup counter!</b></color>";
-        return sb.ToString();
+    }
+
+    private static readonly Color StepLater = new Color(0.55f, 0.56f, 0.62f, 0.55f);
+    private static readonly Color StepDone = new Color(1f, 1f, 1f, 0.45f);
+
+    /// <summary>Lay out the pictures in the card's step row (fewer pictures: bigger, up to 40 px).</summary>
+    private static void ShowSteps(Ticket tk, List<StepIcon> list)
+    {
+        float width = TicketWidth - 48f, gap = 14f, groupGap = 18f; // gap: room for the little arrow between two steps
+        int groups = 0;
+        foreach (var s in list) if (s.Gap) groups++;
+        float size = list.Count == 0 ? 0f : Mathf.Min(40f, (width - gap * (list.Count - 1) - groupGap * groups) / list.Count);
+        while (tk.StepIcons.Count < list.Count)
+        {
+            var slot = new StepSlot();
+            slot.Icon = UIFactory.Panel(tk.StepRow, "Step", Color.white, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(40, 40)); // pivot in the middle: centred on the row, grows from its middle
+            slot.Icon.preserveAspect = true;
+            slot.Arrow = UIFactory.Panel(tk.StepRow, "Arrow", new Color(0.45f, 0.42f, 0.5f), new Vector2(0, 1), new Vector2(0, 1), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(10, 10));
+            slot.Arrow.sprite = ArrowSprite(); // a drawn arrow: a font glyph sits on the baseline, not in the middle
+            slot.Tick = UIFactory.Label(slot.Icon.transform, "Tick", "✓", 22, new Color(0.2f, 0.62f, 0.27f), TextAnchor.LowerRight,
+                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), new Vector2(4, -4), Vector2.zero);
+            slot.Tick.GetComponent<Shadow>().enabled = false;
+            tk.StepIcons.Add(slot);
+        }
+        float x = 0f;
+        for (int i = 0; i < tk.StepIcons.Count; i++)
+        {
+            var slot = tk.StepIcons[i];
+            bool on = i < list.Count;
+            slot.Icon.gameObject.SetActive(on);
+            slot.Arrow.gameObject.SetActive(on && i > 0 && !list[i].Gap);
+            if (!on) continue;
+            var s = list[i];
+            if (i > 0) x += s.Gap ? groupGap : gap;
+            if (slot.Arrow.gameObject.activeSelf) slot.Arrow.rectTransform.anchoredPosition = new Vector2(x - gap * 0.5f, -23f);
+            slot.Icon.rectTransform.anchoredPosition = new Vector2(x + size * 0.5f, -23f); // same middle line as the arrows
+            slot.Icon.rectTransform.sizeDelta = new Vector2(size, size);
+            x += size;
+            slot.Icon.sprite = PixelArt.Icon(s.Key); // trimmed: every picture centred in its square
+            slot.Icon.color = s.State == StepState.Later ? StepLater : s.State == StepState.Done ? StepDone : Color.white;
+            slot.Tick.enabled = s.State == StepState.Done;
+            float pulse = s.State == StepState.Now || s.State == StepState.Alert ? 1f + 0.06f * Mathf.Sin(Time.unscaledTime * 6f) : 1f;
+            slot.Icon.rectTransform.localScale = new Vector3(pulse, pulse, 1f);
+        }
+    }
+
+    private static Sprite arrowSprite;
+
+    /// <summary>A small pixel arrow pointing right (between the steps on an order card), white: tinted by the Image.</summary>
+    private static Sprite ArrowSprite()
+    {
+        if (arrowSprite != null) return arrowSprite;
+        string[] rows = { "...#.", "....#", "#####", "....#", "...#." }; // top to bottom
+        int w = 5, h = rows.Length;
+        var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                t.SetPixel(x, h - 1 - y, rows[y][x] == '#' ? Color.white : Color.clear);
+        t.Apply();
+        return arrowSprite = Sprite.Create(t, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
     }
 
     /// <summary>Where a cloth is right now (order management panel).</summary>

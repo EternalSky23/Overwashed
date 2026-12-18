@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// The Bag Rack, next to the Pack station: where the clothes of an order of several wait for each other (an order of
+/// The Bag Hooks, next to the Pack station: where the clothes of an order of several wait for each other (an order of
 /// one never comes here: packed, it goes straight to the Pickup counter). When the first cloth of such an order is
 /// packed its bag goes on a free hook; the next ones of the same order go into that bag. Over each hook: the order's
 /// number in its colour and a dot per cloth (filled when it is in); when all are in it says READY and the bag can be
@@ -98,11 +98,11 @@ public class BagRackStation : Station
             Fx.Burst(hook.Anchor.position, HUD.Good, 14, 2.4f);
             FloatingText.Spawn(hook.Anchor.position + Vector3.up * 0.7f, "READY!", HUD.Good, 1.3f);
             AudioManager.Play(AudioManager.Sfx.Deliver, 0.6f, 1.6f);
-            HUD.Toast($"Order #{bag.Order.Id} is READY: all {bag.Order.Items.Count} clothes in one bag! Take it from the Bag Rack to the Pickup counter.", HUD.Good);
+            HUD.Toast($"Order #{bag.Order.Id} is READY: all {bag.Order.Items.Count} clothes in one bag! Take it from the Bag Hooks to the Pickup counter.", HUD.Good);
         }
         else
         {
-            HUD.Toast($"Order #{bag.Order.Id}: {bag.BundleCount} of {bag.Order.Items.Count} clothes in its bag on the Bag Rack - still missing: {Missing(bag)}.", HUD.Info);
+            HUD.Toast($"Order #{bag.Order.Id}: {bag.BundleCount} of {bag.Order.Items.Count} clothes in its bag on the Bag Hooks - still missing: {Missing(bag)}.", HUD.Info);
         }
         return true;
     }

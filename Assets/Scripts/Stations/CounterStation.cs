@@ -26,6 +26,7 @@ public class CounterStation : Station
     {
         ForPickup = forPickup;
         halfWidth = width * 0.5f;
+        if (!forPickup && bell == null) bell = ServiceBell.Create(transform, new Vector2(-halfWidth + 0.31f, 0.12f), 3); // on the bell drawn on the counter
         UseBoxShadow();
         // centred on the part right of the bell, in the middle of the counter top
         float left = -(slotCount - 1) * spacing * 0.5f + 0.25f;
@@ -66,10 +67,12 @@ public class CounterStation : Station
 
     public void RingBell()
     {
+        if (bell != null) bell.Ring();
         AudioManager.Play(AudioManager.Sfx.Bell, 0.9f);
         FloatingText.Spawn((Vector3)BellPosition + Vector3.up * 0.4f, "DING!", new Color(1f, 0.9f, 0.4f), 0.9f);
     }
 
+    private ServiceBell bell;
     private WorldText hint;
 
     // ---- E: take the next order ----
@@ -112,10 +115,10 @@ public class CounterStation : Station
             HUD.Toast("The Pickup counter is full - wait for a customer to collect.", HUD.Warn);
             return;
         }
-        // an order of several clothes goes back in one bag, from the Bag Rack
+        // an order of several clothes goes back in one bag, from the Bag Hooks
         if (cloth.MultiOrder && !cloth.BundleComplete && cloth.Order != null && !cloth.Order.Closed)
         {
-            HUD.Toast($"Order #{cloth.Order.Id} has {cloth.Order.Items.Count} clothes: pack each one at the <b>Pack</b> station, they go into one bag on the Bag Rack.", HUD.Warn);
+            HUD.Toast($"Order #{cloth.Order.Id} has {cloth.Order.Items.Count} clothes: pack each one at the <b>Pack</b> station, they go into one bag on the Bag Hooks.", HUD.Warn);
             return;
         }
         // everything leaves in a bag from the Pack station: a green one (done) or a return bag

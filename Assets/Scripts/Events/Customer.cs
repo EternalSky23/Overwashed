@@ -247,12 +247,10 @@ public class Customer : MonoBehaviour
     {
         bellTimer -= Time.deltaTime;
         if (rang && bellTimer > 0f) return;
-        bool first = !rang;
         rang = true;
         bellTimer = B.bellRepeat;
         if (counter != null) counter.RingBell();
-        if (first && RoomManager.Instance != null && RoomManager.Instance.Current != Room.Front)
-            HUD.Toast(line == DropLine ? "DING! A customer wants to drop off laundry." : "DING! A customer is at the Pickup counter, waiting for their clothes.", HUD.Info);
+        DoorBellBubble.Ring(); // the bubble over the workshop door shows it (no message)
     }
 
     private void UpdatePatience()
@@ -290,7 +288,7 @@ public class Customer : MonoBehaviour
         LeaveLine();
         mode = Mode.Collect;
         pickup = waiting;
-        if (Order != null) packageKey = PixelArt.ClothKey(Order.Type) + "_folded";
+        if (Order != null) packageKey = (Order.Cloth != null ? Order.Cloth.ArtKey : PixelArt.ClothKey(Order.Type)) + "_folded";
     }
 
     /// <summary>Pick up the packed cloth at the counter and carry it out with both hands.</summary>

@@ -16,14 +16,14 @@ public class FoldView : MonoBehaviour
     public const int Folds = 3;
 
     private SpriteRenderer baseR, flapR;
-    private ClothType? builtFor;
+    private string builtFor; // the cloth's art key (type and colour)
     private Sprite[] bases;   // [k] = the cloth after k folds, minus the flap that fold k+1 lifts
     private Sprite[] flaps;   // [k] = the flap of fold k+1 (pivot on its fold line)
     private Vector2[] flapPos;
     private static readonly bool[] FlapHorizontal = { true, true, false };
 
-    private static readonly Dictionary<ClothType, (Sprite[] b, Sprite[] f, Vector2[] pos)> cache =
-        new Dictionary<ClothType, (Sprite[], Sprite[], Vector2[])>();
+    private static readonly Dictionary<string, (Sprite[] b, Sprite[] f, Vector2[] pos)> cache =
+        new Dictionary<string, (Sprite[], Sprite[], Vector2[])>();
 
     public static FoldView Create(Transform parent)
     {
@@ -44,7 +44,7 @@ public class FoldView : MonoBehaviour
     /// <summary>Draw the cloth folded to 'progress' (0 = flat, 1 = all folds done).</summary>
     public void Show(ClothBase cloth, float progress, int sorting, float pop, float squash = 1f)
     {
-        if (builtFor != cloth.Type) Build(cloth.Type);
+        if (builtFor != cloth.ArtKey) Build(cloth.ArtKey);
         transform.localScale = new Vector3(ClothBase.Size * pop, ClothBase.Size * pop * squash, 1f); // same as the cloth itself
         float f = Mathf.Clamp01(progress) * Folds;
         int k = Mathf.Min(Folds - 1, (int)f);
@@ -64,12 +64,12 @@ public class FoldView : MonoBehaviour
         flapR.color = new Color(shade, shade, shade);
     }
 
-    private void Build(ClothType type)
+    private void Build(string key)
     {
-        builtFor = type;
-        if (cache.TryGetValue(type, out var hit)) { bases = hit.b; flaps = hit.f; flapPos = hit.pos; return; }
+        builtFor = key;
+        if (cache.TryGetValue(key, out var hit)) { bases = hit.b; flaps = hit.f; flapPos = hit.pos; return; }
 
-        var sprite = PixelArt.Get(PixelArt.ClothKey(type));
+        var sprite = PixelArt.Get(key);
         var tex = CharacterAnimator.Readable(sprite.texture);
         var r = sprite.textureRect;
         int n = Mathf.Min((int)r.width, (int)r.height); // the cloth pictures are square
@@ -101,7 +101,7 @@ public class FoldView : MonoBehaviour
             bases[k] = Make(b, n, n, new Vector2(0.5f, 0.5f), ppu);
             flaps[k] = Make(flap, fr.width, fr.height, pivots[k], ppu);
         }
-        cache[type] = (bases, flaps, flapPos);
+        cache[key] = (bases, flaps, flapPos);
     }
 
     /// <summary>Columns x0..x1 flipped over the vertical line 'line' (pixel edge), drawn as the back (darker).</summary>

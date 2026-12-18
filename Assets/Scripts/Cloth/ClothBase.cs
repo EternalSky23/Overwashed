@@ -161,6 +161,17 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
 
     // ---- defined by every cloth type ----
     public abstract ClothType Type { get; }
+
+    /// <summary>Which of its colours this cloth is (0..PixelArt.ClothColors-1, random per cloth).</summary>
+    public int ColorIndex { get; private set; }
+    /// <summary>Its art key in its colour, e.g. "cloth_tshirt_c2" (add "_folded" for the packed stack).</summary>
+    public string ArtKey => PixelArt.ClothKey(Type, ColorIndex);
+
+    public void SetColor(int color)
+    {
+        ColorIndex = Mathf.Clamp(color, 0, PixelArt.ClothColors - 1);
+        if (bodyRenderer != null) RefreshVisual();
+    }
     public ClothData Data => GameData.Cloth(Type);
     public virtual string DisplayName => Data.displayName;
     private ProcessStep[] procedureCache;
@@ -533,7 +544,7 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
 
     private readonly List<ClothBase> bagContents = new List<ClothBase>();
 
-    /// <summary>The other clothes of its order packed into this one's bag (on the Bag Rack).</summary>
+    /// <summary>The other clothes of its order packed into this one's bag (on the Bag Hooks).</summary>
     public IReadOnlyList<ClothBase> BagContents => bagContents;
     /// <summary>The bag this cloth was put into (null = it is not inside another cloth's bag).</summary>
     public ClothBase BagCarrier { get; private set; }
@@ -580,7 +591,7 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     private void UpdateTag()
     {
         if (BlindSteam.Active && !hidden) { if (tagChip != null) tagChip.gameObject.SetActive(false); return; }
-        // on the Bag Rack the rack itself shows "2/3" over each hook (the tags would overlap there)
+        // on the Bag Hooks the rack itself shows "2/3" over each hook (the tags would overlap there)
         bool show = MultiOrder && !hidden && BagCarrier == null && !(CurrentStation is BagRackStation);
         if (!show)
         {
@@ -704,7 +715,7 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
     private void BuildVisual()
     {
         bodyRenderer = gameObject.AddComponent<SpriteRenderer>();
-        bodyRenderer.sprite = PixelArt.Get(PixelArt.ClothKey(Type));
+        bodyRenderer.sprite = PixelArt.Get(ArtKey);
 
         // team stain sheets: a random kind per cloth, fading over 4 frames while it is being removed
         var kinds = ThirdPartyArt.StainKeys;
@@ -852,8 +863,8 @@ public abstract class ClothBase : MonoBehaviour, IHoldable
             starRenderers[i].color = i < stars ? Color.white : new Color(0.2f, 0.2f, 0.25f, 0.8f);
         }
         bodyRenderer.color = IsBroken ? new Color(0.55f, 0.55f, 0.55f) : Color.white;
-        if (IsFinished) bodyRenderer.sprite = PixelArt.Get(PixelArt.ClothKey(Type) + "_folded");
-        else bodyRenderer.sprite = PixelArt.Get(PixelArt.ClothKey(Type));
+        if (IsFinished) bodyRenderer.sprite = PixelArt.Get(ArtKey + "_folded");
+        else bodyRenderer.sprite = PixelArt.Get(ArtKey);
         // the shadow follows the outline of what is on top: the bag when it is in one
         if (restShadow != null) restShadow.sprite = bag != null ? bagRenderer.sprite : bodyRenderer.sprite;
         ApplyDefectLook(!inReturnBag);

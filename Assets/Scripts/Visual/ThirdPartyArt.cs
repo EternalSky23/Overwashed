@@ -43,14 +43,27 @@ public static class ThirdPartyArt
     };
     private static readonly Dictionary<string, Sprite[]> animCache = new Dictionary<string, Sprite[]>();
 
-    // PixelArt cloth key -> team cloth sheet ("button_down" is the team's shirt). The suit has no team art yet
-    // (generated art is used).
-    // The folded variants (cloth_*_folded) stay generated; their colours match these sheets.
+    // PixelArt cloth key -> team cloth sheet (joy's garment-four-styles: 4 colours of each; "button_down" is the shirt).
+    // "cloth_tshirt" is colour 0, "cloth_tshirt_c1".."_c3" the others (ClothBase.ColorIndex, random per cloth).
+    // The folded variants (cloth_*_folded) stay generated, in the main colour of the sheet (PixelArt).
     private static readonly Dictionary<string, string> ClothMap = new Dictionary<string, string>
     {
-        { "cloth_tshirt", "t_shirt_red" },
-        { "cloth_sweater", "sweater_green" },
-        { "cloth_shirt", "button_down_blue" },
+        { "cloth_tshirt", "garments/t_shirt_bright_red" },
+        { "cloth_tshirt_c1", "garments/t_shirt_royal_blue" },
+        { "cloth_tshirt_c2", "garments/t_shirt_sunny_yellow" },
+        { "cloth_tshirt_c3", "garments/t_shirt_emerald" },
+        { "cloth_shirt", "garments/button_down_light_blue" },
+        { "cloth_shirt_c1", "garments/button_down_white" },
+        { "cloth_shirt_c2", "garments/button_down_pale_pink" },
+        { "cloth_shirt_c3", "garments/button_down_navy" },
+        { "cloth_sweater", "garments/sweater_forest_green" },
+        { "cloth_sweater_c1", "garments/sweater_berry" },
+        { "cloth_sweater_c2", "garments/sweater_oatmeal" },
+        { "cloth_sweater_c3", "garments/sweater_heather_gray" },
+        { "cloth_suit", "garments/suit_dark_navy" },
+        { "cloth_suit_c1", "garments/suit_black" },
+        { "cloth_suit_c2", "garments/suit_burgundy" },
+        { "cloth_suit_c3", "garments/suit_white" },
     };
     private static readonly Dictionary<string, Sprite> clothCache = new Dictionary<string, Sprite>();
 
@@ -316,6 +329,15 @@ public static class ThirdPartyArt
     private static float rackPpu;
 
     // the clothesline (team art, clotheslines/still/long.png: 256 x 96, the rope spans 192 px between the posts)
+
+    // joy's drying rack (Art/Overwashed/drying_rack_frame.png, 256x128, from the long-counters set): a long frame
+    // with four hanging places, each with two clothespins drawn on the bar. Used instead of the clothesline.
+    private const string FrameFile = "drying_rack_frame";
+    private static readonly float[] FrameSlotX = { 47f, 101f, 155f, 209f }; // slotCentersPx in its slots.json
+    private const float FrameBarTop = 45f;   // the bar is rows 44-53: clothes hang from just under its top
+    private const int FramePinTop = 34, FramePinBottom = 56, FramePinHalf = 10; // pins: slot x +-10
+    private const float FramePinMid = (FramePinTop + FramePinBottom) * 0.5f;
+    private static bool frameRack;
     // drawn instead of the rack frame, at the same pixel size as the rack sheet
     private const string LineFile = "clothesline_long";
     private const float LineRopeLeft = 32f, LineRopeSpan = 192f, LineRopeFallback = 36f;
@@ -328,13 +350,14 @@ public static class ThirdPartyArt
     public static Sprite[] RackPins() => TryGetAnim("rack") != null ? rackPins : null;
 
     /// <summary>Width of the (stretched) rack art in units, or 0 without the team rack.</summary>
-    public static float RackWidth() => TryGetAnim("rack") == null ? 0f : lineTop != null ? lineOpaquePx / rackPpu : (116f + RackExtra) / rackPpu;
+    public static float RackWidth() => TryGetAnim("rack") == null ? 0f : frameRack || lineTop != null ? lineOpaquePx / rackPpu : (116f + RackExtra) / rackPpu;
 
-    private static float RackHangX(int i) => lineTop != null ? LineRopeLeft + LineRopeSpan * (i + 0.5f) / RackSlots : RackFirstHang + i * RackHangStep;
+    private static float RackHangX(int i) => frameRack ? FrameSlotX[i % FrameSlotX.Length] : lineTop != null ? LineRopeLeft + LineRopeSpan * (i + 0.5f) / RackSlots : RackFirstHang + i * RackHangStep;
 
     /// <summary>Top of the rope at slot i (frame px from the top), or the rack's bar.</summary>
     private static float HangTop(int i)
     {
+        if (frameRack) return FrameBarTop;
         if (lineTop == null) return RackHangTop;
         int x = Mathf.Clamp(Mathf.RoundToInt(RackHangX(i)), 0, lineTop.Length - 1);
         return (lineTop[x] >= 0 ? lineTop[x] : LineRopeFallback) + 1f;
@@ -348,7 +371,7 @@ public static class ThirdPartyArt
     public static Vector2 RackPinPos(int i)
     {
         var r = RackPinRects[i % RackPinRects.Length];
-        float y = lineTop != null ? HangTop(i) + 1f : r.y + r.height * 0.5f; // on the rope: just under its top
+        float y = frameRack ? FramePinMid : lineTop != null ? HangTop(i) + 1f : r.y + r.height * 0.5f; // on the rope: just under its top
         return new Vector2((RackHangX(i) - rackOrigin.x) / rackPpu, -(y - rackOrigin.y) / rackPpu);
     }
 
@@ -380,6 +403,47 @@ public static class ThirdPartyArt
             pt.Apply();
             rackPins[i] = Sprite.Create(pt, new Rect(0, 0, r.width, r.height), new Vector2(0.5f, 0.5f), ppu, 0, SpriteMeshType.FullRect);
         }
+        // joy's long drying rack, when it is there: the frame as drawn, its clothespins cut out as sprites that go
+        // over the clothes (the frame keeps them too, hidden under the cloth)
+        frameRack = false;
+        var frame = LoadTexture("Overwashed/" + FrameFile);
+        if (frame != null && frame.width >= 200)
+        {
+            var fs = CharacterAnimator.Readable(frame);
+            int fw = fs.width, fh = fs.height;
+            var fp = fs.GetPixels(0, 0, fw, fh); // rows from the bottom
+            Color At(int x, int fy) => fp[(fh - 1 - fy) * fw + x];
+            int fx0 = fw, fx1 = -1, fbottom = 0;
+            for (int x = 0; x < fw; x++)
+                for (int fy = 0; fy < fh; fy++)
+                    if (At(x, fy).a > 0.5f) { fx0 = Mathf.Min(fx0, x); fx1 = Mathf.Max(fx1, x); fbottom = Mathf.Max(fbottom, fy); }
+            lineOpaquePx = Mathf.Max(1, fx1 - fx0 + 1);
+            rackOrigin = new Vector2(fw * 0.5f, fbottom + 1 - RackLegsBelowPivot); // legs stand where the old ones did
+            rackPpu = ppu;
+            frameRack = true;
+            lineTop = null;
+            // a pin is a column that sticks out above the bar (row 40): cut those columns, whole, around each slot
+            int pw = FramePinHalf * 2 + 1, ph = FramePinBottom - FramePinTop + 1;
+            rackPins = new Sprite[FrameSlotX.Length];
+            for (int i = 0; i < FrameSlotX.Length; i++)
+            {
+                int x0 = Mathf.RoundToInt(FrameSlotX[i]) - FramePinHalf;
+                var pinPx = new Color[pw * ph];
+                for (int x = 0; x < pw; x++)
+                {
+                    int sx = Mathf.Clamp(x0 + x, 0, fw - 1);
+                    if (At(sx, 40).a <= 0.5f) continue;
+                    for (int y = 0; y < ph; y++) pinPx[(ph - 1 - y) * pw + x] = At(sx, FramePinTop + y);
+                }
+                var pt = new Texture2D(pw, ph, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+                pt.SetPixels(pinPx); pt.Apply();
+                rackPins[i] = Sprite.Create(pt, new Rect(0, 0, pw, ph), new Vector2(0.5f, 0.5f), ppu, 0, SpriteMeshType.FullRect);
+            }
+            var ft = new Texture2D(fw, fh, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            ft.SetPixels(fp); ft.Apply();
+            return Sprite.Create(ft, new Rect(0, 0, fw, fh), new Vector2(0.5f, 1f - rackOrigin.y / fh), ppu, 0, SpriteMeshType.FullRect);
+        }
+
         // the team's clothesline (two wooden posts and a rope) instead of the rack frame, when it is there:
         // the clothes hang on the rope, the rack's clothespins hold them
         var line = LoadTexture("Overwashed/" + LineFile);
@@ -647,6 +711,38 @@ public static class ThirdPartyArt
     private static readonly Dictionary<string, Sprite> iconCache = new Dictionary<string, Sprite>();
     private static readonly Dictionary<string, Sprite[,]> characterCache = new Dictionary<string, Sprite[,]>();
 
+
+    // ---------------- joy's redrawn objects (Art/Overwashed/custom/<key>.png) ----------------
+
+    /// <summary>Use joy's redrawn objects (the Custom set: breaker, bag hooks, desks, doors, floors ...).</summary>
+    public static bool UseCustom = true;
+
+    /// <summary>
+    /// joy's drawing of a generated object, named after its PixelArt key (most are the generated picture redrawn
+    /// at 4x). It takes the generated sprite's place at the same size in the world and the same pivot, so nothing
+    /// moves; null when there is none, or when its shape is too far from the generated one to drop in.
+    /// </summary>
+    // redrawn in another shape on purpose (front_of_house): kept as tall / as wide as the generated one, the other side follows
+    private static readonly HashSet<string> CustomFitHeight = new HashSet<string> { "plant" };
+    private static readonly HashSet<string> CustomFitWidth = new HashSet<string> { "deco_shelf" };
+
+    public static Sprite TryCustom(string key, Sprite generated)
+    {
+        if (!Enabled || !UseCustom || generated == null) return null;
+        var tex = LoadTexture("Overwashed/custom/" + key);
+        if (tex == null) return null;
+        var r = generated.rect;
+        float genAspect = r.width / r.height, aspect = tex.width / (float)tex.height;
+        bool fitHeight = CustomFitHeight.Contains(key), fitWidth = CustomFitWidth.Contains(key);
+        if (!fitHeight && !fitWidth && Mathf.Abs(aspect / genAspect - 1f) > 0.2f)
+        {
+            Debug.LogWarning($"[ART] custom/{key} is {tex.width}x{tex.height}, the generated one {r.width}x{r.height}: kept the generated");
+            return null;
+        }
+        float ppu = fitHeight ? tex.height / (r.height / generated.pixelsPerUnit) : tex.width / (r.width / generated.pixelsPerUnit);
+        var pivot = new Vector2(generated.pivot.x / r.width, generated.pivot.y / r.height);
+        return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), pivot, ppu, 0, SpriteMeshType.FullRect);
+    }
     private static Texture2D LoadTexture(string path)
     {
         var tex = Resources.Load<Texture2D>(Root + path);

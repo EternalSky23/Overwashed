@@ -161,7 +161,7 @@ public class HoldWorkStation : Station
     /// <summary>Low enough on bags to open a new pack (hold E with nothing to pack, or when out of bags).</summary>
     public bool CanRefill => IsPack && BagStock <= GameData.Balance.bagLowWarn;
 
-    /// <summary>Packing this cloth takes a new bag (not when its order already has an open bag on the Bag Rack).</summary>
+    /// <summary>Packing this cloth takes a new bag (not when its order already has an open bag on the Bag Hooks).</summary>
     private bool NeedsNewBag(ClothBase c)
         => IsPack && !(c.MultiOrder && BagRackStation.Instance != null && BagRackStation.Instance.HasBagFor(c.Order));
 
@@ -232,7 +232,7 @@ public class HoldWorkStation : Station
         Init(ProcessStep.StainRemoval, stainTime);
     }
 
-    /// <summary>A cloth of an order of several, and the Bag Rack has no bag of its order and no free hook (it can still
+    /// <summary>A cloth of an order of several, and the Bag Hooks has no bag of its order and no free hook (it can still
     /// be packed: the bag then waits on the Pack station until the player hangs it on the rack).</summary>
     private static bool RackFull(ClothBase c) => c.MultiOrder && BagRackStation.Instance != null && !BagRackStation.Instance.CanTake(c);
 
@@ -284,7 +284,7 @@ public class HoldWorkStation : Station
         if (!HasValidCloth) return;
         if (IsPack && slot.Cloth.ReturnBagged) { HUD.Toast("Already bagged - take it to the Pickup counter.", HUD.Info); return; }
         if (IsPack && slot.Cloth.IsFinished && BagRackStation.IsPackedMulti(slot.Cloth))
-        { HUD.Toast("Packed - the Bag Rack was full. Pick the bag up and hang it on the rack when a hook is free.", HUD.Info); return; }
+        { HUD.Toast("Packed - the Bag Hooks was full. Pick the bag up and hang it on a free hook.", HUD.Info); return; }
         if (IsPack && NoBagFor(slot.Cloth) && !slot.Cloth.IsFinished)
         {
             HUD.Toast($"Out of bags! Hold E here to open a new pack (${GameData.Balance.bagPackCost}).", HUD.Bad);
@@ -363,9 +363,9 @@ public class HoldWorkStation : Station
     }
 
     private static void RackFullToast(ClothBase cloth)
-        => HUD.Toast($"Order #{cloth.Order.Id}: packed, but the Bag Rack is full. The bag waits here - hang it on the rack when a hook is free.", HUD.Warn);
+        => HUD.Toast($"Order #{cloth.Order.Id}: packed, but the Bag Hooks is full. The bag waits here - hang it on a free hook.", HUD.Warn);
 
-    /// <summary>Pack station: a cloth of an order of several goes into its order's bag on the Bag Rack.</summary>
+    /// <summary>Pack station: a cloth of an order of several goes into its order's bag on the Bag Hooks.</summary>
     private bool ToBagRack(ClothBase cloth)
     {
         if (!IsPack || !cloth.MultiOrder || BagRackStation.Instance == null || !BagRackStation.Instance.CanTake(cloth)) return false;
@@ -402,7 +402,7 @@ public class HoldWorkStation : Station
             return;
         }
         bool hangNow = IsPack && !rackFull && !slot.IsEmpty && BagRackStation.IsPackedMulti(slot.Cloth);
-        hint.SetText(rackFull ? "Rack full: hang it later" : hangNow ? "Hang it on the Bag Rack" : noBags ? "Out of bags!" : !work ? "" : !returning ? ToolHint(Tool) : slot.Cloth.IsBroken ? "Hold E: bag (ruined)" : "Hold E: bag as return");
+        hint.SetText(rackFull ? "Hooks full: hang it later" : hangNow ? "Hang it on the Bag Hooks" : noBags ? "Out of bags!" : !work ? "" : !returning ? ToolHint(Tool) : slot.Cloth.IsBroken ? "Hold E: bag (ruined)" : "Hold E: bag as return");
         hint.SetColor(noBags || rackFull ? new Color(1f, 0.45f, 0.4f) : hangNow ? new Color(0.7f, 1f, 0.75f) : returning ? new Color(1f, 0.75f, 0.5f) : Color.white);
         if (step == ProcessStep.Fold && job == Job.Step) UpdateFold();
         if (IsFixBench)

@@ -65,7 +65,7 @@ public class GameBootstrap : MonoBehaviour
     private static readonly Vector2 DryCleanerPos = new Vector2(-1.2f, 2.5f);
     private static readonly Vector2 RackPos = new Vector2(4.9f, 2.6f);
     private static readonly Vector2 BreakerPos = new Vector2(9.15f, 1.2f);
-    private static readonly Vector2 IronPos = new Vector2(8.1f, -3.7f); // against the right wall, clear of the Bag Rack
+    private static readonly Vector2 IronPos = new Vector2(8.1f, -3.7f); // against the right wall, clear of the Bag Hooks
 
     /// <summary>The stations a day needs (only those are built, so a day shows nothing it does not use).</summary>
     public struct DayStations
@@ -157,6 +157,7 @@ public class GameBootstrap : MonoBehaviour
         GameManager.Instance.ResetGame();
         AudioManager.PlayBgm(AudioManager.Bgm.Game);
 
+        gameObject.AddComponent<EventHotkeys>(); // number keys: start random event N at once (tests, demos)
         var debug = gameObject.AddComponent<DebugTools>(); // cheat keys F1-F4 in development builds
         if (DebugTools.HasArg("-autoshot")) debug.StartGameShots(this);
         if (shotDay >= 0) debug.StartDayShot(shotDay);
@@ -355,7 +356,7 @@ public class GameBootstrap : MonoBehaviour
         {
             Rack = NewStation<DryingRackStation>("DryingRack", RackPos);
             float rackW = ThirdPartyArt.RackWidth();
-            Rack.Setup("Drying Rack", "rack", new Vector2(rackW > 0f ? rackW + 0.45f : 3.4f, 1.2f));
+            Rack.Setup("Clothesline", "rack", new Vector2(rackW > 0f ? rackW + 0.45f : 3.4f, 1.2f));
             Rack.Init(B.airDryTime);
         }
 
@@ -377,7 +378,7 @@ public class GameBootstrap : MonoBehaviour
         if (today.BagRack)
         {
             BagRack = NewStation<BagRackStation>("BagRack", new Vector2(5.75f, -3.95f));
-            BagRack.Setup("Bag Rack", "bag_rack", new Vector2(2.2f, 1.2f));
+            BagRack.Setup("Bag Hooks", "bag_rack", new Vector2(2.2f, 1.2f));
             BagRack.Init();
         }
 
@@ -402,6 +403,7 @@ public class GameBootstrap : MonoBehaviour
         }
         PowerCut.Create();
         FocusTime.Create();
+        DoorBellBubble.Create();
         LavenderHaze.Create();
         BlindSteam.Create();
         StaticCling.Create();
@@ -518,7 +520,7 @@ public class GameBootstrap : MonoBehaviour
         var c = Deco("Coffee", "coffee", CoffeeSpot, 3, 1.3f);
         Crowd.RegisterProp(c);
         Fx.AddShadow(c.transform, new Vector2(0f, -0.65f), 1.2f, 2);
-        WorldText.Create(c.transform, new Vector2(0f, 1.3f), "Free coffee", 0.22f, new Color(1f, 0.9f, 0.7f), 30);
+        // (no "Free coffee" label: the coffee corner speaks for itself)
         Fx.Burst(CoffeeSpot, new Color(1f, 0.85f, 0.5f), 12, 2f);
     }
 }

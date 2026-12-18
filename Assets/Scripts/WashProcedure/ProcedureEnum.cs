@@ -58,6 +58,23 @@ public static class ProcessStepUtil
         return step == ProcessStep.MachineDry || step == ProcessStep.AirDry;
     }
 
+    /// <summary>Art key of the station that does this step: its picture stands for the step on the order cards.</summary>
+    public static string StationArt(ProcessStep step)
+    {
+        switch (step)
+        {
+            case ProcessStep.StainRemoval: return "fixbench";
+            case ProcessStep.MachineWash: return "washer";
+            case ProcessStep.HandWash: return "handwash";
+            case ProcessStep.DryClean: return "drycleaner";
+            case ProcessStep.MachineDry: return "dryer";
+            case ProcessStep.AirDry: return "rack";
+            case ProcessStep.Iron: return "iron";
+            case ProcessStep.Fold: return "fold";
+        }
+        return "fold";
+    }
+
     /// <summary>Short label used on order cards.</summary>
     public static string ShortName(ProcessStep step)
     {
@@ -68,7 +85,7 @@ public static class ProcessStepUtil
             case ProcessStep.HandWash: return "HandWash";
             case ProcessStep.DryClean: return "DryClean";
             case ProcessStep.MachineDry: return "Dryer";
-            case ProcessStep.AirDry: return "Rack";
+            case ProcessStep.AirDry: return "Line";
             case ProcessStep.Iron: return "Iron";
             case ProcessStep.Fold: return "Pack";
         }

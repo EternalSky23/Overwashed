@@ -92,7 +92,7 @@ public class MachineStation : Station
         {
             // one crumpled bundle in the cloth's own colour (the same look as the original sheet)
             blobFor = c;
-            var icon = PixelArt.Get(PixelArt.ClothKey(c.Type));
+            var icon = PixelArt.Get(c.ArtKey);
             blob = ThirdPartyArt.LaundryBlob(ThirdPartyArt.MainColor(icon), ThirdPartyArt.SheetPpu(SpriteKey));
             if (blob == null) blob = new[] { icon };
         }

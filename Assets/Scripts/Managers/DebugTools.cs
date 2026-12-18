@@ -426,7 +426,7 @@ public class DebugTools : MonoBehaviour
             p.Teleport(was);
             yield return new WaitForSeconds(0.3f);
         }
-        // orders of several clothes: tagged clothes on a table, an open bag (1/3) and a complete one on the Bag Rack
+        // orders of several clothes: tagged clothes on a table, an open bag (1/3) and a complete one on the Bag Hooks
         {
             var free = g.Tables.Find(t => t != null && t.Room == Room.Back && t.FreeSlotCount() > 0);
             var m1 = om.SpawnOrder(ClothType.Shirt, false, free != null ? (Station)free : g.FoldTable, false, 3);
@@ -1252,6 +1252,21 @@ public class DebugTools : MonoBehaviour
             yield return new WaitForFixedUpdate(); yield return new WaitForFixedUpdate();
             float wet = p.DebugSpeed;
             Check($"On the foam the boss keeps sliding with no key held ({wet:0.0} vs {dry:0.0} on a dry floor)", p.Slipping && wet > 3f && dry < 0.1f);
+            Check("A slide that hits nothing is just a slide (not dizzy)", !p.Stunned);
+            // sliding fast into the washer behind the foam: knocked dizzy, stars round the head, then back to normal
+            p.Teleport(mid);
+            yield return new WaitForFixedUpdate();
+            bool dizzy = false;
+            for (float t = 0f; t < 1.5f && !dizzy; t += Time.fixedDeltaTime)
+            {
+                if (!p.Stunned) p.DebugPush(Vector2.up * 8f);
+                yield return new WaitForFixedUpdate();
+                dizzy = p.Stunned;
+            }
+            Check("Sliding on the foam into the washer knocks the boss dizzy", dizzy);
+            if (dizzy) yield return ShotNow("foam_dizzy.png");
+            for (float t = 0f; t < GameData.Balance.foamStunTime + 1f && p.Stunned; t += Time.deltaTime) yield return null;
+            Check("The dizziness wears off", !p.Stunned);
             p.DebugPush(Vector2.zero);
             p.Teleport(was);
             float startDist = foam.MeanDrainDistance;
@@ -1982,7 +1997,7 @@ public class DebugTools : MonoBehaviour
             HoldWorkStation.DebugInfiniteBags = true;
         }
 
-        // ---- Orders of several clothes: each is packed at Pack into one bag on the Bag Rack, delivered together ----
+        // ---- Orders of several clothes: each is packed at Pack into one bag on the Bag Hooks, delivered together ----
         {
             if (p.IsHolding) { var junk = p.Release(); Destroy(junk.gameObject); }
             Station FreeTable() { foreach (var t in g.Tables) if (t != null && t.Room == Room.Back && t.FreeSlotCount() >= 1) return t; return g.FrontTable; }
@@ -2007,7 +2022,7 @@ public class DebugTools : MonoBehaviour
             Check("An order of 3 clothes: 3 items, all tagged with the order", mo.Items.Count == 3 && mo.Items.TrueForAll(c => c.MultiOrder && c.Order == mo));
             ReadyToPack(mo.Items[0]);
             yield return Pack(mo.Items[0]);
-            Check("First packed cloth hangs on the Bag Rack in an open bag (1/3)", rack.PackedOf(mo) == 1 && mo.Items[0].CurrentStation == rack);
+            Check("First packed cloth hangs on the Bag Hooks in an open bag (1/3)", rack.PackedOf(mo) == 1 && mo.Items[0].CurrentStation == rack);
             rack.Interact(p);
             Check("An incomplete bag can't be taken from the rack", !p.IsHolding);
             mo.Items[1].Break("test");
@@ -2047,7 +2062,7 @@ public class DebugTools : MonoBehaviour
             if (single.Items[0].CurrentStation != null) single.Items[0].CurrentStation.NpcTake(single.Items[0]);
             g.FoldTable.ForcePlace(single.Items[0]);
             for (int i = 0; i < 300 && !single.Items[0].IsFinished; i++) { g.FoldTable.WorkHold(p, 0.05f); yield return null; }
-            Check("An order of one: packed, it stays on Pack for the Pickup counter (not the Bag Rack)",
+            Check("An order of one: packed, it stays on Pack for the Pickup counter (not the Bag Hooks)",
                 single.Items[0].IsFinished && single.Items[0].CurrentStation == g.FoldTable && rack.PackedOf(single) == 0);
             g.FoldTable.NpcTake(single.Items[0]); Destroy(single.Items[0].gameObject);
             single.Closed = true; om.ActiveOrders.Remove(single);
@@ -2065,7 +2080,7 @@ public class DebugTools : MonoBehaviour
             ReadyToPack(fourth.Items[0]);
             if (fourth.Items[0].CurrentStation != null) fourth.Items[0].CurrentStation.NpcTake(fourth.Items[0]);
             g.FoldTable.ForcePlace(fourth.Items[0]);
-            Check("Bag Rack full (3 open bags): Pack still packs a cloth of a 4th order", g.FoldTable.WantsWork(p) && !rack.CanTake(fourth.Items[0]));
+            Check("Bag Hooks full (3 open bags): Pack still packs a cloth of a 4th order", g.FoldTable.WantsWork(p) && !rack.CanTake(fourth.Items[0]));
             for (int i = 0; i < 300 && !fourth.Items[0].IsFinished; i++) { g.FoldTable.WorkHold(p, 0.05f); yield return null; }
             Check("Rack full: the packed bag waits on Pack", fourth.Items[0].IsFinished && fourth.Items[0].CurrentStation == g.FoldTable);
             g.FoldTable.Interact(p);
@@ -2382,6 +2397,40 @@ public class DebugTools : MonoBehaviour
         yield return null;
         Check("The breaker switched back on: power and machines are back", !PowerCut.Out && !game.WasherA.Halted);
 
+
+
+        // joy's garments in four colours: every colour has its own picture and its own folded stack
+        {
+            bool allDiffer = true;
+            foreach (ClothType t in Enum.GetValues(typeof(ClothType)))
+                for (int c = 1; c < PixelArt.ClothColors; c++)
+                    if (PixelArt.Get(PixelArt.ClothKey(t, c)) == PixelArt.Get(PixelArt.ClothKey(t, 0)) ||
+                        PixelArt.Get(PixelArt.ClothKey(t, c) + "_folded") == PixelArt.Get(PixelArt.ClothKey(t, 0) + "_folded"))
+                        allDiffer = false;
+            Check("Each cloth type comes in 4 colours (flat and folded)", allDiffer);
+        }
+        // the event director: chances change with what has (not) happened yet, more events towards closing
+        {
+            var b = GameData.Balance;
+            EventWeight pw = null;
+            foreach (var w in EventWeight.Defaults()) if (w.kind == RandomEventManager.EventKind.Power) pw = w;
+            float unseen = RandomEventManager.Weight(pw, 0, 0f, b);
+            float justSeen = RandomEventManager.Weight(pw, 1, 1f, b);
+            float twice = RandomEventManager.Weight(pw, 2, 2f, b);
+            float forgotten = RandomEventManager.Weight(pw, 2, 0f, b);
+            Check($"Director: an event that hasn't happened today is likelier ({unseen:0.00} > {justSeen:0.00} > {twice:0.00})",
+                unseen > justSeen && justSeen > twice);
+            Check($"Director: the repeat penalty wears off ({forgotten:0.00} = base {pw.weight:0.00})",
+                Mathf.Abs(forgotten - pw.weight) < 0.001f);
+            Check("Director: more events towards closing time",
+                EventWeight.Curve3(b.eventIntensity.x, b.eventIntensity.y, b.eventIntensity.z, 0f) <
+                EventWeight.Curve3(b.eventIntensity.x, b.eventIntensity.y, b.eventIntensity.z, 1f));
+            int before = RandomEventManager.Instance.TimesFired(RandomEventManager.EventKind.Kit);
+            RandomEventManager.Instance.ForceFire(RandomEventManager.EventKind.Kit);
+            Check("Director: an event started by its number key is counted too",
+                RandomEventManager.Instance.TimesFired(RandomEventManager.EventKind.Kit) == before + 1);
+        }
+
         Debug.Log($"[EVENTTEST] DONE fail={failures}");
         Application.Quit(failures == 0 ? 0 : 1);
     }
@@ -2389,12 +2438,6 @@ public class DebugTools : MonoBehaviour
     private static float FoldProgress(GameBootstrap g) => g.FoldTable.WorkProgress;
 
     // ---------------- Cheat keys ----------------
-
-    private static void PreviewEvent(RandomEventManager events, RandomEventManager.EventKind kind)
-    {
-        if (events.Fire(kind)) return;
-        HUD.Toast("Wait for the current timed event (nano detergent / basket) to finish.", HUD.Info);
-    }
 
     private void Update()
     {
@@ -2410,13 +2453,6 @@ public class DebugTools : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.F12)) RandomEventManager.Instance.StartOverclock(true);
         if (Input.GetKeyDown(KeyCode.F5)) RandomEventManager.Instance.StartLavender(true);
         if (Input.GetKeyDown(KeyCode.F6)) RandomEventManager.Instance.StartSteam(true);
-        if (Input.GetKeyDown(KeyCode.Alpha0)) RandomEventManager.Instance.StartStatic(true);
-        if (Time.timeScale > 0f && GameManager.Instance.IsRunning)
-        {
-            var events = RandomEventManager.Instance;
-            if (Input.GetKeyDown(KeyCode.Alpha8)) PreviewEvent(events, RandomEventManager.EventKind.Nano);
-            if (Input.GetKeyDown(KeyCode.Alpha9)) PreviewEvent(events, RandomEventManager.EventKind.Basket);
-        }
         if (Input.GetKeyDown(KeyCode.F8)) GameManager.Instance.Cash += 500;
         if (Input.GetKeyDown(KeyCode.F4)) GameManager.Instance.GameTime = 0.1f;
     }
