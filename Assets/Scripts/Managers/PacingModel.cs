@@ -26,6 +26,7 @@ public static class PacingModel
     private static readonly Dictionary<ProcessStep, Vector2> stationPos = new Dictionary<ProcessStep, Vector2>();
     private static readonly Dictionary<ProcessStep, int> lanes = new Dictionary<ProcessStep, int>();
     private static Vector2 counterPos = RoomManager.Front(0f, -0.5f);
+    private static Vector2 pickupPos = RoomManager.Front(5.4f, -0.5f);
 
     public struct Estimate
     {
@@ -34,13 +35,14 @@ public static class PacingModel
         public float Lead => Busy + Passive;
     }
 
-    public static void SetCounter(Vector2 p) => counterPos = p;
+    public static void SetCounter(Vector2 p) { counterPos = p; pathCache.Clear(); }
+    public static void SetPickup(Vector2 p) => pickupPos = p;
     public static void SetStation(ProcessStep step, Vector2 p) => stationPos[step] = p;
     /// <summary>How many clothes this machine step can run at once (2 washers, 1 dryer, the rack's places...).</summary>
     public static void SetLanes(ProcessStep step, int n) => lanes[step] = Mathf.Max(1, n);
     public static int Lanes(ProcessStep step) => lanes.TryGetValue(step, out var n) ? n : 1;
 
-    private static List<ProcessStep> StepsOf(ClothType type, bool stained)
+    public static List<ProcessStep> StepsOf(ClothType type, bool stained)
     {
         var steps = new List<ProcessStep>();
         if (stained) steps.Add(ProcessStep.StainRemoval);
@@ -107,19 +109,32 @@ public static class PacingModel
         return 0f;
     }
 
-    private static float Walk(Vector2 a, Vector2 b)
+    // walking distances on the real floor plan (NavPath), worked out once per pair of spots
+    private static readonly Dictionary<(Vector2, Vector2), float> pathCache = new Dictionary<(Vector2, Vector2), float>();
+
+    private static float Path(Vector2 a, Vector2 b)
     {
-        float d = Vector2.Distance(a, b) * B.pathFactor / Mathf.Max(0.1f, B.playerSpeed);
-        if (RoomManager.RoomOf(a) != RoomManager.RoomOf(b))
-        {
-            // through the door: a → door, appear at the other door → b
-            var ra = RoomManager.RoomOf(a);
-            var rb = RoomManager.Other(ra);
-            d = (Vector2.Distance(a, RoomManager.DoorOf(ra)) + Vector2.Distance(RoomManager.ArriveOf(rb), b))
-                * B.pathFactor / Mathf.Max(0.1f, B.playerSpeed) + B.doorTime;
-        }
+        if (pathCache.TryGetValue((a, b), out float d)) return d;
+        if (pathCache.Count == 0) Physics2D.SyncTransforms(); // stations placed this frame: let the casts see them
+        d = NavPath.PathLength(a, b);
+        pathCache[(a, b)] = d;
         return d;
     }
+
+    /// <summary>Seconds a player walks from a to b: the real path around the furniture at playerSpeed, and through
+    /// the door between the rooms (a !92 door, appear at the other door !92 b, plus the fade).</summary>
+    public static float Walk(Vector2 a, Vector2 b)
+    {
+        float speed = Mathf.Max(0.1f, B.playerSpeed);
+        var ra = RoomManager.RoomOf(a);
+        if (ra == RoomManager.RoomOf(b)) return Path(a, b) / speed;
+        var rb = RoomManager.Other(ra);
+        return (Path(a, RoomManager.DoorOf(ra)) + Path(RoomManager.ArriveOf(rb), b)) / speed + B.doorTime;
+    }
+
+    public static Vector2 CounterPos => counterPos;
+    public static Vector2 PickupPos => pickupPos;
+    public static Vector2 StationPos(ProcessStep s) => PosOf(s);
 
     private static Vector2 PosOf(ProcessStep step) => stationPos.TryGetValue(step, out var p) ? p : Vector2.zero;
 
@@ -139,7 +154,7 @@ public static class PacingModel
             e.Active += ActiveTime(s);
             e.Passive += PassiveTime(s);
         }
-        e.Walk += Walk(at, counterPos);
+        e.Walk += Walk(at, pickupPos); // bagged at Pack, onto the Pickup counter
         e.Handle += B.handleTime; // hand it over
         return e;
     }
@@ -156,9 +171,10 @@ public static class PacingModel
     // ---------------- load curve ----------------
 
     /// <summary>The load curve is written for a round of Balance.roundLength; a shorter day runs through all of it.</summary>
-    public static BalanceConfig.LoadPhase PhaseAt(float elapsed)
+    public static BalanceConfig.LoadPhase PhaseAt(float elapsed) => PhaseAt(elapsed, GameData.Day);
+
+    public static BalanceConfig.LoadPhase PhaseAt(float elapsed, DayConfig day)
     {
-        var day = GameData.Day;
         if (day != null && day.endless) return day.WaveAt(elapsed);
         if (day != null && day.length > 0f) elapsed *= B.roundLength / day.length;
         BalanceConfig.LoadPhase cur = null;
@@ -169,7 +185,8 @@ public static class PacingModel
         return cur ?? new BalanceConfig.LoadPhase { name = "Open", from = 0f, load = 0.5f };
     }
 
-    public static float TargetLoad(float elapsed) => PhaseAt(elapsed).load * (GameData.Day != null ? GameData.Day.loadScale : 1f);
+    public static float TargetLoad(float elapsed) => TargetLoad(elapsed, GameData.Day);
+    public static float TargetLoad(float elapsed, DayConfig day) => PhaseAt(elapsed, day).load * (day != null ? day.loadScale : 1f);
 
     public static bool IsRush(BalanceConfig.LoadPhase ph) => ph != null && ph.name.ToLower().Contains("rush");
 

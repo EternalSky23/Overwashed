@@ -99,6 +99,10 @@ public class OrderManager : MonoBehaviour
     private ClothType nextType;
     private bool nextStained;
     private int nextCount = 1;
+    // the day plan being played back, the next planned customer, and what SpawnOrder should give them
+    private DayPlan plan;
+    private int planIndex;
+    private DayPlan.Visit planned;
     private readonly List<float> paceSamples = new List<float>();
 
     private static BalanceConfig B => GameData.Balance;
@@ -112,6 +116,8 @@ public class OrderManager : MonoBehaviour
         PacingModel.SetCounter(counterStation.transform.position);
         ChooseNext();
         Debug.Log(PacingModel.Report());
+        plan = DayPlan.Start(); // today's customers and events, worked out now (null: endless / free play)
+        planIndex = 0;
     }
 
     private void OnDestroy()
@@ -130,7 +136,8 @@ public class OrderManager : MonoBehaviour
 
         sinceSpawn += dt;
         firstDelay -= dt;
-        if (AutoSpawn && firstDelay <= 0f && ShouldSpawn()) SpawnOrder(nextType, nextStained);
+        if (plan != null) { if (AutoSpawn) SpawnFromPlan(); }
+        else if (AutoSpawn && firstDelay <= 0f && ShouldSpawn()) SpawnOrder(nextType, nextStained);
 
         for (int i = ActiveOrders.Count - 1; i >= 0; i--)
         {
@@ -261,6 +268,24 @@ public class OrderManager : MonoBehaviour
         return busy;
     }
 
+    /// <summary>The day plan: each customer comes in at their time, whatever the players are doing. Only a full
+    /// counter or a full line holds them back (they come as soon as there is room).</summary>
+    private void SpawnFromPlan()
+    {
+        while (planIndex < plan.Visits.Count && plan.Visits[planIndex].At <= Elapsed)
+        {
+            var v = plan.Visits[planIndex];
+            if (counter == null || Customer.LineCount >= B.maxLine) return;
+            int pendingDropOffs = 0;
+            foreach (var o in ActiveOrders) if (o.Cloth != null && o.Customer != null && o.Cloth.transform.parent == o.Customer.transform) pendingDropOffs += o.Items.Count;
+            if (counter.FreeSlotCount() - pendingDropOffs < v.Types.Count) return;
+            planned = v;
+            try { SpawnOrder(v.Types[0], v.Stained[0], null, v.Vip, v.Types.Count); }
+            finally { planned = null; }
+            planIndex++;
+        }
+    }
+
     private bool ShouldSpawn()
     {
         if (sinceSpawn < B.minSpawnGap / GameData.CustomerScale) return false;
@@ -378,8 +403,8 @@ public class OrderManager : MonoBehaviour
         var types = new List<ClothType>();
         for (int i = 0; i < count; i++)
         {
-            var t = i == 0 ? type : PickType();
-            bool st = i == 0 ? stained : Random.value < GameData.Cloth(t).stainChance;
+            var t = planned != null && i < planned.Types.Count ? planned.Types[i] : i == 0 ? type : PickType();
+            bool st = planned != null && i < planned.Stained.Count ? planned.Stained[i] : i == 0 ? stained : Random.value < GameData.Cloth(t).stainChance;
             var cloth = CreateCloth(t);
             cloth.SetColor(Random.Range(0, PixelArt.ClothColors)); // each cloth in one of its 4 colours
             cloth.SetStained(st);
@@ -398,6 +423,7 @@ public class OrderManager : MonoBehaviour
         order.Stained = order.ItemStained[0];
         order.Estimate = est;
         order.TotalTime = PacingModel.Patience(est, vip, PatienceBonus, count);
+        if (planned != null) order.TotalTime = planned.Patience * (1f + PatienceBonus); // the plan: how long the ideal players took, with slack
         order.SpawnTime = Elapsed;
         order.QueueAtSpawn = Backlog;
         order.TimeLeft = order.TotalTime;

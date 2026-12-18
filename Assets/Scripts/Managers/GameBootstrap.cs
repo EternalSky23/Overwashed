@@ -488,6 +488,7 @@ public class GameBootstrap : MonoBehaviour
     private void RegisterPacing()
     {
         PacingModel.SetCounter(Counter.transform.position);
+        PacingModel.SetPickup(PickupCounter.transform.position);
         PacingModel.SetStation(ProcessStep.StainRemoval, FixBench.transform.position);
         PacingModel.SetStation(ProcessStep.MachineWash, WasherB.transform.position);
         PacingModel.SetStation(ProcessStep.HandWash, HandWashPos);

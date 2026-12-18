@@ -91,7 +91,7 @@ public class DaySelectPanel : MonoBehaviour
             st.preserveAspect = true;
         }
         string body = open
-            ? $"{day.intro}\n\n<color=#806A40>★ ${day.OneStar}   ★★ ${day.TwoStars}\n★★★ ${day.ThreeStars}</color>"
+            ? $"{day.intro}\n\n<color=#806A40>★★★ = 90% of a perfect day</color>"
             : $"Locked\n\nGet a <color=#FFD040>★</color> on Day {i} to open it.";
         var txt = UIFactory.Label(t, "Body", body, 21, open ? new Color(0.3f, 0.28f, 0.35f) : new Color(0.8f, 0.8f, 0.86f), TextAnchor.UpperCenter,
             new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -210), new Vector2(size.x - 30, 250));

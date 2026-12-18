@@ -137,6 +137,7 @@ public class RandomEventManager : MonoBehaviour
             repeats[k] = Mathf.Max(0f, repeats[k] - dt / B.eventForgetTime);         // repeats wear off
         }
         if (!AutoEvents) return;
+        if (DayPlan.Current != null) { PlayPlan(dt); return; } // a planned day: the events come at their times
         if (GameManager.Instance.Elapsed < B.eventWarmup || sinceLastEvent < B.eventMinSpacing) return;
 
         // the event clock: a random roll at a rate that follows the day (quiet start, busy close) ...
@@ -147,6 +148,39 @@ public class RandomEventManager : MonoBehaviour
         if (retry > 0f) return;
         retry = 0.5f;
         if (PickAndFire()) eventDue = false;
+    }
+
+    // ---------------- The day plan ----------------
+
+    private int planNext;
+    private readonly List<EventKind> planDue = new List<EventKind>();
+    private float planRetry;
+
+    /// <summary>Planned events start at their time. One that can't start yet (no machine running for a power cut or
+    /// an overclock, a kit still lying around ...) is tried again twice a second until it can: later, never skipped.
+    /// VIPs are planned as customers (OrderManager), not here.</summary>
+    private void PlayPlan(float dt)
+    {
+        var plan = DayPlan.Current;
+        float now = GameManager.Instance.Elapsed;
+        while (planNext < plan.Events.Count && plan.Events[planNext].At <= now)
+        {
+            if (plan.Events[planNext].Kind != EventKind.Vip) planDue.Add(plan.Events[planNext].Kind);
+            planNext++;
+        }
+        if (planDue.Count == 0) return;
+        planRetry -= dt;
+        if (planRetry > 0f) return;
+        planRetry = 0.5f;
+        for (int i = 0; i < planDue.Count; i++)
+        {
+            var k = planDue[i];
+            if (!Fire(k)) continue;
+            Debug.Log($"[EVENT] {k} at {now:0}s (planned)");
+            Record(k);
+            planDue.RemoveAt(i);
+            return; // one at a time
+        }
     }
 
     // ---------------- The event director ----------------
@@ -188,7 +222,7 @@ public class RandomEventManager : MonoBehaviour
         return Mathf.Max(0f, w.weight) * fresh;
     }
 
-    private static EventWeight WeightOf(EventKind k)
+    public static EventWeight WeightOf(EventKind k)
     {
         if (B.eventWeights != null) foreach (var w in B.eventWeights) if (w != null && w.kind == k) return w;
         foreach (var w in EventWeight.Defaults()) if (w.kind == k) return w; // not in the asset: the default

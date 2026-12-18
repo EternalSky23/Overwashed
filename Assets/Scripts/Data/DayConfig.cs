@@ -28,6 +28,8 @@ public class DayConfig
     public float threeClothFrom = -1f;
 
     [Header("Random events today")]
+    [Tooltip("How many random events the day plan spreads over the day (DayPlan; endless mode: the director).")]
+    public int eventCount = 3;
     public bool kids = false;
     public bool kits = true;
     public bool vips = false;
@@ -91,10 +93,12 @@ public class DayConfig
         }
     }
 
-    /// <summary>The star goals for this many players (two players: x1.8, GameData.StarScale).</summary>
-    public int OneStar => Scaled(oneStar);
-    public int TwoStars => Scaled(twoStars);
-    public int ThreeStars => Scaled(threeStars);
+    /// <summary>The star goals (no plan: the set ones, two players x1.8, GameData.StarScale).</summary>
+    /// Once the day is planned (DayPlan), the goals come from the plan: a share of what the ideal players would earn.
+    public int OneStar => Planned(1) ?? Scaled(oneStar);
+    public int TwoStars => Planned(2) ?? Scaled(twoStars);
+    public int ThreeStars => Planned(3) ?? Scaled(threeStars);
+    private int? Planned(int stars) => DayPlan.Current != null && DayPlan.Current.Day == this ? DayPlan.Current.Goal(stars) : (int?)null;
     private static int Scaled(int v) => Mathf.FloorToInt(v * GameData.StarScale / 10f + 0.5f) * 10; // to $10, halves up
 
     /// <summary>Stars for earning this much today (0 - 3).</summary>
@@ -134,14 +138,14 @@ public class DayConfig
         new DayConfig
         {
             title = "Grand Opening", intro = "T-shirts and shirts.",
-            shirtFrom = 45f, kits = true, loadScale = 0.8f,
+            shirtFrom = 45f, kits = true, loadScale = 0.8f, eventCount = 1,
             oneStar = 150, twoStars = 300, threeStars = 450,
         },
         new DayConfig
         {
             title = "Sweater Weather", intro = "New: sweaters.\nWatch out for kids!",
             watchOut = "An overclocked machine shoots clothes out: catch them at its door!\nNano detergent: for a while, wrong steps cost no star!",
-            shirtFrom = 0f, sweaterFrom = 30f, twoClothFrom = 100f, kids = true, kits = true, focus = true, overclock = true, nano = true, loadScale = 0.9f,
+            shirtFrom = 0f, sweaterFrom = 30f, twoClothFrom = 100f, kids = true, kits = true, focus = true, overclock = true, nano = true, loadScale = 0.9f, eventCount = 3,
             oneStar = 200, twoStars = 400, threeStars = 600,
         },
         new DayConfig
@@ -149,7 +153,7 @@ public class DayConfig
             title = "Suit Up", intro = "New: suits\nand VIPs.",
             watchOut = "A washer may foam over - the floor gets slippery!\nA lavender scent may flip your controls!",
             shirtFrom = 0f, sweaterFrom = 0f, suitFrom = 40f, twoClothFrom = 60f,
-            kids = true, kits = true, vips = true, focus = true, foam = true, overclock = true, lavender = true, nano = true, loadScale = 1f,
+            kids = true, kits = true, vips = true, focus = true, foam = true, overclock = true, lavender = true, nano = true, loadScale = 1f, eventCount = 4,
             oneStar = 250, twoStars = 500, threeStars = 750,
         },
         new DayConfig
@@ -157,7 +161,7 @@ public class DayConfig
             title = "Big Bags", intro = "Up to 3 clothes\na customer.",
             watchOut = "The wiring may trip: the workshop goes dark - switch the power back on at the breaker box.\nSteam may hide the clothes: remember which is which!\nDouble-deck basket: carry up to 3 clothes for a while!",
             shirtFrom = 0f, sweaterFrom = 0f, suitFrom = 0f, twoClothFrom = 30f, threeClothFrom = 110f,
-            kids = true, kits = true, vips = true, power = true, focus = true, foam = true, overclock = true, lavender = true, steam = true, nano = true, basket = true, loadScale = 1.05f,
+            kids = true, kits = true, vips = true, power = true, focus = true, foam = true, overclock = true, lavender = true, steam = true, nano = true, basket = true, loadScale = 1.05f, eventCount = 5,
             oneStar = 300, twoStars = 600, threeStars = 900,
         },
         new DayConfig
@@ -165,7 +169,7 @@ public class DayConfig
             title = "Rush Day", intro = "Everything!",
             watchOut = "Static: clothes stick to you - Space at a station puts the first one in!",
             shirtFrom = 0f, sweaterFrom = 0f, suitFrom = 0f, twoClothFrom = 0f, threeClothFrom = 50f,
-            kids = true, kits = true, vips = true, power = true, focus = true, foam = true, overclock = true, lavender = true, steam = true, clingy = true, nano = true, basket = true, loadScale = 1.15f,
+            kids = true, kits = true, vips = true, power = true, focus = true, foam = true, overclock = true, lavender = true, steam = true, clingy = true, nano = true, basket = true, loadScale = 1.15f, eventCount = 6,
             oneStar = 350, twoStars = 700, threeStars = 1050,
         },
     };

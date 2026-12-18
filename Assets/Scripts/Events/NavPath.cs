@@ -206,6 +206,34 @@ public class NavPath
         if (Free(to, crawl)) result.Add(to); // else stop at the free spot next to it (a cloth on a table, ...)
     }
 
+    /// <summary>
+    /// How far a player really walks from a to b in one room: the A* path around stations, rails and walls,
+    /// pulled straight wherever the way is clear (like a player heads for the farthest point in sight).
+    /// Straight distance when no path is found. Used by the pacing model and the day plan.
+    /// </summary>
+    public static float PathLength(Vector2 a, Vector2 b)
+    {
+        if (Clear(a, b)) return Vector2.Distance(a, b);
+        var pts = new List<Vector2>();
+        Find(a, b, pts, false);
+        if (pts.Count == 0) return Vector2.Distance(a, b);
+        if (pts[pts.Count - 1] != b) pts.Add(b);
+        float len = 0f;
+        Vector2 at = a;
+        int i = 0;
+        while (i < pts.Count)
+        {
+            // the farthest path point in plain sight from here
+            int far = i;
+            for (int j = Mathf.Min(pts.Count - 1, i + 24); j > i; j--)
+                if (Clear(at, pts[j])) { far = j; break; }
+            len += Vector2.Distance(at, pts[far]);
+            at = pts[far];
+            i = far + 1;
+        }
+        return len;
+    }
+
     /// <summary>Tiny binary min-heap of (cell, priority).</summary>
     private class Heap
     {
