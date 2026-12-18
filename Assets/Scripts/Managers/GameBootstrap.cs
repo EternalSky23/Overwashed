@@ -395,6 +395,7 @@ public class GameBootstrap : MonoBehaviour
         FocusTime.Create();
         LavenderHaze.Create();
         BlindSteam.Create();
+        StaticCling.Create();
 
         // ---- middle: tables ----
         NewTable(new Vector2(-5.2f, -0.6f));

@@ -36,7 +36,7 @@ public class FloorCloth : MonoBehaviour
     /// distance spread evenly), not on a station or a wall.</summary>
     public static Vector2 LandingSpot(Vector2 from, float min, float max)
     {
-        var room = RoomManager.BackBounds;
+        var room = RoomManager.BoundsOf(RoomManager.RoomOf(from));
         Vector2 best = from + Vector2.down * min;
         for (int i = 0; i < 24; i++)
         {

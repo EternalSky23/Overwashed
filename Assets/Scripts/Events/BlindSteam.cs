@@ -51,7 +51,7 @@ public class BlindSteam : MonoBehaviour
         endsAt = Time.time + GameData.Balance.steamTime;
         AudioManager.Play(AudioManager.Sfx.Spray, 1f, 0.5f);
         HUD.Banner("BLIND STEAM!", new Color(0.9f, 0.95f, 1f));
-        HUD.Toast("A steam pipe burst! Every cloth is lost in a puff of steam - remember which is which!", HUD.Warn);
+        HUD.Toast("Steam! Every cloth is hidden - remember which is which!", HUD.Warn);
         RefreshClothes();
         return true;
     }

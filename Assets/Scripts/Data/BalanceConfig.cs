@@ -165,6 +165,13 @@ public class BalanceConfig : ScriptableObject
     public float vipGap = 90f;
     [Tooltip("Power cut: the breaker trips at most every N seconds (only while a machine is running).")]
     public float powerGap = 150f;
+    [Tooltip("New-player help: an arrow points at the station a carried cloth goes to next.")]
+    public bool guideArrows = true;
+    [Tooltip("Static cling (mixed event): at most every N seconds the players turn magnetic for staticTime seconds " +
+             "and loose clothes they walk past stick to them in a chain (at most staticMax).")]
+    public float staticGap = 85f;
+    public float staticTime = 15f;
+    public int staticMax = 4;
     [Tooltip("Blind steam (bad event): at most every N seconds steam hides what every cloth is for steamTime seconds.")]
     public float steamGap = 90f;
     public float steamTime = 10f;

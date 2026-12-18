@@ -64,7 +64,7 @@ public class LavenderHaze : MonoBehaviour
         endsAt = Time.time + GameData.Balance.lavenderTime;
         AudioManager.Play(AudioManager.Sfx.Kit, 0.9f, 0.55f);
         HUD.Banner("LAVENDER HAZE!", new Color(0.8f, 0.6f, 1f));
-        HUD.Toast("A strange lavender scent... your brain runs in mirror mode: the controls are reversed!", HUD.Warn);
+        HUD.Toast("Lavender haze: the controls are reversed!", HUD.Warn);
         foreach (var p in PlayerController.All)
         {
             if (p == null) continue;
