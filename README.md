@@ -9,7 +9,7 @@ Audio/ -> 音樂/音效
 Materials/ -> 材質相關
 Scripts/ -> 所有程式碼
 Prefabs/ -> 放Prefabs
-Scene/ -> 所有場景
+Scenes/ -> 遊戲場景（Scene/ 保留舊版獨立場景）
 Resources/ -> 其他可能無法分類到上述資料夾的檔案
 
 若有其他較大的檔案，或因copyright無法上傳，請丟到 ThirdParty/ 並在DC群內放上網址。
@@ -19,7 +19,40 @@ Resources/ -> 其他可能無法分類到上述資料夾的檔案
 - 上述資料夾內可以自己按照功能分進subfolder裡面，命名還請不要太過奔放
 - 如果需要測試自己寫的功能，或是要push測試/示範用場景，請**務必**自己建立一個場景，多個人處理同個場景容易造成衝突
 
-## Prototype（`prototype` branch）
+## 組員更新指南（`scene` 分支）
+
+這版整合了 `prototype-events` 的遊戲功能，更新人物、拿衣動作、兩個房間的美術、櫃檯碰撞與工作台的衣物位置。**程式碼從 Git 取得，美術包另從 Discord 下載。** 只做其中一步，畫面可能和其他組員不同。
+
+1. 關閉 Unity。若有自己的修改，先提交或暫存，再於專案根目錄執行以下指令。
+
+   ```powershell
+   git fetch origin
+   git switch scene
+   git pull --ff-only origin scene
+   ```
+
+   第一次切換時，Git 會從 `origin/scene` 建立本機分支。如果無法快轉，先保留本機提交並和組員確認如何合併。
+
+2. 從 Discord 取得 **`Overwashed-Art-20261218.zip`**。將壓縮檔內的兩個資料夾與同名 `.meta` 檔直接解壓至 `Assets/ThirdParty/Resources/Art/`，允許覆蓋同名檔案。若有自行修改的素材，請先備份。保留既有的 `Icons/` 和 `Townsfolk/`，不要多套一層壓縮檔名稱。
+3. 檢查下列檔案是否存在。其他組員若已安裝同一版美術包，後續只更新程式碼時可以跳過解壓。
+
+   ```text
+   Assets/ThirdParty/Resources/Art/
+   ├── Character.meta
+   ├── Character/characters.json
+   ├── Laundromat.meta
+   └── Laundromat/Custom/
+       ├── desk_drop.png
+       ├── desk_pickup.png
+       ├── pack_clear.png
+       └── kit.png
+   ```
+
+4. 使用 Unity **2021.3.5f1** 開啟專案，等待匯入完成。開啟 **`Assets/Scenes/Menu.unity`** 按 Play。進入遊戲後應可看到大廳的綠色條紋牆、加深的櫃檯，以及洗衣間藍色打包台左上角的包材盒。
+
+若仍看到替代圖，請檢查解壓路徑，並確認 `Assets/Scenes/MainGame.unity` 的 `GameBootstrap` 已勾選 `Use Third Party Art`。`Assets/Scene/Overwashed.unity` 是保留下來的舊版獨立場景，使用另一套美術與程式。
+
+## 遊戲操作與設定
 
 開 `Assets/Scenes/Menu.unity` 按 Play 就能玩（Build Settings 已設好 Menu → MainGame）。
 整個關卡由 `GameBootstrap` 在執行時用程式組出來。**所有數值**（機器時間、客人耐心、時段、商店價格…）都在 `Assets/Resources/Data/Balance.asset`，每種衣服的流程／價錢在 `Assets/Resources/Data/Cloth_*.asset`，直接在 Inspector 改。（檔案不在的話執行 `Overwashed > Create Data Assets`。）
@@ -30,10 +63,10 @@ Resources/ -> 其他可能無法分類到上述資料夾的檔案
 - **雙人模式（同一台鍵盤）**：選天畫面切到 2 PLAYERS（或按 P）。P1 = WASD 移動、Space 拿放、E 工作（滑鼠也是 P1 的）；P2 = IJKL（或方向鍵）移動、U（或右 Shift）拿放、O（或 Enter）工作。兩個老闆頭上有 P1／P2 名牌，訂單卡的框用拿著那件衣服的人的顏色。雙人時鏡頭固定拉遠，同一個畫面同時照到內場（上）和外場（下），HUD 顯示 BOTH ROOMS。星星門檻 ×1.5
 - 客人流程：進門在左邊 **Drop-off 櫃台**前排隊，第一個人按鈴（DING = 有人在櫃台需要你）→ 按 **E 接單**，衣服留在 Drop-off、客人離開 → 訂單卡倒數「客人回來的時間」→ 做好放到右邊 **Pickup 櫃台**先收錢，客人回來自己拿走；沒做好就在 Pickup 前排隊等、只付一半（等太久會暴怒，只付四分之一），但不會丟下衣服離開。每件衣服都要經過內場門邊的 **包裝台（Pack）**：做好的摺好裝綠色袋；沒有垃圾桶，洗壞的裝紅色袋、做不完想退件的長按 E 裝黃色袋（只裝袋、不摺，比較快），再交回 Pickup，客人來拿時賠錢（洗壞 1.5 倍、退件 0.5 倍）。細節見 Balancing.md
 - 地圖分 **外場 FRONT DESK**（客人排隊、櫃台接單交件）和 **內場 WORKSHOP**（所有機器），門在外場後牆正中間、內場下牆正中間，外場就在內場正下方，門是牆上真的開口，走過門口時鏡頭跟著老闆的位置上下移動到另一個房間（走到一半就停在一半，回頭就跟著回去）；外場兩個櫃台：Drop-off 7 格寬 5 個位置、Pickup 5 格寬 5 個位置；內場照工作流程排列（見 Balancing.md）
-- 角色動作：素材包只有站立／走路，店長四個方向的拿衣服動作由 `CharacterAnimator` 在執行時從原圖改出來；客人也會用雙手拿衣服進門、取件後拿著離開
+- 新版店員使用 `Character` 素材包的四向走路與拿衣動畫。只有走路圖的顧客沿用走路動作，衣物顯示在胸前。
 - 做錯不會直接丟掉：-1★ + 瑕疵 → **Fix Bench** 修好後從同一步繼續（三顆星扣光才壞）。去漬和修補是同一個站：衣服有問題（污漬或瑕疵）就拿去 Fix Bench，它會依問題用不同工具（噴劑＋刷子、海綿、針線、蒸氣機、染料），衣服上也看得出是哪種問題
 - **衣物流程圖**：[`docs/ClothFlow.md`](docs/ClothFlow.md)；**數值／節奏設計**：[`docs/Balancing.md`](docs/Balancing.md)（每張單耗時怎麼算、什麼時候來客人）
-- 美術：目前是 `PixelArt.cs` 程式產生的像素圖（加了陰影與立體面）；第三方角色素材見下方
+- 新版美術的安裝步驟見本頁頂端的組員更新指南。素材缺少時，遊戲會嘗試載入舊素材或 `PixelArt.cs` 的替代圖。
 - 選單 `Overwashed > Setup Prototype Scenes / Create Data Assets / Build Mac / Build Windows`
 - Development build 作弊鍵：F1 生訂單、F2 小孩、F3 升級套件、F4 結束回合、F7 VIP、F8 +$500、F9 停電、F10 專注時刻、F11 泡泡大暴走、F12 超頻暴走、F5 迷幻薰衣草、F6 盲盒蒸氣、0 靜電塊魂
 - 測試：執行檔加 `-selftest`（衣物流程＋節奏模型）或 `-playtest`（模擬完整遊玩流程：交件、修補、交換、遲到、機器放太久（發霉、起火、滅火）、多件單、袋子、每天的設定、商店、員工、換房間），結果寫在 Player.log 的 `[SELFTEST]`／`[PLAYTEST]` 行；`[PACING]` 行是每張單的估算耗時
@@ -99,7 +132,7 @@ Resources/ -> 其他可能無法分類到上述資料夾的檔案
 
 想換音效：把新檔案用同樣的「遊戲內檔名」放進資料夾即可（mp3 / ogg / wav 都行），不用改程式。
 
-### 第三方美術素材（不在 git 裡，從 DC 拿）
+### 舊版第三方美術素材（選用，未包含在新版 ZIP）
 
 以下兩包像素素材的授權都**禁止再散佈原檔**，所以放在 git-ignore 的資料夾；**沒有這些檔案遊戲照樣能玩**，會自動改用程式產生的替代圖。
 
@@ -109,9 +142,9 @@ Resources/ -> 其他可能無法分類到上述資料夾的檔案
 | Pixel Bathroom & Laundry Icons（by reodesuxz） | `Assets/ThirdParty/Resources/Art/Icons/`（保留原本的 `PNG/32x32/...` 子資料夾） | 洗衣機、烘乾機、燙衣板、垃圾桶 |
 
 - 拿到 DC 上的兩個資料夾後，改名成 `Townsfolk`、`Icons` 放到上表位置即可，Unity 會自動用像素風設定匯入（`Editor/ThirdPartyArtImporter.cs`）。
-- 想換玩家角色：MainGame 場景的 `GameBootstrap` → `Player Character` 填 Townsfolk 的角色名（Waiter、Woman、Teen…）。
+- 新版角色在 `Assets/Scripts/Visual/ThirdPartyArt.cs` 的 `TryGetPackCharacter` 選取。若缺少新版角色素材，才會嘗試載入 Townsfolk。
 - 想關掉第三方美術：取消勾選 `GameBootstrap` → `Use Third Party Art`。
-- 要換哪些物件用哪張圖示：`Scripts/Visual/ThirdPartyArt.cs` 的 `IconMap`。
+- 工作台及物件的對應位置見 `ThirdPartyArt.cs` 的 `PackSprites`、`PackMachine` 和 `LaundromatSprite`。舊版圖示的對應位置見 `IconMap`。
 - 另外三包 3D 素材（CubedBear、PSX Laundromat ×2）不適合目前的 2D 俯視風格，沒有使用；已加進 `.gitignore` 避免誤傳。
 
 ### 給組長／組員：相對於 `base-impl` 的變更
