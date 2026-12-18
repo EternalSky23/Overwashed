@@ -2,8 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Optional third-party pixel art (NOT in git: the licenses forbid redistributing the files).
+/// Overwashed replacement art and optional downloaded pixel art.
 /// Expected under Assets/ThirdParty/Resources/Art/ (git-ignored):
+///   Art/Laundromat/             - Overwashed asset pack, with additional game sprites under Custom/
 ///   Art/Townsfolk/sheets/*.png   - "Pixel Townsfolk" by Anemon Creative (32x32 frames, 6 cols x 4 rows)
 ///   Art/Icons/PNG/32x32/...      - "Pixel Bathroom & Laundry Icons" by reodesuxz
 ///   Art/Overwashed/*.png         - team-made sheets (Overwashed-sprites): 4 frames of 128x128 in a 512x128 sheet
@@ -16,6 +17,35 @@ public static class ThirdPartyArt
     public static bool Enabled = true;
 
     private const string Root = "Art/";
+    private const string Laundromat = "Laundromat/";
+    private const string Custom = Laundromat + "Custom/";
+    private const float LaundromatPpu = 64f;
+
+    // Source rectangles use the pack's top-left pixel coordinates. World widths and vertical pivots align the
+    // original art with existing counters, furniture, slots and queue rails.
+    private static readonly Dictionary<string, (string file, RectInt crop, float width, float pivotY)> PackSprites =
+        new Dictionary<string, (string, RectInt, float, float)>
+    {
+        { "stanchion", ("front_of_house/queue_parts/post_middle", new RectInt(4, 12, 28, 73), 0.36f, 0.5f) },
+        { "rope", ("front_of_house/queue_parts/rope_span", new RectInt(0, 27, 85, 36), 1.25f, 0.5f) },
+        { "plant", ("front_of_house/potted_plant", new RectInt(34, 52, 59, 61), 1.08f, 0.56f) },
+        { "deco_shelf", ("front_of_house/wall_shelf", new RectInt(21, 46, 86, 51), 1.5f, 0.5f) },
+        { "counter_h", ("Custom/desk_drop", new RectInt(0, 0, 448, 144), 7f, 57f / 144f) },
+        { "counter_pickup", ("Custom/desk_pickup", new RectInt(0, 0, 320, 144), 5f, 57f / 144f) },
+        { "fold", ("Custom/pack_clear", new RectInt(0, 0, 110, 85), 1.96f, 0.46f) },
+        { "table", ("table/empty", new RectInt(9, 30, 109, 85), 1.72f, 0.61f) },
+        { "iron_idle", ("ironing_board/empty", new RectInt(0, 0, 128, 128), 2f, 49f / 128f) },
+        { "fixbench", ("repair_bench/empty", new RectInt(9, 22, 110, 93), 2.12f, 0.56f) },
+        { "bag_supply", ("props/packing_materials_box_full", new RectInt(34, 83, 61, 33), 1.1f, 0.5f) },
+        { "bag_supply_empty", ("props/packing_materials_box_empty", new RectInt(34, 86, 61, 30), 1.1f, 0.55f) },
+        { "brush", ("props/tools/brush", new RectInt(6, 43, 83, 45), 0.56f, 0.5f) },
+        { "spray_bottle", ("props/tools/cleaner_idle", new RectInt(36, 4, 54, 84), 0.39f, 0.5f) },
+        { "needle", ("props/tools/needle_thread", new RectInt(6, 9, 84, 79), 0.41f, 0.5f) },
+        { "cloth_tshirt", ("garments/red_tshirt", new RectInt(23, 30, 82, 68), 0.94f, 0.5f) },
+        { "cloth_shirt", ("garments/light_blue_shirt", new RectInt(23, 30, 82, 69), 0.94f, 0.5f) },
+        { "cloth_sweater", ("garments/green_sweater", new RectInt(23, 30, 82, 67), 0.94f, 0.5f) },
+        { "cloth_suit", ("garments/dark_navy_suit", new RectInt(25, 27, 78, 76), 0.94f, 0.5f) },
+    };
 
     // PixelArt key -> (icon path, size in world units)
     private static readonly Dictionary<string, (string path, float size)> IconMap = new Dictionary<string, (string, float)>
@@ -31,9 +61,10 @@ public static class ThirdPartyArt
     private static readonly Dictionary<string, (string file, float width, float opaque, float cx, float cy, bool pingPong)> AnimMap =
         new Dictionary<string, (string, float, float, float, float, bool)>
     {
-        { "washer", ("washer", 1.4f, 95f, 63.5f, 63.5f, false) },
-        { "dryer", ("dryer", 1.3f, 88f, 63.5f, 63.5f, false) },
-        { "handwash", ("washbasin", 1.6f, 116f, 63.5f, 79f, false) },
+        { "washer", ("washer", 1.49f, 95f, 63.5f, 63.5f, false) },
+        { "dryer", ("dryer", 1.38f, 88f, 63.5f, 63.5f, false) },
+        { "drycleaner", ("drycleaner", 1.4f, 84f, 63.5f, 61f, false) },
+        { "handwash", ("washbasin", 1.76f, 116f, 63.5f, 79f, false) },
         { "iron", ("ironing_board", 2.0f, 116f, 63.5f, 80f, true) },
         { "rack", ("drying_rack", 2.1f, 116f, 63.5f, 83f, false) },
         { "stain_sauce", ("stain_sauce", 0.75f, 116f, 63.5f, 63.5f, false) },
@@ -50,6 +81,7 @@ public static class ThirdPartyArt
     {
         { "washer", (60.5f, 76f, 25.5f, 27f) },
         { "dryer", (61f, 68.5f, 23f, 24.5f) },
+        { "drycleaner", (64f, 75f, 23f, 23f) },
     };
     private static readonly Dictionary<string, (Vector2 center, float radius, Sprite glass)> drumCache =
         new Dictionary<string, (Vector2, float, Sprite)>();
@@ -75,7 +107,8 @@ public static class ThirdPartyArt
     {
         if (blobShapes != null) return blobShapes;
         blobShapes = new List<(int, int, float[])>();
-        var tex = LoadTexture("Overwashed/washer");
+        var tex = LoadTexture(Laundromat + "washer/red_tshirt-sheet")
+            ?? LoadTexture(Custom + "washer_motion") ?? LoadTexture("Overwashed/washer");
         if (tex == null || tex.width < 512) return blobShapes;
         var src = CharacterAnimator.Readable(tex);
         var dr = Drums["washer"];
@@ -330,6 +363,13 @@ public static class ThirdPartyArt
     /// from the board pivot). False without the team sheet.</summary>
     public static bool TryGetIron(out Sprite iron, out Vector2 rest, out Vector2 top)
     {
+        iron = Enabled ? LaundromatSprite("iron_tool") : null;
+        if (iron != null && LaundromatSprite("iron") != null)
+        {
+            rest = new Vector2(-35f / LaundromatPpu, 35f / LaundromatPpu);
+            top = new Vector2(0.16f, 0.32f);
+            return true;
+        }
         iron = null; rest = top = Vector2.zero;
         if (TryGetAnim("iron") == null || ironSprite == null) return false;
         iron = ironSprite; rest = ironRest; top = boardTop;
@@ -377,7 +417,7 @@ public static class ThirdPartyArt
     public static float SheetPpu(string key) => AnimMap.TryGetValue(key, out var e) ? e.opaque / e.width : 64f;
 
     /// <summary>Frame 0 with an empty drum (dark inside), plus the glass highlight as its own sprite.</summary>
-    private static Sprite EmptyDrum(string key, Texture2D tex, Vector2 pivot, float ppu, (float cx, float cy) origin)
+    private static Sprite EmptyDrum(string key, Texture2D tex, Vector2 pivot, float ppu, (float cx, float cy) origin, bool redraw = true)
     {
         var src = CharacterAnimator.Readable(tex);
         var dr = Drums[key];
@@ -414,12 +454,12 @@ public static class ThirdPartyArt
                     var o = px[(127 - fy) * 128 + x];
                     bool teal = o.g > o.r + 0.12f && o.b > o.r + 0.12f;
                     float sat = Mathf.Max(o.r, Mathf.Max(o.g, o.b)) - Mathf.Min(o.r, Mathf.Min(o.g, o.b));
-                    if (!teal && sat > 0.25f && o.a > 0.5f) px[(127 - fy) * 128 + x] = deep;
+                    if (redraw && !teal && sat > 0.25f && o.a > 0.5f) px[(127 - fy) * 128 + x] = deep;
                     continue;
                 }
                 // darker towards the bottom rim (the drum is deep)
                 float down = (fy + 0.5f - dr.cy) / dr.ry;
-                px[(127 - fy) * 128 + x] = d > 0.8f && down > 0.2f ? deep : inside;
+                if (redraw) px[(127 - fy) * 128 + x] = d > 0.8f && down > 0.2f ? deep : inside;
                 // glass: a short curved glint at the top left
                 float ang = Mathf.Atan2(-(fy + 0.5f - dr.cy) / dr.ry, (x + 0.5f - dr.cx) / dr.rx) * Mathf.Rad2Deg;
                 if (d > 0.62f && d < 0.74f && ang > 105f && ang < 160f) glassPx[(127 - fy) * 128 + x] = white;
@@ -437,7 +477,7 @@ public static class ThirdPartyArt
             t.Apply();
             return t;
         }
-        var empty = Sprite.Create(Tex(px), new Rect(0, 0, 128, 128), pivot, ppu, 0, SpriteMeshType.FullRect);
+        var empty = Sprite.Create(redraw ? Tex(px) : tex, new Rect(0, 0, 128, 128), pivot, ppu, 0, SpriteMeshType.FullRect);
         var glass = Sprite.Create(Tex(glassPx), new Rect(0, 0, 128, 128), pivot, ppu, 0, SpriteMeshType.FullRect);
         var center = new Vector2((dr.cx - origin.cx) / ppu, -(dr.cy - origin.cy) / ppu);
         drumCache[key] = (center, Mathf.Min(dr.rx, dr.ry) / ppu, glass);
@@ -453,7 +493,33 @@ public static class ThirdPartyArt
         if (!Enabled || !AnimMap.TryGetValue(key, out var e)) return null;
         if (animCache.TryGetValue(key, out var cached)) return cached;
         Sprite[] frames = null;
-        var tex = LoadTexture("Overwashed/" + e.file);
+        var machine = PackMachine(key);
+        if (machine != null && machine.width == 128 && machine.height == 128)
+        {
+            float ppu = e.opaque / e.width;
+            var pivot = new Vector2(e.cx / 128f, 1f - e.cy / 128f);
+            Sprite body;
+            if (key == "drycleaner")
+            {
+                // The cabinet has a rectangular pane. Keep its glass and hanger drawn by the supplied artwork.
+                var center = new Vector2(64f - e.cx, e.cy - 83f) / ppu;
+                drumCache[key] = (center, 17f / ppu, null);
+                body = Sprite.Create(machine, new Rect(0, 0, 128, 128), pivot, ppu, 0, SpriteMeshType.FullRect);
+            }
+            else body = EmptyDrum(key, machine, pivot, ppu, (e.cx, e.cy), redraw: false);
+
+            frames = new[] { body };
+            animCache[key] = frames;
+            return frames;
+        }
+        if ((key == "rack" || key == "iron") && LaundromatSprite(key) != null)
+        {
+            animCache[key] = null;
+            return null;
+        }
+
+        var tex = key == "handwash" ? LoadTexture(Custom + "handwash_sheet") : null;
+        tex = tex ?? LoadTexture("Overwashed/" + e.file);
         if (tex != null && tex.width >= 512 && tex.height >= 128)
         {
             float ppu = e.opaque / e.width;
@@ -485,6 +551,51 @@ public static class ThirdPartyArt
         return frames;
     }
 
+    private static Texture2D PackMachine(string key)
+    {
+        switch (key)
+        {
+            case "washer": return LoadTexture(Laundromat + "washer/empty") ?? LoadTexture(Custom + "washer_drum");
+            case "dryer": return LoadTexture(Laundromat + "dryer/empty") ?? LoadTexture(Custom + "dryer_drum");
+            case "drycleaner": return LoadTexture(Laundromat + "Overwashed-dry-cleaner-matched-scale")
+                ?? LoadTexture(Laundromat + "dry_cleaner/empty") ?? LoadTexture(Custom + "drycleaner_drum");
+            default: return null;
+        }
+    }
+
+    private static Sprite PackSprite(string key)
+    {
+        if (!PackSprites.TryGetValue(key, out var entry)) return null;
+        var tex = LoadTexture(Laundromat + entry.file);
+        var crop = entry.crop;
+        if (tex == null || crop.xMax > tex.width || crop.yMax > tex.height) return null;
+        var rect = new Rect(crop.x, tex.height - crop.yMax, crop.width, crop.height);
+        return Sprite.Create(tex, rect, new Vector2(0.5f, entry.pivotY), crop.width / entry.width, 0, SpriteMeshType.FullRect);
+    }
+
+    private static readonly Dictionary<string, Sprite> laundromatSprites = new Dictionary<string, Sprite>();
+
+    internal static Sprite IronIdle(Sprite body) =>
+        Enabled && body == LaundromatSprite("iron") ? LaundromatSprite("iron_idle") : null;
+
+    private static Sprite LaundromatSprite(string key)
+    {
+        if (laundromatSprites.TryGetValue(key, out var sprite)) return sprite;
+        sprite = PackSprite(key);
+        if (sprite == null)
+        {
+            bool room = key == "floor" || key == "floor_front" || key == "wall" || key == "wall_front";
+            var tex = room ? LoadTexture(Custom + "retro_" + key) : null;
+            tex = tex ?? LoadTexture(Custom + key);
+            if (tex != null)
+                sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f),
+                    key == "kit" ? tex.width / 0.94f : key == "fold" ? 50f : LaundromatPpu, 0, SpriteMeshType.FullRect);
+        }
+        if (sprite != null) sprite.name = key;
+        laundromatSprites[key] = sprite;
+        return sprite;
+    }
+
     private static readonly Dictionary<string, Sprite> iconCache = new Dictionary<string, Sprite>();
     private static readonly Dictionary<string, Sprite[,]> characterCache = new Dictionary<string, Sprite[,]>();
 
@@ -505,6 +616,8 @@ public static class ThirdPartyArt
         if (!Enabled) return null;
         var anim = TryGetAnim(key);
         if (anim != null) return anim[0];
+        var laundromat = LaundromatSprite(key);
+        if (laundromat != null) return laundromat;
         if (!IconMap.TryGetValue(key, out var entry)) return null;
         if (iconCache.TryGetValue(key, out var cached)) return cached;
 
@@ -517,6 +630,80 @@ public static class ThirdPartyArt
         }
         iconCache[key] = sprite;
         return sprite;
+    }
+
+    private const int PackCharacterFrame = 96;
+    private static readonly string[] PackDirections = { "south", "west", "east", "north" };
+    private static readonly Dictionary<string, string> PackCustomers = new Dictionary<string, string>
+    {
+        { "Girl", "human/customer_01" },
+        { "Businessman", "human/customer_02" },
+        { "Grandma", "human/adult_05" },
+        { "Grandpa", "human/adult_06" },
+        { "Doctor", "human/customer_03" },
+        { "Farmer", "human/customer_04" },
+        { "Teen", "animal/fox" },
+        { "Waiter", "animal/cat" },
+        { "Builder", "animal/dog" },
+        { "Gardener", "animal/otter" },
+    };
+
+    internal static Sprite[,] TryGetPackCharacter(GameObject owner, string name, float originalPpu, out Sprite[,] carrying)
+    {
+        carrying = null;
+        if (!Enabled) return null;
+
+        string path;
+        bool staff = true;
+        if (owner.TryGetComponent<PlayerController>(out var player))
+            path = player.Index == 0 ? "human/staff_man" : "human/staff_woman";
+        else if (owner.GetComponent<Assistant>() != null)
+            path = name == "Waiter" ? "animal/rabbit" : "animal/panda";
+        else
+        {
+            staff = false;
+            if (owner.GetComponent<Kid>() != null) path = "human/boy";
+            else if (string.IsNullOrEmpty(name) || !PackCustomers.TryGetValue(name, out path)) return null;
+        }
+
+        float ppu = originalPpu * (54f / 24f);
+        var walk = PackCharacterFrames(path, "walk", ppu);
+        if (walk != null) carrying = staff ? PackCharacterFrames(path, "carry_walk", ppu) ?? walk : walk;
+        return walk;
+    }
+
+    private static Sprite[,] PackCharacterFrames(string path, string animation, float ppu)
+    {
+        string folder = "Character/" + path + "/" + animation + "/";
+        string key = folder + "@" + ppu;
+        if (characterCache.TryGetValue(key, out var cached)) return cached;
+
+        const int size = PackCharacterFrame;
+        Sprite[,] frames = null;
+        var atlas = LoadTexture(folder + "atlas");
+        if (atlas != null && atlas.width == 4 * size && atlas.height == 4 * size)
+        {
+            // The packs have foot pivots at row 86. Match the existing world-space foot and carry height.
+            var pivot = new Vector2(0.5f, (size - 86f + 0.55f * ppu) / size);
+            frames = new Sprite[4, 6];
+            for (int dir = 0; dir < 4; dir++)
+            {
+                for (int f = 0; f < 4; f++)
+                {
+                    var rect = new Rect(f * size, (3 - dir) * size, size, size);
+                    frames[dir, f + 2] = Sprite.Create(atlas, rect, pivot, ppu, 0, SpriteMeshType.FullRect);
+                    frames[dir, f + 2].name = path + "/" + animation + "/" + PackDirections[dir] + "/" + (f + 1);
+                }
+                var idle = LoadTexture(folder + "idle/" + PackDirections[dir]);
+                frames[dir, 0] = idle != null && idle.width == size && idle.height == size
+                    ? Sprite.Create(idle, new Rect(0, 0, size, size), pivot, ppu, 0, SpriteMeshType.FullRect)
+                    : frames[dir, 2];
+                frames[dir, 0].name = path + "/" + animation + "/" + PackDirections[dir] + "/idle";
+                frames[dir, 1] = frames[dir, 0];
+            }
+        }
+        characterCache[key] = frames;
+        return frames;
     }
 
     /// <summary>

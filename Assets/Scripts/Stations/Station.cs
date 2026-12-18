@@ -67,7 +67,10 @@ public abstract class Station : MonoBehaviour
         // drop shadow = cheap depth
         Shadow = Fx.AddShadow(transform, new Vector2(0.08f, -size.y * 0.5f + 0.02f), size.x * 1.05f).transform;
 
-        WorldText.Create(transform, new Vector2(0f, -size.y * 0.5f - 0.22f), displayTitle, 0.28f, new Color(1f, 1f, 1f, 0.9f), 30);
+        float labelY = -size.y * 0.5f - 0.22f;
+        if (ThirdPartyArt.Enabled && body.sprite != null && (this is MachineStation || this is TableStation))
+            labelY = Mathf.Min(labelY, body.sprite.bounds.min.y - 0.17f);
+        WorldText.Create(transform, new Vector2(0f, labelY), displayTitle, 0.28f, new Color(1f, 1f, 1f, 0.9f), 30);
     }
 
     /// <summary>A box on the floor (counter, table): a thin contact band along its bottom edge instead of the round
@@ -341,7 +344,12 @@ public abstract class Station : MonoBehaviour
         if (s == null) return;
         float t = Mathf.Sin(Time.time * 7f);
         pickMarker.transform.position = s.Anchor.position;
-        pickMarker.transform.localScale = Vector3.one * (1f + 0.06f * t);
+        Vector3 frameScale = Vector3.one;
+        if (ThirdPartyArt.Enabled && this is CounterStation)
+        {
+            frameScale = new Vector3(0.84f, 0.56f, 1f);
+        }
+        pickMarker.transform.localScale = frameScale * (1f + 0.06f * t);
         pickMarker.color = s.IsEmpty ? new Color(0.55f, 1f, 0.6f) : new Color(1f, 0.9f, 0.3f);
     }
     protected virtual Slot PreferredFreeSlot() => FreeSlot();
@@ -359,9 +367,26 @@ public abstract class Station : MonoBehaviour
         item.AttachTo(slot.Anchor, 5);
         if (item is ClothBase c)
         {
-            // laid down on a counter / table: a little flatter, as something lying flat looks from the 3/4 view
-            c.transform.localScale = new Vector3(ClothBase.Size, ClothBase.Size * ClothSquash, 1f);
-            c.SetBadgeTransform(Quaternion.identity, new Vector3(1f, 1f / ClothSquash, 1f));
+            float size = ClothBase.Size, squash = ClothSquash;
+            if (ThirdPartyArt.Enabled)
+            {
+                if (this is TableStation) { size = 1.08f; squash = 0.64f; }
+                else if (this is HoldWorkStation work)
+                {
+                    size = work.IsPack ? HoldWorkStation.PackClothSize : 0.98f;
+                    squash = 0.61f;
+                }
+                else if (this is CounterStation counter)
+                {
+                    size = counter.ForPickup || c.IsFinished || c.ReturnBagged ? ClothBase.Size : 0.98f;
+                    squash = 0.62f;
+                }
+            }
+            if (ThirdPartyArt.Enabled && (c.IsFinished || c.ReturnBagged))
+                size = Mathf.Min(size, ClothBase.Size);
+            c.transform.localScale = new Vector3(size, size * squash, 1f);
+            float badge = ClothBase.Size / size;
+            c.SetBadgeTransform(Quaternion.identity, new Vector3(badge, badge / squash, 1f));
             c.SetResting(ClothLiesFlat);
         }
         OnPlaced(slot);

@@ -43,10 +43,11 @@ public class FoldView : MonoBehaviour
     }
 
     /// <summary>Draw the cloth folded to 'progress' (0 = flat, 1 = all folds done).</summary>
-    public void Show(ClothBase cloth, float progress, int sorting, float pop, float squash = 1f)
+    public void Show(ClothBase cloth, float progress, int sorting, float pop)
     {
         if (builtFor != cloth.Type) Build(cloth.Type);
-        transform.localScale = new Vector3(ClothBase.Size * pop, ClothBase.Size * pop * squash, 1f); // same as the cloth itself
+        var scale = cloth.transform.localScale;
+        transform.localScale = new Vector3(scale.x * pop, scale.y * pop, 1f);
         float f = Mathf.Clamp01(progress) * Folds;
         int k = Mathf.Min(Folds - 1, (int)f);
         float t = Mathf.SmoothStep(0f, 1f, f - k);
@@ -73,7 +74,17 @@ public class FoldView : MonoBehaviour
         var sprite = PixelArt.Get(PixelArt.ClothKey(type));
         var tex = CharacterAnimator.Readable(sprite.texture);
         var r = sprite.textureRect;
-        var s0 = tex.GetPixels((int)r.x, (int)r.y, N, N); // index y * N + x, y from the bottom
+        // Normalize the full source sprite to the folding grid. Pack sprites can be cropped from larger textures.
+        int width = (int)r.width, height = (int)r.height;
+        var source = tex.GetPixels((int)r.x, (int)r.y, width, height);
+        var s0 = new Color[N * N];
+        for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                int sx = (2 * x + 1) * width / (2 * N);
+                int sy = (2 * y + 1) * height / (2 * N);
+                s0[y * N + x] = source[sy * width + sx];
+            }
 
         var s1 = FoldX(s0, 0, 3, 4);   // left part over the line x = 4
         var s2 = FoldX(s1, 12, 15, 12); // right part over the line x = 12 -> an 8 px wide strip

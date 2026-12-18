@@ -22,12 +22,13 @@ public class HoldWorkStation : Station
     private WorldText hint;
     private float playerWorkedAt = -10f;
     private static readonly Vector2 SlotBase = new Vector2(0f, 0.05f);
+    internal const float PackClothSize = 0.93f;
     private int foldStage;
     private float foldPop;
     private FoldView foldView;
 
     // fix bench, a stain: a brush scrubs the stain, foam builds up, the stain fades
-    private SpriteRenderer brush;
+    private SpriteRenderer brush, brushShadow;
     private readonly System.Collections.Generic.List<SpriteRenderer> foam = new System.Collections.Generic.List<SpriteRenderer>();
     private static readonly Vector2 BrushRest = new Vector2(0f, -0.62f); // on the front of the table, below the mat
     private float lastWorkAt = -10f;
@@ -36,7 +37,7 @@ public class HoldWorkStation : Station
     private float repairDuration = 2f;
 
     // fix bench, a defect: a needle sews a line of stitches across the cloth
-    private SpriteRenderer needle;
+    private SpriteRenderer needle, needleShadow;
     private readonly System.Collections.Generic.List<SpriteRenderer> stitches = new System.Collections.Generic.List<SpriteRenderer>();
     private static readonly Vector2 NeedleRest = new Vector2(-0.72f, 0.47f); // in the pin cushion
     private const int StitchCount = 7;
@@ -131,12 +132,18 @@ public class HoldWorkStation : Station
     {
         step = workStep;
         duration = workDuration;
-        slot = AddSlot(SlotBase, new Vector2(0f, 0.85f));
-        hint = WorldText.Create(transform, new Vector2(0f, 1.12f), "", 0.24f, Color.white, 31);
+        // Keep the garment, tool effects, fold flaps and bag on one surface anchor.
+        Vector2 surface = SlotBase;
+        if (ThirdPartyArt.Enabled)
+            surface = IsPack ? new Vector2(0.28f, 0.48f) : new Vector2(0.24f, 0.01f);
+        slot = IsPack && ThirdPartyArt.Enabled
+            ? AddSlot(surface, new Vector2(0.31f, 0.94f), 0.9f)
+            : AddSlot(surface, new Vector2(0f, 0.85f));
+        hint = WorldText.Create(transform, new Vector2(0f, IsPack && ThirdPartyArt.Enabled ? 1.37f : 1.12f), "", 0.24f, Color.white, 31);
         if (IsPack)
         {
             BagStock = GameData.Balance.bagMax;
-            // the box of bags on the floor right next to the table, and how many are left over it
+            // Keep the stock indicator above the box, clear of the folding area.
             var icon = new GameObject("BagBox").AddComponent<SpriteRenderer>();
             icon.transform.SetParent(transform, false);
             icon.transform.localPosition = BagIconPos;
@@ -144,13 +151,13 @@ public class HoldWorkStation : Station
             icon.sprite = PixelArt.Get("bag_supply");
             icon.sortingOrder = 2;
             bagIcon = icon;
-            bagText = WorldText.Create(transform, BagIconPos + new Vector2(0f, 0.6f), "", 0.28f, Color.white, 31);
+            bagText = WorldText.Create(transform, BagIconPos + new Vector2(0f, ThirdPartyArt.Enabled ? 0.34f : 0.6f), "", 0.28f, Color.white, 31);
         }
     }
 
     // ---------------- Bags (Pack station) ----------------
 
-    private static readonly Vector2 BagIconPos = new Vector2(-1.02f, -0.3f); // on the floor, left of the table
+    private static Vector2 BagIconPos => ThirdPartyArt.Enabled ? new Vector2(-0.50f, 0.77f) : new Vector2(-1.02f, -0.3f);
     private SpriteRenderer bagIcon;
     private WorldText bagText;
     private float refillProgress;
@@ -428,7 +435,7 @@ public class HoldWorkStation : Station
             needle.transform.localRotation = Quaternion.Euler(0f, 0f, -25f);
             needle.sprite = PixelArt.Get("needle");
             needle.sortingOrder = 10;
-            AddToolShadow(needle);
+            needleShadow = AddToolShadow(needle);
             for (int i = 0; i < StitchCount; i++)
             {
                 var st = new GameObject("Stitch" + i).AddComponent<SpriteRenderer>();
@@ -447,6 +454,7 @@ public class HoldWorkStation : Station
         for (int i = 0; i < stitches.Count; i++) stitches[i].enabled = i < shown;
 
         bool sewing = work && Time.time - lastWorkAt < 0.15f;
+        needle.enabled = needleShadow.enabled = sewing;
         Vector2 pos = needle.transform.localPosition;
         if (sewing)
         {
@@ -482,7 +490,7 @@ public class HoldWorkStation : Station
             brush.sprite = PixelArt.Get("brush");
             brush.transform.localScale = Vector3.one * 0.7f; // leaves the stain and the foam in view
             brush.sortingOrder = 10;
-            AddToolShadow(brush);
+            brushShadow = AddToolShadow(brush);
             var rng = new System.Random(3);
             for (int i = 0; i < 9; i++)
             {
@@ -500,6 +508,7 @@ public class HoldWorkStation : Station
         bool work = WantsWork(null) && Scrubbing;
         float scrub = work ? Mathf.Clamp01((slot.Progress - SprayShare) / (1f - SprayShare)) : 0f;
         bool scrubbing = work && slot.Progress >= SprayShare && Time.time - lastWorkAt < 0.15f;
+        brush.enabled = brushShadow.enabled = scrubbing;
         Vector2 pos = brush.transform.localPosition;
         if (scrubbing)
         {
@@ -604,7 +613,7 @@ public class HoldWorkStation : Station
 
     /// <summary>A tight shadow of the tool's own outline, a pixel down and right (light from the top left, like
     /// the clothes lying on a surface). It moves with the tool.</summary>
-    private static void AddToolShadow(SpriteRenderer tool)
+    private static SpriteRenderer AddToolShadow(SpriteRenderer tool)
     {
         var sh = new GameObject("Shadow").AddComponent<SpriteRenderer>();
         sh.transform.SetParent(tool.transform, false);
@@ -613,6 +622,7 @@ public class HoldWorkStation : Station
         sh.sprite = tool.sprite;
         sh.color = new Color(0.18f, 0.08f, 0.22f, 0.42f);
         sh.sortingOrder = tool.sortingOrder - 1;
+        return sh;
     }
 
     /// <summary>In use: towards 'target' (station space) tilted 'rot'; otherwise back to its spot.</summary>
@@ -625,6 +635,7 @@ public class HoldWorkStation : Station
         tr.localRotation = Quaternion.RotateTowards(tr.localRotation, Quaternion.Euler(0f, 0f, active ? rot : t.RestRot), Time.deltaTime * 300f);
         // lifted while it is away from its spot, set down when it is back
         bool away = active || Vector2.Distance(tr.localPosition, t.Rest) > 0.02f;
+        t.R.enabled = t.Shadow.enabled = away;
         t.Lift = Mathf.MoveTowards(t.Lift, away ? 1f : 0f, Time.deltaTime * 5f);
         UpdateToolShadow(t);
     }
@@ -691,6 +702,18 @@ public class HoldWorkStation : Station
         // a return is only bagged; a finished cloth is folded first, then bagged
         float p = returning ? 0f : Mathf.Clamp01(progress / FoldShare);
         float bagQ = returning ? progress : progress <= FoldShare ? 0f : (progress - FoldShare) / (1f - FoldShare);
+        // The bag artwork is wider than the unfolded garment. Fit it into the same work area.
+        if (ThirdPartyArt.Enabled && cloth != null)
+        {
+            float wrapped = cloth.IsFinished || cloth.ReturnBagged ? 1f : Mathf.Clamp01(bagQ * 4f);
+            float size = Mathf.Lerp(PackClothSize, ClothBase.Size, wrapped);
+            if (!Mathf.Approximately(cloth.transform.localScale.x, size))
+            {
+                float badge = ClothBase.Size / size;
+                cloth.transform.localScale = new Vector3(size, size * 0.61f, 1f);
+                cloth.SetBadgeTransform(Quaternion.identity, new Vector3(badge, badge / 0.61f, 1f));
+            }
+        }
         UpdateBagging(cloth, bagQ, returning ? (cloth.IsBroken ? "bag_ruined" : "bag_unfinished") : "bag_done");
         if (cloth == null || p <= 0f)
         {
@@ -712,7 +735,7 @@ public class HoldWorkStation : Station
         }
         foldStage = stage;
         foldPop = Mathf.Max(0f, foldPop - Time.deltaTime * 5f);
-        foldView.Show(cloth, p, 5, 1f + 0.1f * Mathf.Sin(foldPop * Mathf.PI), ClothSquash);
+        foldView.Show(cloth, p, 5, 1f + 0.1f * Mathf.Sin(foldPop * Mathf.PI));
     }
 
     /// <summary>
