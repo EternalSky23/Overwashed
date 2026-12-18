@@ -10,27 +10,37 @@ public class BreakerBoxStation : Station
     private WorldBar bar;
     private WorldText hint;
     private float progress;
+    private bool retro;
 
     private Transform lit;
-    private SpriteRenderer litBody;
 
     public void Init()
     {
-        // its own copy outside the station's sorting group. In a power cut the black veil covers it too - only its
-        // blinking lamp is drawn over the veil, so the players can find the box in the dark
+        // The cabinet and lever share the station's depth so a player in front covers them.
+        // Only the outage beacon and work UI need to be outside the sorting group.
         lit = new GameObject("BreakerLit").transform;
         lit.position = transform.position;
-        litBody = new GameObject("Body").AddComponent<SpriteRenderer>();
-        litBody.transform.SetParent(lit, false);
-        litBody.sprite = PixelArt.Get("breaker");
-        litBody.sortingOrder = 29;
-        lever = Child("Lever", "breaker_lever", new Vector2(0.13f, 0.05f), 30);
-        lamp = Child("Lamp", "pip", new Vector2(-0.22f, 0.4f), PowerCut.VeilOrder + 2); // its lamp blinks through the dark
-        lamp.transform.localScale = Vector3.one * 0.8f;
+        retro = body.sprite != null && body.sprite.texture.name == "breaker_retro";
+        lever = Child("Lever", "breaker_lever", LeverPosition(1f), 30);
+        if (retro) lever.transform.localScale = new Vector3(0.88f, 1.17f, 1f);
+        lamp = Child("Lamp", "pip", retro ? new Vector2(-0.18f, 0.27f) : new Vector2(-0.22f, 0.4f), PowerCut.VeilOrder + 2); // its lamp blinks through the dark
+        lamp.transform.localScale = Vector3.one * (retro ? 0.65f : 0.8f);
+        if (retro)
+        {
+            // The foot reaches 46 pixels below the pivot on the 64 px/unit cabinet.
+            const float bottom = -46f / 64f, top = 0.55f;
+            Collider.size = new Vector2(0.88f, top - bottom);
+            Collider.offset = new Vector2(0f, (top + bottom) * 0.5f);
+            SetContactShadow(true, 0.78f, 0.14f, bottom);
+        }
         bar = WorldBar.Create(lit, new Vector2(0f, 0.85f), 0.8f);
         bar.Show(false);
         hint = WorldText.Create(lit, new Vector2(0f, 1.1f), "", 0.22f, Color.white, 50);
     }
+
+    private Vector2 LeverPosition(float up) => retro
+        ? new Vector2(0.145f, Mathf.Lerp(-0.18f, 0.24f, up))
+        : new Vector2(0.13f, Mathf.Lerp(-0.12f, 0.12f, up));
 
     private void OnDestroy()
     {
@@ -40,7 +50,7 @@ public class BreakerBoxStation : Station
     private SpriteRenderer Child(string name, string sprite, Vector2 at, int order)
     {
         var r = new GameObject(name).AddComponent<SpriteRenderer>();
-        r.transform.SetParent(lit, false);
+        r.transform.SetParent(transform, false);
         r.transform.localPosition = at;
         r.sprite = PixelArt.Get(sprite);
         r.sortingOrder = order;
@@ -82,7 +92,9 @@ public class BreakerBoxStation : Station
         bar.SetValue(progress, new Color(1f, 0.85f, 0.3f));
         // lever: down while tripped, pushed up as you hold E; up when the power is on
         float up = outNow ? progress : 1f;
-        lever.transform.localPosition = new Vector2(0.13f, Mathf.Lerp(-0.12f, 0.12f, up));
+        lever.transform.localPosition = LeverPosition(up);
+        var lampParent = outNow ? lit : transform;
+        if (lamp.transform.parent != lampParent) lamp.transform.SetParent(lampParent, false);
         bool blink = Mathf.Repeat(Time.time * 2.5f, 1f) < 0.55f;
         lamp.color = outNow ? (blink ? new Color(1f, 0.25f, 0.2f) : new Color(0.4f, 0.1f, 0.1f)) : new Color(0.35f, 0.95f, 0.45f);
         hint.SetText(outNow ? "Hold E: power on" : "");

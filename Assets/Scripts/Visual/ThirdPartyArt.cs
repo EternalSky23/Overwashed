@@ -374,6 +374,7 @@ public static class ThirdPartyArt
     private const int FramePinTop = 34, FramePinBottom = 56, FramePinHalf = 10; // pins: slot x +-10
     private const float FramePinMid = (FramePinTop + FramePinBottom) * 0.5f;
     private static bool frameRack;
+    internal static bool UsesRackFrame => TryGetAnim("rack") != null && frameRack;
     // drawn instead of the rack frame, at the same pixel size as the rack sheet
     private const string LineFile = "clothesline_long";
     private const float LineRopeLeft = 32f, LineRopeSpan = 192f, LineRopeFallback = 36f;
@@ -455,7 +456,8 @@ public static class ThirdPartyArt
                     if (At(x, fy).a > 0.5f) { fx0 = Mathf.Min(fx0, x); fx1 = Mathf.Max(fx1, x); fbottom = Mathf.Max(fbottom, fy); }
             lineOpaquePx = Mathf.Max(1, fx1 - fx0 + 1);
             rackOrigin = new Vector2(fw * 0.5f, fbottom + 1 - RackLegsBelowPivot); // legs stand where the old ones did
-            rackPpu = ppu;
+            // Match the width of the original laundromat rack and space the clips with it.
+            rackPpu = ppu = lineOpaquePx / 3.4f;
             frameRack = true;
             lineTop = null;
             // a pin is a column that sticks out above the bar (row 40): cut those columns, whole, around each slot
@@ -738,7 +740,7 @@ public static class ThirdPartyArt
             animCache[key] = frames;
             return frames;
         }
-        if ((key == "rack" || key == "iron") && LaundromatSprite(key) != null)
+        if (key == "iron" && LaundromatSprite(key) != null)
         {
             animCache[key] = null;
             return null;
@@ -833,7 +835,8 @@ public static class ThirdPartyArt
         if (sprite == null)
         {
             bool room = key == "floor" || key == "floor_front" || key == "wall" || key == "wall_front";
-            var tex = room ? LoadTexture(Custom + "retro_" + key) : null;
+            var tex = key == "breaker" ? LoadTexture("Overwashed/custom/breaker_retro")
+                : room ? LoadTexture(Custom + "retro_" + key) : null;
             tex = tex ?? LoadTexture(Custom + key);
             if (tex != null)
                 sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f),

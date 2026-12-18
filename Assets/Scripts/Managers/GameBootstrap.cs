@@ -353,7 +353,7 @@ public class GameBootstrap : MonoBehaviour
         {
             Rack = NewStation<DryingRackStation>("DryingRack", RackPos);
             float rackW = ThirdPartyArt.RackWidth();
-            Rack.Setup("Clothesline", "rack", new Vector2(rackW > 0f ? rackW + 0.45f : 3.4f, 1.2f));
+            Rack.Setup("Clothesline", "rack", new Vector2(rackW > 0f && !ThirdPartyArt.UsesRackFrame ? rackW + 0.45f : 3.4f, 1.2f));
             Rack.Init(B.airDryTime);
         }
 
@@ -363,8 +363,13 @@ public class GameBootstrap : MonoBehaviour
         // deeper towards the front (PixelArt.FixBenchFront): the label and the shadow go below that
         float fixFront = PixelArt.FixBenchFront / 16f;
         FixBench.Setup("Fix Bench", "fixbench", new Vector2(1.9f, 1.4f + fixFront * 2f));
-        FixBench.Collider.size = new Vector2(1.9f, 1.4f + fixFront);
-        FixBench.Collider.offset = new Vector2(0f, -fixFront * 0.5f);
+        // On the new bench the sewing machine sticks up 23 px above the tabletop.
+        // Keep the front edge fixed and let the player's toes reach the tabletop at the back.
+        var fixSprite = FixBench.GetComponent<SpriteRenderer>().sprite;
+        float rear = fixSprite != null && fixSprite.texture.name == "ground_Fix_Bench" ? 0.30f : 0.7f;
+        float front = -0.7f - fixFront;
+        FixBench.Collider.size = new Vector2(1.9f, rear - front);
+        FixBench.Collider.offset = new Vector2(0f, (rear + front) * 0.5f);
         FixBench.InitFix(B.stainRemoveTime, B.repairTime);
 
         FoldTable = NewStation<HoldWorkStation>("FoldTable", new Vector2(3.6f, -3.9f));

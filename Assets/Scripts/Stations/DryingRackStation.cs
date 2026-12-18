@@ -20,7 +20,9 @@ public class DryingRackStation : Station
     {
         duration = dryDuration;
         // an open frame on thin legs: only a flat strip of shadow along the bottom bar, not a big blot under it
-        if (Shadow != null)
+        bool clippedFrame = ThirdPartyArt.UsesRackFrame;
+        if (clippedFrame) SetContactShadow(true, ThirdPartyArt.RackWidth(), 0.15f, -0.55f);
+        else if (Shadow != null)
         {
             Shadow.localPosition = new Vector3(0.04f, -0.56f, 0f);
             Shadow.localScale = new Vector3(Collider.size.x * 0.47f, 0.62f, 1f);
@@ -42,7 +44,7 @@ public class DryingRackStation : Station
         for (int i = 0; i < n; i++)
         {
             var hang = ThirdPartyArt.RackHang(i);
-            AddSlot(new Vector2(hang.x, hang.y - ClothBase.Size * 0.5f), new Vector2(hang.x, 1.15f), 0.6f);
+            AddSlot(new Vector2(hang.x, hang.y - ClothBase.Size * 0.5f), new Vector2(hang.x, clippedFrame ? 0.77f : 1.15f), 0.6f);
             var pin = new GameObject("Clothespin" + i).AddComponent<SpriteRenderer>();
             pin.transform.SetParent(transform, false);
             pin.transform.localPosition = ThirdPartyArt.RackPinPos(i);

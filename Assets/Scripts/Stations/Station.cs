@@ -68,6 +68,22 @@ public abstract class Station : MonoBehaviour
         Shadow = Fx.AddShadow(transform, new Vector2(0.08f, -size.y * 0.5f + 0.02f), size.x * 1.05f).transform;
 
         if (ThirdPartyArt.Enabled && this is HoldWorkStation) UseBoxShadow();
+        if (!ThirdPartyArt.Enabled || body.sprite == null) return;
+        // The 128px sheets have transparent margins. Align with the base at row 122,
+        // using the actual pivot rather than the interaction collider.
+        if (spriteKey == "handwash" && body.sprite.texture.name == "handwash_sheet")
+            SetContactShadow(false, 1.28f, 0.26f, body.sprite.bounds.min.y + 6f / body.sprite.pixelsPerUnit);
+        if (spriteKey == "drycleaner" && body.sprite.texture.name == "Overwashed-dry-cleaner-matched-scale")
+            SetContactShadow(true, 1.39f, 0.19f, body.sprite.bounds.min.y + 6f / body.sprite.pixelsPerUnit);
+    }
+
+    protected void SetContactShadow(bool rectangular, float width, float height, float bottom)
+    {
+        var sr = Shadow.GetComponent<SpriteRenderer>();
+        sr.sprite = PixelArt.Get(rectangular ? "shadow_box" : "shadow");
+        var size = sr.sprite.bounds.size;
+        Shadow.localScale = new Vector3(width / size.x, height / size.y, 1f);
+        Shadow.localPosition = new Vector3(0.015f, bottom + height * 0.5f - 0.055f, 0f);
     }
 
     /// <summary>A box on the floor (counter, table): a thin contact band along its bottom edge instead of the round
