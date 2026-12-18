@@ -53,10 +53,10 @@ public class DaySelectPanel : MonoBehaviour
             two ? new Color(0.75f, 0.45f, 0.3f) : new Color(0.3f, 0.45f, 0.7f), TogglePlayers);
         UIFactory.Button(root, "BACK", new Vector2(200, -400), new Vector2(300, 90), new Color(0.55f, 0.3f, 0.3f), Close);
         if (two)
-            UIFactory.Label(root, "Keys", "<color=#73BFFF>P1</color> WASD · Space · E      <color=#FF8C73>P2</color> Arrows · R-Ctrl · R-Shift · Enter   (star goals x1.5)", 26, Color.white,
-                TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -320), new Vector2(1500, 40));
-        UIFactory.Label(root, "Hint", "Click a day  ·  Enter: play the highlighted day  ·  ← → choose  ·  P: 1 / 2 players  ·  Esc: back", 26, new Color(0.75f, 0.78f, 0.9f),
-            TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -480), new Vector2(1500, 40));
+            UIFactory.Label(root, "Keys", "<color=#73BFFF>P1</color> WASD · Space · E\n<color=#FF8C73>P2</color> Arrows · R-Ctrl · R-Shift · Enter   (star goals x1.5)", 26, Color.white,
+                TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -320), new Vector2(1500, 40));
+        UIFactory.Label(root, "Hint", "Enter: play the highlighted day   ·   ← → choose\nP: 1 / 2 players   ·   Esc: back", 26, new Color(0.75f, 0.78f, 0.9f),
+            TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -508), new Vector2(1500, 50));
         Highlight();
     }
 
@@ -86,9 +86,9 @@ public class DaySelectPanel : MonoBehaviour
             st.preserveAspect = true;
         }
         string body = open
-            ? $"{day.intro}\n\n<color=#806A40>★ ${day.OneStar}   ★★ ${day.TwoStars}\n★★★ ${day.ThreeStars}</color>"
+            ? $"{day.intro}\n\n<color=#806A40>★☆☆ ${day.OneStar}\n★★☆ ${day.TwoStars}\n★★★ ${day.ThreeStars}</color>"
             : $"Locked\n\nGet a <color=#FFD040>★</color> on Day {i} to open it.";
-        var txt = UIFactory.Label(t, "Body", body, 21, open ? new Color(0.3f, 0.28f, 0.35f) : new Color(0.8f, 0.8f, 0.86f), TextAnchor.UpperCenter,
+        var txt = UIFactory.Label(t, "Body", body, 22, open ? new Color(0.3f, 0.28f, 0.35f) : new Color(0.8f, 0.8f, 0.86f), TextAnchor.UpperCenter,
             new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -210), new Vector2(size.x - 30, 250));
         txt.GetComponent<Shadow>().enabled = !open;
         if (open) BestLine(t, size, DayProgress.HasBest(i) ? $"Best ${DayProgress.BestMoney(i)}" : "No best yet", DayProgress.HasBest(i));
@@ -115,9 +115,9 @@ public class DaySelectPanel : MonoBehaviour
         var card = UIFactory.Card(root, "Endless", open ? new Color(0.86f, 0.92f, 1f, 1f) : new Color(0.35f, 0.33f, 0.42f, 1f), pos, size);
         var t = card.transform;
         var dark = new Color(0.12f, 0.15f, 0.28f);
-        UIFactory.Label(t, "Num", "ENDLESS", 46, open ? dark : new Color(0.7f, 0.7f, 0.78f), TextAnchor.MiddleCenter,
+        UIFactory.Label(t, "Num", "ENDLESS", 40, open ? dark : new Color(0.7f, 0.7f, 0.78f), TextAnchor.MiddleCenter,
             new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(size.x - 20, 60)).GetComponent<Shadow>().enabled = false;
-        UIFactory.Label(t, "Title", "No closing time", 26, open ? new Color(0.75f, 0.3f, 0.3f) : new Color(0.65f, 0.65f, 0.72f), TextAnchor.MiddleCenter,
+        UIFactory.Label(t, "Title", "Open 24/7!", 26, open ? new Color(0.75f, 0.3f, 0.3f) : new Color(0.65f, 0.65f, 0.72f), TextAnchor.MiddleCenter,
             new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -82), new Vector2(size.x - 20, 44)).GetComponent<Shadow>().enabled = false;
         // five strike marks where the days have their stars
         int limit = GameData.Balance.endless != null ? GameData.Balance.endless.strikes : 5;
