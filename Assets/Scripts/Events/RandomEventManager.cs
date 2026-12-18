@@ -155,6 +155,7 @@ public class RandomEventManager : MonoBehaviour
     private int planNext;
     private readonly List<EventKind> planDue = new List<EventKind>();
     private float planRetry;
+    private float planLastFired = -999f;
 
     /// <summary>Planned events start at their time. One that can't start yet (no machine running for a power cut or
     /// an overclock, a kit still lying around ...) is tried again twice a second until it can: later, never skipped.
@@ -172,12 +173,15 @@ public class RandomEventManager : MonoBehaviour
         planRetry -= dt;
         if (planRetry > 0f) return;
         planRetry = 0.5f;
+        // one that had to wait must not come right on top of the last one
+        if (now - planLastFired < B.eventMinSpacing) return;
         for (int i = 0; i < planDue.Count; i++)
         {
             var k = planDue[i];
             if (!Fire(k)) continue;
             Debug.Log($"[EVENT] {k} at {now:0}s (planned)");
             Record(k);
+            planLastFired = now;
             planDue.RemoveAt(i);
             return; // one at a time
         }

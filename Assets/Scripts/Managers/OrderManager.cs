@@ -280,7 +280,11 @@ public class OrderManager : MonoBehaviour
             foreach (var o in ActiveOrders) if (o.Cloth != null && o.Customer != null && o.Cloth.transform.parent == o.Customer.transform) pendingDropOffs += o.Items.Count;
             if (counter.FreeSlotCount() - pendingDropOffs < v.Types.Count) return;
             planned = v;
-            try { SpawnOrder(v.Types[0], v.Stained[0], null, v.Vip, v.Types.Count); }
+            try
+            {
+                var o = SpawnOrder(v.Types[0], v.Stained[0], null, v.Vip, v.Types.Count);
+                if (o != null && v.Vip) HUD.Toast("A VIP customer! Double pay - but they are impatient.", HUD.Info);
+            }
             finally { planned = null; }
             planIndex++;
         }

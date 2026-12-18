@@ -71,6 +71,7 @@ public sealed class DayPlan
     /// comes even when the ideal players still have plenty queued. Real players can be quicker than the simulated
     /// ones (stopping a machine early, the basket, helpers from the shop ...); they should not stand around.
     private const float MaxGap = 22f;
+    private const float FirstVisit = 2f;       // the first customer, after the day's intro
     private const float LastCallBuffer = 8f;   // seconds to spare for the last orders
     private const float MinLoad = 0.6f, MaxLoad = 0.95f; // how busy the ideal players are kept (share of the window)
 
@@ -139,7 +140,7 @@ public sealed class DayPlan
         public Vector2 Pos;
         public float ReadyAt;       // free to move on (machine done, hand work done)
         public ProcessStep? Holds;  // the station it sits in
-        public bool Taken, Done;
+        public bool Done;
         public ClothType Type;
         public bool Stain;
     }
@@ -190,7 +191,7 @@ public sealed class DayPlan
 
             // a new customer when the ideal players' queued work is below the load curve
             sinceVisit += Tick;
-            if (t < end && sinceVisit >= B.minSpawnGap / plan.Players)
+            if (t >= FirstVisit && t < end && sinceVisit >= B.minSpawnGap / plan.Players)
             {
                 var v = plan.TryVisit(day, rng, t, clothes, ref seenTwo, ref seenThree, ref lastMulti, vipAt, sinceVisit >= MaxGap / plan.Players);
                 if (v != null)
@@ -205,14 +206,14 @@ public sealed class DayPlan
                 }
             }
 
-            // free players take the next job: oldest order first (VIPs before), one that can move on now
+            // free players take the next job (Score: VIPs, then what is closest to hand), one that can move on now
             foreach (var w in workers)
             {
                 if (w.FreeAt > t) continue;
                 SimCloth pick = null;
                 foreach (var c in clothes)
                 {
-                    if (c.Done || c.Taken || c.ReadyAt > t) continue;
+                    if (c.Done || c.ReadyAt > t) continue;
                     if (c.Next < c.Steps.Count)
                     {
                         var s = c.Steps[c.Next];
@@ -268,7 +269,8 @@ public sealed class DayPlan
         int streak = 0;
         foreach (var v in done)
         {
-            float took = Mathf.Max(1f, v.Done - v.Accept);
+            // (never done in the run - should not happen: patience from the order on its own)
+            float took = v.Done > 0f ? Mathf.Max(1f, v.Done - v.Accept) : plan.Alone(v) * 2f;
             v.Patience = v.Vip ? took * VipSlack + VipExtra : took * PatienceSlack + PatienceExtra;
             if (v.Done > day.length) continue; // not done by the ideal players before closing: no pay in the ideal day
             int sum = 0;
@@ -306,33 +308,56 @@ public sealed class DayPlan
         if (!overdue && open.Count >= Mathf.RoundToInt(B.maxActiveOrders * GameData.CustomerScale)) return null;
         backlog /= Players;
 
-        var type = PickType(day, rng, t);
-        bool stained = rng.NextDouble() < GameData.Cloth(type).stainChance;
-        int count = PickCount(day, rng, t, seenTwo, seenThree, lastMulti, openMulti);
-        var est = PacingModel.For(type, stained);
+        // the next customer is drawn once and waits until they fit (drawing again every tick would favour the small,
+        // quick orders); only one that can no longer be done before closing is drawn again
+        // (drawn again too when 2 or 3 clothes a customer just opened: the first such customer comes right away)
+        if (next != null && OpenAt(day, t) > nextOpen) next = null;
+        if (next == null) { next = Draw(day, rng, t, seenTwo, seenThree, lastMulti, openMulti); nextOpen = OpenAt(day, t); }
+        var est = PacingModel.For(next.Types[0], next.Stained[0]);
+        int count = next.Types.Count;
         float load = Mathf.Clamp(PacingModel.TargetLoad(t, day), MinLoad, MaxLoad);
         if (!overdue && backlog + est.Busy * count * 0.5f / Players > load * B.capacityWindow) return null;
-        // last call: the ideal players must still get it done before closing
         // last call: the order on its own still fits before closing. Customers keep coming to the end; whether the
         // ideal players also get the last ones done (with the work already queued) only decides if they count in
         // IdealPay - a player faster than the ideal ones still has something to do.
-        float alone = est.Busy * count / Players + est.Passive;
-        if (t + WalkIn + alone + LastCallBuffer > day.length) return null;
+        if (t + WalkIn + Alone(next) + LastCallBuffer > day.length) { next = null; return null; }
 
-        var v = new Visit { At = t, Accept = t + WalkIn };
-        v.Types.Add(type); v.Stained.Add(stained);
-        for (int i = 1; i < count; i++)
-        {
-            var more = PickType(day, rng, t);
-            v.Types.Add(more);
-            v.Stained.Add(rng.NextDouble() < GameData.Cloth(more).stainChance);
-        }
+        var v = next;
+        next = null;
+        v.At = t;
+        v.Accept = t + WalkIn;
         if (vipAt.Count > 0 && vipAt[0] <= t) { v.Vip = true; vipAt.RemoveAt(0); }
         if (count == 2) seenTwo = true;
         if (count == 3) seenThree = true;
         lastMulti = count > 1;
         Visits.Add(v);
         return v;
+    }
+
+    private Visit next; // the customer drawn for the next visit
+    private int nextOpen; // how many clothes a customer could bring when it was drawn
+
+    private static int OpenAt(DayConfig day, float t) =>
+        day.threeClothFrom >= 0f && t >= day.threeClothFrom ? 3 : day.twoClothFrom >= 0f && t >= day.twoClothFrom ? 2 : 1;
+
+    private Visit Draw(DayConfig day, System.Random rng, float t, bool seenTwo, bool seenThree, bool lastMulti, int openMulti)
+    {
+        var v = new Visit();
+        int count = PickCount(day, rng, t, seenTwo, seenThree, lastMulti, openMulti);
+        for (int i = 0; i < count; i++)
+        {
+            var type = PickType(day, rng, t);
+            v.Types.Add(type);
+            v.Stained.Add(rng.NextDouble() < GameData.Cloth(type).stainChance);
+        }
+        return v;
+    }
+
+    /// <summary>Seconds the order takes on its own (shared between the players, plus its machine time).</summary>
+    private float Alone(Visit v)
+    {
+        var est = PacingModel.For(v.Types[0], v.Stained[0]);
+        return est.Busy * v.Types.Count / Players + est.Passive;
     }
 
     private static ClothType PickType(DayConfig day, System.Random rng, float t)
@@ -356,7 +381,7 @@ public sealed class DayPlan
     /// then random, never two of several in a row, at most 2 of them going on.</summary>
     private static int PickCount(DayConfig day, System.Random rng, float t, bool seenTwo, bool seenThree, bool lastMulti, int openMulti)
     {
-        int open = day.threeClothFrom >= 0f && t >= day.threeClothFrom ? 3 : day.twoClothFrom >= 0f && t >= day.twoClothFrom ? 2 : 1;
+        int open = OpenAt(day, t);
         if (open <= 1) return 1;
         if (open >= 3 && !seenThree) return 3;
         if (!seenTwo) return 2;
