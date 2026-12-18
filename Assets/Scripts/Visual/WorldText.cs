@@ -12,7 +12,7 @@ public class WorldText : MonoBehaviour
     {
         get
         {
-            if (font == null) font = Resources.Load<Font>("Fonts/PixelifySans");
+            if (font == null) font = Resources.Load<Font>("Fonts/upheavtt");
             if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
             return font;
         }
